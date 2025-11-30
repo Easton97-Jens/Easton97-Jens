@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
+_Automatisch erzeugt: 2025-11-30 21:26:38 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -147,7 +147,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `0.9.4` (2025-10-28T21:10:39Z)
 - 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/0.9.4>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/nginx/njs.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/nginx/njs.git $name`)
 
 ### `ngx_brotli`
 
@@ -176,7 +177,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/Zoey2936/ngx-fancyindex.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/Zoey2936/ngx-fancyindex.git $name`)
 
 ### `headers-more-nginx-module`
 
@@ -190,7 +192,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/openresty/headers-more-nginx-module.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/headers-more-nginx-module.git $name`)
 
 ### `ngx_devel_kit`
 
@@ -205,7 +208,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `v0.3.3` (2023-11-15T14:39:20Z)
 - 🔗 Release-URL: <https://github.com/vision5/ngx_devel_kit/releases/tag/v0.3.3>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/vision5/ngx_devel_kit.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/vision5/ngx_devel_kit.git $name`)
 
 ### `lua-nginx-module`
 
@@ -219,7 +223,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch v0.10.29 https://github.com/openresty/lua-nginx-module.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-nginx-module.git $name`)
 
 ### `ModSecurity-nginx`
 
@@ -233,7 +238,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/SpiderLabs/ModSecurity-nginx.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/SpiderLabs/ModSecurity-nginx.git $name`)
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -250,7 +256,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-resty-core.git $name`)
 
 ### `lua-resty-lrucache`
 
@@ -264,7 +271,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-lrucache.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-resty-lrucache.git $name`)
 
 ### `ngx_http_geoip2_module`
 
@@ -279,7 +287,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `3.4` (2022-06-22T04:32:09Z)
 - 🔗 Release-URL: <https://github.com/leev/ngx_http_geoip2_module/releases/tag/3.4>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/leev/ngx_http_geoip2_module.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/leev/ngx_http_geoip2_module.git $name`)
 
 ### `nginx-rtmp-module`
 
@@ -324,7 +333,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `v0.2.4` (2025-03-12T01:20:27Z)
 - 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.4>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-vts.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/vozlt/nginx-module-vts.git $name`)
 
 ### `nginx-fips-check-module`
 
@@ -338,7 +348,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/ogarrett/nginx-fips-check-module.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/ogarrett/nginx-fips-check-module.git $name`)
 
 ### `stream-lua-nginx-module`
 
@@ -432,7 +443,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `v0.0.2` (2024-12-18T17:10:46Z)
 - 🔗 Release-URL: <https://github.com/dvershinin/ngx_unbrotli/releases/tag/v0.0.2>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch main https://github.com/dvershinin/ngx_unbrotli.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/dvershinin/ngx_unbrotli.git $name`)
 
 ### `nginx-auth-ldap`
 
@@ -446,7 +458,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/kvspb/nginx-auth-ldap.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/kvspb/nginx-auth-ldap.git $name`)
 
 ### `nginx-acme`
 
@@ -461,7 +474,8 @@ _Automatisch erzeugt: 2025-11-30 20:38:55 UTC_
 - 🚀 Neuester Release (GitHub): `v0.3.0` (2025-11-18T19:00:41Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx-acme/releases/tag/v0.3.0>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch v0.3.0 https://github.com/nginx/nginx-acme.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/nginx/nginx-acme.git $name`)
 
 ### `lua-resty-websocket`
 
