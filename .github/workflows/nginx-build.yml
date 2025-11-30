@@ -48,4 +48,4 @@ jobs:
           }
           EOF
 
-          sudo /nginx_custom/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+          sudo /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
