@@ -4,9 +4,32 @@ set -euo pipefail
 CONF="deps.conf"
 REPORT="deps-report.md"
 URLS="deps-updates-urls.txt"
+SEC_URLS="deps-security-updates-urls.txt"
 
 : > "$REPORT"
 : > "$URLS"
+: > "$SEC_URLS"
+
+# Liste der "Security-relevanten" Dependencies nach Name
+security_names=(
+  "nginx"
+  "openssl"
+  "ModSecurity"
+  "ModSecurity-nginx"
+  "ngx_waf"
+  "nginx-otel"
+  "lua-resty-openidc"
+)
+
+is_security() {
+  local name="$1"
+  for s in "${security_names[@]}"; do
+    if [[ "$name" == "$s" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 echo "# Dependency Report" >> "$REPORT"
 echo >> "$REPORT"
@@ -19,9 +42,9 @@ while read -r name url; do
   [[ -z "${name:-}" ]] && continue
   [[ "$name" =~ ^# ]] && continue
 
-  echo "==> Bearbeite $name" >&2
+  echo "==> Bearbeite $name ($url)" >&2
 
-  # Falls noch nicht vorhanden → klonen (ohne Branch-Angabe!)
+  # Klonen, falls noch nicht vorhanden
   if [[ ! -d "$name/.git" ]]; then
     git clone --recurse-submodules "$url" "$name"
   fi
@@ -31,33 +54,28 @@ while read -r name url; do
   local_head=$(git -C "$name" rev-parse HEAD)
   local_desc=$(git -C "$name" describe --tags --always 2>/dev/null || echo "$local_head")
 
-  # -------------------------------
-  # Default-Branch automatisch finden
-  # -------------------------------
+  # Default-Branch über origin-Info ermitteln
   default_branch=$(git -C "$name" remote show origin | awk '/HEAD branch/ {print $NF}')
 
+  update_branch=0
+  update_tag=0
+  remote_head="-"
+
   if [[ -n "$default_branch" ]]; then
-    remote_branch="origin/$default_branch"
-    remote_head=$(git -C "$name" rev-parse "$remote_branch")
+    remote_ref="origin/$default_branch"
+    remote_head=$(git -C "$name" rev-parse "$remote_ref")
     if [[ "$local_head" != "$remote_head" ]]; then
       branch_status="UPDATE verfügbar"
       update_branch=1
     else
       branch_status="Up to date"
-      update_branch=0
     fi
   else
-    remote_branch="unbekannt"
-    remote_head="-"
+    default_branch="unbekannt"
     branch_status="nicht bestimmbar"
-    update_branch=0
   fi
 
-  # -------------------------------
-  # Neuesten Tag automatisch finden
-  # -------------------------------
   latest_tag=$(git -C "$name" tag --sort=-v:refname | head -n 1 || true)
-
   if [[ -n "$latest_tag" ]]; then
     tag_commit=$(git -C "$name" rev-list -n 1 "$latest_tag")
     if [[ "$local_head" != "$tag_commit" ]]; then
@@ -65,18 +83,13 @@ while read -r name url; do
       update_tag=1
     else
       tag_status="Up to date"
-      update_tag=0
     fi
   else
     latest_tag="(keine Tags)"
     tag_commit="-"
     tag_status="nicht bestimmbar"
-    update_tag=0
   fi
 
-  # -------------------------------
-  # In Report schreiben
-  # -------------------------------
   {
     echo "### \`$name\`"
     echo
@@ -91,18 +104,19 @@ while read -r name url; do
     echo
   } >> "$REPORT"
 
-  # -------------------------------
-  # Nur bei Updates → URL speichern
-  # -------------------------------
   if [[ "$update_branch" -eq 1 || "$update_tag" -eq 1 ]]; then
     echo "$url" >> "$URLS"
+    if is_security "$name"; then
+      echo "$url" >> "$SEC_URLS"
+    fi
   fi
 
 done < "$CONF"
 
-# Doppelte entfernen
 sort -u "$URLS" -o "$URLS"
+sort -u "$SEC_URLS" -o "$SEC_URLS"
 
 echo "Fertig:"
 echo "  Report: $REPORT"
-echo "  URLs:   $URLS"
+echo "  URLs (alle Updates): $URLS"
+echo "  URLs (Security-Updates): $SEC_URLS"
