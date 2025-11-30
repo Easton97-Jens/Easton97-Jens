@@ -16,14 +16,68 @@ cd "$WORKDIR"
 echo "==> Installiere Build-Dependencies"
 sudo apt-get update
 sudo apt-get install -y \
-  ca-certificates build-essential patch cmake git libtool autoconf automake perl bash \
-  libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
-  liblmdb-dev libfuzzy-dev lua5.1 libgeoip-dev libmaxminddb-dev python3 \
-  git g++ apt-utils pkgconf \
-  lua5.3 liblua5.3-dev \
-  doxygen wget libgd-dev valgrind \
-  libc-ares-dev libperl-dev \
-  cargo clang lld
+ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev\
+libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
+liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev  \
+g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
+
+echo "==> Rust, LuaJIT und ModSecurity vorbereiten"
+
+# Rust (auf GitHub Actions ist rustup meistens schon da, daher mit Check)
+if command -v rustup >/dev/null 2>&1; then
+  rustup update stable
+  rustup default stable
+  rustc --version || true
+else
+  echo "rustup nicht gefunden, überspringe rustup update"
+fi
+
+cd "$WORKDIR"
+
+echo "==> LuaJIT2 bauen"
+if [ ! -d luajit2 ]; then
+  git clone https://github.com/openresty/luajit2.git
+fi
+cd luajit2
+make PREFIX=/nginx_custom/luajit
+sudo make install PREFIX=/nginx_custom/luajit
+cd ..
+
+# Pfade für nginx-Configure setzen
+export LUAJIT_LIB=/nginx_custom/luajit/lib
+export LUAJIT_INC=/nginx_custom/luajit/include/luajit-2.1
+
+echo "==> ModSecurity (libmodsecurity) bauen"
+if [ ! -d ModSecurity ]; then
+  git clone https://github.com/owasp-modsecurity/ModSecurity.git
+fi
+cd ModSecurity
+git submodule init
+git submodule update
+
+# Build-Script
+sh build.sh
+
+# Konfiguration MIT Prefix, damit nginx die Lib unter /usr/local/modsecurity findet
+./configure  \
+  --enable-debug-logs  \
+  --with-pcre2  \
+  --with-lmdb  \
+  --with-libxml  \
+  --with-lua  \
+  --with-curl=/usr/bin/curl-config \
+  --with-yajl  \
+  --enable-doxygen-html  \
+  --enable-doxygen-pdf \
+  --prefix=/usr/local/modsecurity
+
+make -j"$(nproc)"
+sudo make install
+
+cd ..
+
+# Pfad für ngx_http_modsecurity_module
+export LIB_MODSECURITY=/usr/local/modsecurity
 
 # ==========================================================
 # 1) OpenResty + Patches (aus deiner nging-1.29.x.mak)
@@ -172,10 +226,6 @@ patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-proxy_ssl_verify_cb_yield.patch
 # ==========================================================
 echo "==> Konfiguriere Nginx"
 
-export LUAJIT_LIB=/nginx_custom/luajit/lib
-export LUAJIT_INC=/nginx_custom/luajit/include/luajit-2.1
-export LIB_MODSECURITY=/usr/local/modsecurity
-
 ./auto/configure \
   --with-cc=clang \
   --with-debug \
@@ -249,10 +299,10 @@ export LIB_MODSECURITY=/usr/local/modsecurity
   --add-module=objs/lib/nginx-acme \
   --add-module=objs/lib/xss-nginx-module \
   --add-module=objs/lib/nginx-ntlm-module \
-  --add-module=objs/lib/stream-lua-nginx-module \
-  ${EXTRA_ADD_MODULES} \
-  --add-dynamic-module=objs/lib/nginx-otel \
-  --with-http_perl_module
+  --add-module=objs/lib/stream-lua-nginx-module 
+ # ${EXTRA_ADD_MODULES} 
+ # --add-dynamic-module=objs/lib/nginx-otel \
+ # --with-http_perl_module
 
 echo "==> Baue & installiere Nginx"
 make -j"$(nproc)"
