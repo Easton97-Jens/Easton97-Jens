@@ -1,16 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONF="deps.conf"
-REPORT="deps-report.md"
-URLS="deps-updates-urls.txt"
-SEC_URLS="deps-security-updates-urls.txt"
+# ------------------------------------------------------------------------------
+# Konfiguration (optional per ENV überschreibbar)
+# ------------------------------------------------------------------------------
 
-: > "$REPORT"
-: > "$URLS"
-: > "$SEC_URLS"
+CONF="${CONF:-deps.conf}"
+REPORT="${REPORT:-deps-report.md}"
+URLS="${URLS:-deps-updates-urls.txt}"
+SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
 
-# Liste der "Security-relevanten" Dependencies nach Name
+# ------------------------------------------------------------------------------
+# Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
+# ------------------------------------------------------------------------------
+
+ensure_cmd() {
+  local cmd="$1"
+
+  if command -v "$cmd" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "Kommando '$cmd' fehlt – installiere über apt-get ..." >&2
+  export DEBIAN_FRONTEND=noninteractive
+
+  sudo apt-get update -y
+  sudo apt-get install -y "$cmd"
+
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Fehler: '$cmd' konnte nicht installiert werden." >&2
+    exit 1
+  fi
+}
+
+ensure_cmd git
+ensure_cmd curl
+ensure_cmd jq
+
+# ------------------------------------------------------------------------------
+# Security-kritische Dependencies
+# ------------------------------------------------------------------------------
+
 security_names=(
   "nginx"
   "openssl"
@@ -24,19 +54,146 @@ security_names=(
 is_security() {
   local name="$1"
   for s in "${security_names[@]}"; do
-    if [[ "$name" == "$s" ]]; then
-      return 0
-    fi
+    [[ "$name" == "$s" ]] && return 0
   done
   return 1
 }
 
-echo "# Dependency Report" >> "$REPORT"
-echo >> "$REPORT"
-echo "_Automatisch erzeugt: $(date -u +"%Y-%m-%d %H:%M:%S UTC")_" >> "$REPORT"
-echo >> "$REPORT"
-echo "## Git-Repositories" >> "$REPORT"
-echo >> "$REPORT"
+# ------------------------------------------------------------------------------
+# OSV.dev CVE-Abfrage für aktuellen Commit
+# https://api.osv.dev/v1/query
+#   Eingabe: Git-Commit-Hash
+#   Setzt globale Variablen:
+#     osv_count  – Anzahl gefundener Vulns
+#     osv_ids    – kommagetrennte IDs
+#     osv_raw    – kompletter JSON-Response (für weitere Auswertung)
+#     osv_note   – Text bei 0 Ergebnissen / Fehler
+# ------------------------------------------------------------------------------
+
+osv_count=0
+osv_ids=""
+osv_raw=""
+osv_note=""
+
+osv_query_commit() {
+  local commit="$1"
+
+  osv_count=0
+  osv_ids=""
+  osv_raw=""
+  osv_note=""
+
+  local payload
+  payload=$(jq -n --arg commit "$commit" '{commit: $commit}')
+
+  local response
+  response=$(curl -s -X POST -H "Content-Type: application/json" \
+    -d "$payload" https://api.osv.dev/v1/query || true)
+
+  if [[ -z "$response" ]]; then
+    osv_note="OSV-Abfrage fehlgeschlagen oder leere Antwort"
+    return 0
+  fi
+
+  osv_count=$(echo "$response" | jq '.vulns | length // 0')
+
+  if (( osv_count == 0 )); then
+    osv_note="keine bekannten Vulnerabilities für diesen Commit (OSV.dev)"
+    return 0
+  fi
+
+  osv_raw="$response"
+  osv_ids=$(echo "$response" | jq -r '.vulns[].id' | paste -sd "," -)
+}
+
+# ------------------------------------------------------------------------------
+# GitHub-Release-Abfrage
+# ------------------------------------------------------------------------------
+
+gh_tag=""
+gh_date=""
+gh_html_url=""
+have_release=0
+
+github_latest_release() {
+  local repo_url="$1"
+
+  gh_tag="(keine Releases oder API-Fehler)"
+  gh_date="-"
+  gh_html_url="-"
+  have_release=0
+
+  [[ "$repo_url" != https://github.com/* ]] && return 0
+
+  local repo_path
+  repo_path=$(echo "$repo_url" | sed -E 's#https://github.com/([^/]+/[^/.]+).*#\1#')
+
+  local api_url="https://api.github.com/repos/$repo_path/releases/latest"
+  local curl_args=(-s)
+
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    curl_args+=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  fi
+
+  local api_response
+  api_response=$(curl "${curl_args[@]}" "$api_url" 2>/dev/null || true)
+
+  if [[ -z "$api_response" ]]; then
+    gh_tag="(keine Releases oder API-Antwort leer)"
+    return 0
+  fi
+
+  if [[ "$api_response" == *"Not Found"* ]]; then
+    gh_tag="(keine Releases definiert – GitHub 404)"
+    return 0
+  fi
+
+  if echo "$api_response" | jq -e '.tag_name? // empty' >/dev/null 2>&1; then
+    gh_tag=$(echo "$api_response" | jq -r '.tag_name')
+    gh_date=$(echo "$api_response" | jq -r '.published_at // "-"')
+    gh_html_url=$(echo "$api_response" | jq -r '.html_url // "-"')
+    have_release=1
+  else
+    gh_tag="(keine Releases definiert)"
+  fi
+}
+
+# ------------------------------------------------------------------------------
+# Temporäre Dateien: Body & Security-Summary
+# ------------------------------------------------------------------------------
+
+REPORT_BODY=$(mktemp)
+SEC_SUMMARY=$(mktemp)
+
+# Initiale Security-Zusammenfassung (Platzhalter)
+echo "_Noch keine Security-relevanten Repositories ausgewertet._" > "$SEC_SUMMARY"
+
+# ------------------------------------------------------------------------------
+# Report-Header zusammenbauen
+# ------------------------------------------------------------------------------
+
+report_header() {
+  cat <<EOF
+# 📦 Dependency Report
+
+_Automatisch erzeugt: $(date -u +"%Y-%m-%d %H:%M:%S UTC")_
+
+## 🔐 Security-Zusammenfassung
+
+$(cat "$SEC_SUMMARY")
+
+## 📁 Git-Repositories
+
+$(cat "$REPORT_BODY")
+EOF
+}
+
+# ------------------------------------------------------------------------------
+# Hauptverarbeitung
+# ------------------------------------------------------------------------------
+
+: > "$URLS"
+: > "$SEC_URLS"
 
 while read -r name url; do
   [[ -z "${name:-}" ]] && continue
@@ -44,7 +201,6 @@ while read -r name url; do
 
   echo "==> Bearbeite $name ($url)" >&2
 
-  # Klonen, falls noch nicht vorhanden
   if [[ ! -d "$name/.git" ]]; then
     git clone --recurse-submodules "$url" "$name"
   fi
@@ -54,27 +210,32 @@ while read -r name url; do
   local_head=$(git -C "$name" rev-parse HEAD)
   local_desc=$(git -C "$name" describe --tags --always 2>/dev/null || echo "$local_head")
 
-  # Default-Branch über origin-Info ermitteln
-  default_branch=$(git -C "$name" remote show origin | awk '/HEAD branch/ {print $NF}')
+  default_branch=$(git -C "$name" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
 
   update_branch=0
   update_tag=0
+  update_release=0
   remote_head="-"
 
-  if [[ -n "$default_branch" ]]; then
+  # ---------------- Branch-Status ----------------
+  if [[ -n "${default_branch:-}" ]]; then
     remote_ref="origin/$default_branch"
-    remote_head=$(git -C "$name" rev-parse "$remote_ref")
-    if [[ "$local_head" != "$remote_head" ]]; then
-      branch_status="UPDATE verfügbar"
-      update_branch=1
+    if remote_head=$(git -C "$name" rev-parse "$remote_ref" 2>/dev/null); then
+      if [[ "$local_head" != "$remote_head" ]]; then
+        branch_status="UPDATE verfügbar"
+        update_branch=1
+      else
+        branch_status="Up to date"
+      fi
     else
-      branch_status="Up to date"
+      branch_status="nicht bestimmbar"
     fi
   else
     default_branch="unbekannt"
     branch_status="nicht bestimmbar"
   fi
 
+  # ---------------- Tag-Status -------------------
   latest_tag=$(git -C "$name" tag --sort=-v:refname | head -n 1 || true)
   if [[ -n "$latest_tag" ]]; then
     tag_commit=$(git -C "$name" rev-list -n 1 "$latest_tag")
@@ -90,31 +251,149 @@ while read -r name url; do
     tag_status="nicht bestimmbar"
   fi
 
+  # ---------------- Release-Status ---------------
+  github_latest_release "$url"
+
+  release_status="nicht bestimmbar"
+  if (( have_release )); then
+    if git -C "$name" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
+      if git -C "$name" merge-base --is-ancestor "$gh_tag" "$local_head"; then
+        release_status="Up to date"
+      else
+        release_status="UPDATE verfügbar"
+        update_release=1
+      fi
+    else
+      release_status="UPDATE verfügbar (Release-Tag nicht lokal)"
+      update_release=1
+    fi
+  fi
+
+  # ---------------- Security / OSV ---------------
+  security_block=""
+  if is_security "$name"; then
+    osv_query_commit "$local_head"
+
+    # Platzhalter in SEC_SUMMARY ggf. entfernen
+    if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
+      : > "$SEC_SUMMARY"
+    fi
+
+    if (( osv_count > 0 )) && [[ -n "$osv_raw" ]]; then
+      # Severities zählen & hübsch formatieren
+      local crit=0 high=0 med=0 low=0 unk=0
+      while IFS='|' read -r id label score summary; do
+        case "$label" in
+          CRITICAL) ((crit++)) ;;
+          HIGH)     ((high++)) ;;
+          MEDIUM)   ((med++)) ;;
+          LOW)      ((low++)) ;;
+          *)        ((unk++)) ;;
+        esac
+      done < <(
+        echo "$osv_raw" | jq -r '
+          def sev_label:
+            ( .severity[0].score // 0 ) as $s
+            | if $s >= 9 then "CRITICAL"
+              elif $s >= 7 then "HIGH"
+              elif $s >= 4 then "MEDIUM"
+              elif $s > 0 then "LOW"
+              else "UNKNOWN"
+              end;
+          .vulns[] | "\(.id)|" + (sev_label) + "|" + ((.severity[0].score // 0 | tostring) // "0") + "|" + (.summary // "Kein Summary")
+        '
+      )
+
+      # Übersicht für Security-Zusammenfassung bauen
+      local parts=()
+      ((crit > 0)) && parts+=("🔴 ${crit}×CRITICAL")
+      ((high > 0)) && parts+=("🟠 ${high}×HIGH")
+      ((med  > 0)) && parts+=("🟡 ${med}×MEDIUM")
+      ((low  > 0)) && parts+=("🟢 ${low}×LOW")
+      ((unk  > 0)) && parts+=("⚪ ${unk}×UNKNOWN")
+      local overview
+      if ((${#parts[@]} > 0)); then
+        overview=$(IFS=", "; echo "${parts[*]}")
+      else
+        overview="Severity-Angaben fehlen"
+      fi
+
+      echo "- \`$name\`: ${osv_count} Vulnerabilities – ${overview} – IDs: ${osv_ids}" >> "$SEC_SUMMARY"
+
+      # Detailblock pro Repo
+      security_block=$'\n''- 🔐 Security (OSV.dev, aktueller Commit):'
+      while IFS='|' read -r id label score summary; do
+        local emoji=""
+        case "$label" in
+          CRITICAL) emoji="🔴" ;;
+          HIGH)     emoji="🟠" ;;
+          MEDIUM)   emoji="🟡" ;;
+          LOW)      emoji="🟢" ;;
+          *)        emoji="⚪" ;;
+        esac
+        security_block+=$'\n'"  - ${emoji} ${label} (Score ${score}) – \`${id}\`: ${summary}"
+      done < <(
+        echo "$osv_raw" | jq -r '
+          def sev_label:
+            ( .severity[0].score // 0 ) as $s
+            | if $s >= 9 then "CRITICAL"
+              elif $s >= 7 then "HIGH"
+              elif $s >= 4 then "MEDIUM"
+              elif $s > 0 then "LOW"
+              else "UNKNOWN"
+              end;
+          .vulns[] | "\(.id)|" + (sev_label) + "|" + ((.severity[0].score // 0 | tostring) // "0") + "|" + (.summary // "Kein Summary")
+        '
+      )
+    else
+      echo "- \`$name\`: $osv_note" >> "$SEC_SUMMARY"
+      security_block=$'\n'"- 🔐 Security (OSV.dev, aktueller Commit):"$'\n'"  - $osv_note"
+    fi
+  fi
+
+  # ---------------- Repo-Abschnitt ins BODY schreiben ---------------
   {
     echo "### \`$name\`"
     echo
-    echo "- URL: \`$url\`"
-    echo "- Local HEAD: \`$local_head\`"
-    echo "- Local describe: \`$local_desc\`"
-    echo "- Default branch: \`$default_branch\`"
-    echo "- Remote HEAD: \`$remote_head\`"
-    echo "- Branch-Status: **$branch_status**"
-    echo "- Neuester Tag: \`$latest_tag\` (Commit \`$tag_commit\`)"
-    echo "- Tag-Status: **$tag_status**"
-    echo
-  } >> "$REPORT"
-
-  if [[ "$update_branch" -eq 1 || "$update_tag" -eq 1 ]]; then
-    echo "$url" >> "$URLS"
-    if is_security "$name"; then
-      echo "$url" >> "$SEC_URLS"
+    echo "- 🌐 URL: \`$url\`"
+    echo "- 🔢 Local HEAD: \`$local_head\`"
+    echo "- 🏷️ Local describe: \`$local_desc\`"
+    echo "- 🌿 Default branch: \`$default_branch\`"
+    echo "- ☁️ Remote HEAD: \`$remote_head\`"
+    echo "- 🔄 Branch-Status: **$branch_status**"
+    echo "- 🏷️ Neuester Tag (Git): \`$latest_tag\` (Commit \`$tag_commit\`)"
+    echo "- 📌 Tag-Status: **$tag_status**"
+    if (( have_release )); then
+      echo "- 🚀 Neuester Release (GitHub): \`$gh_tag\` ($gh_date)"
+      echo "- 🔗 Release-URL: <$gh_html_url>"
+      echo "- 📦 Release-Status: **$release_status**"
+    else
+      echo "- 🚀 Neuester Release (GitHub): $gh_tag"
+      echo "- 📦 Release-Status: **$release_status**"
     fi
+    if is_security "$name"; then
+      echo
+      printf "%s\n" "$security_block"
+    fi
+    echo
+  } >> "$REPORT_BODY"
+
+  # ---------------- Update-Listen ----------------
+  if [[ "$update_branch" -eq 1 || "$update_tag" -eq 1 || "$update_release" -eq 1 ]]; then
+    echo "$url" >> "$URLS"
+    is_security "$name" && echo "$url" >> "$SEC_URLS"
   fi
 
 done < "$CONF"
 
 sort -u "$URLS" -o "$URLS"
 sort -u "$SEC_URLS" -o "$SEC_URLS"
+
+# ------------------------------------------------------------------------------
+# Finalen Report zusammenbauen
+# ------------------------------------------------------------------------------
+
+report_header > "$REPORT"
 
 echo "Fertig:"
 echo "  Report: $REPORT"
