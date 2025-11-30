@@ -122,6 +122,7 @@ git clone --recurse-submodules --branch master https://github.com/vision5/ngx_de
 git clone --recurse-submodules --branch v0.10.29 https://github.com/openresty/lua-nginx-module 
 git clone --recurse-submodules --branch master https://github.com/SpiderLabs/ModSecurity-nginx 
 git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core 
+git clone --recurse-submodules --branch master https://github.com/openresty/xss-nginx-module.git
 git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-lrucache 
 git clone --recurse-submodules --branch master https://github.com/leev/ngx_http_geoip2_module 
 git clone --recurse-submodules --branch master https://github.com/arut/nginx-rtmp-module.git
