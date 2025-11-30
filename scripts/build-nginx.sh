@@ -296,7 +296,7 @@ echo "==> Konfiguriere Nginx"
   --add-module=objs/lib/zstd-nginx-module \
   --add-module=objs/lib/ngx_unbrotli \
   --add-module=objs/lib/nginx-auth-ldap \
-  --add-module=objs/lib/nginx-acme \
+  #--add-module=objs/lib/nginx-acme \
   --add-module=objs/lib/xss-nginx-module \
   --add-module=objs/lib/nginx-ntlm-module \
   --add-module=objs/lib/stream-lua-nginx-module 
