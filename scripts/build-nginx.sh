@@ -312,8 +312,8 @@ sudo make install
 
 echo "==> Installiere lua-resty-*"
 cd objs/lib/lua-resty-core
-make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
+sudo make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
 cd ../lua-resty-lrucache
-make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
+sudo make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
 
 echo "==> Build fertig"
