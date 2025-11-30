@@ -1,0 +1,51 @@
+name: Nginx Build & Module Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      extra_add_modules:
+        description: 'Zusätzliche ./auto/configure Flags (z.B. --add-module=objs/lib/mein-modul)'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      WORKDIR: /src
+      PREFIX: /nginx_custom/nginx
+      EXTRA_ADD_MODULES: ${{ github.event.inputs.extra_add_modules || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build-Script ausführbar machen
+        run: chmod +x scripts/build-nginx.sh
+
+      - name: Nginx + Module bauen
+        run: ./scripts/build-nginx.sh
+
+      - name: Nginx Version anzeigen
+        run: |
+          sudo /nginx_custom/nginx -V || true
+
+      - name: Basic Nginx-Konfiguration testen
+        run: |
+          cat > /tmp/nginx-ci.conf << 'EOF'
+          events {}
+          http {
+            server {
+              listen 8080;
+              location / {
+                return 200 "ok\n";
+              }
+            }
+          }
+          EOF
+
+          sudo /nginx_custom/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
