@@ -155,8 +155,8 @@ cd ..
 # ==========================================================
 echo "==> Baue Brotli (für ngx_brotli)"
 cd ngx_brotli/deps/brotli
-mkdir -p out && cd out
-cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=./installed ..
+mkdir out && cd out
+cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_FLAGS="-Ofast -m64 -march=native -mtune=native -flto -funroll-loops -ffunction-sections -fdata-sections -Wl,--gc-sections" -DCMAKE_CXX_FLAGS="-Ofast -m64 -march=native -mtune=native -flto -funroll-loops -ffunction-sections -fdata-sections -Wl,--gc-sections" -DCMAKE_INSTALL_PREFIX=./installed ..
 cmake --build . --config Release --target brotlienc
 cd ../../../..
 
@@ -243,8 +243,8 @@ echo "==> Konfiguriere Nginx"
   --http-scgi-temp-path=temp/scgi_temp \
   --http-uwsgi-temp-path=temp/uwsgi_temp \
   --with-pcre=objs/lib/pcre \
-  --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -pipe" \
-  --with-ld-opt=" -fuse-ld=lld" \
+  --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt" \
+  --with-ld-opt=" -fuse-ld=lld -pie -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -Wl,-z,nodlopen -Wl,-z,pack-relative-relocs -Wl,--sort-common -Wl,-z,defs -Wl,-s" \
   --with-compat \
   --with-file-aio \
   --with-zlib=objs/lib/zlib \
