@@ -1,0 +1,26 @@
+name: Weekly dependency check
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # Montag 03:00 UTC
+  workflow_dispatch: {}
+
+jobs:
+  deps:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Dependency-Check ausführen
+        run: |
+          chmod +x scripts/deps-check-all.sh
+          ./scripts/deps-check-all.sh
+
+      - name: Ergebnisse hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: deps-report
+          path: |
+            deps-report.md
+            deps-updates-urls.txt
