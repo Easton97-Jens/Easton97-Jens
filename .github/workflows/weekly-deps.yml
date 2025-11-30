@@ -1,12 +1,23 @@
 name: Weekly dependency check
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'scripts/deps-check-all.sh'            # nur dieses Script
+      - 'deps.conf'                            # deine Dep-Liste
+      - '.github/workflows/weekly-deps.yml'    # wenn der Workflow selbst geändert wird
+  pull_request:
+    paths:
+      - 'scripts/deps-check-all.sh'
+      - 'deps.conf'
+      - '.github/workflows/weekly-deps.yml'
   schedule:
-    - cron: '0 3 * * 1'   # Montag 03:00 UTC
+    - cron: '0 3 * * 1'   # jeden Montag 03:00 UTC
   workflow_dispatch: {}
 
 permissions:
-  contents: write   # wichtig, damit GITHUB_TOKEN pushen darf
+  contents: write   # für git push
 
 jobs:
   deps:
@@ -16,21 +27,19 @@ jobs:
       - name: Checkout main repo
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0        # damit wir sauber committen können
+          fetch-depth: 0
 
       - name: Dependency-Check ausführen
         run: |
           chmod +x scripts/deps-check-all.sh
           ./scripts/deps-check-all.sh
 
-      - name: Änderungen committen und pushen
+      - name: Dependency-Reports committen und pushen
         run: |
-          # Nur diese Dateien tracken
           git add deps-report.md deps-updates-urls.txt deps-security-updates-urls.txt || true
 
-          # Prüfen, ob es wirklich Änderungen gibt
           if git diff --cached --quiet; then
-            echo "Keine Änderungen – kein Commit nötig."
+            echo "Keine Änderungen an Dependency-Dateien"
             exit 0
           fi
 

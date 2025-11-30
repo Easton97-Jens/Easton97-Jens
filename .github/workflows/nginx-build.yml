@@ -3,7 +3,13 @@ name: Nginx Build & Module Test
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'scripts/build-nginx.sh'             # nur dieses Script
+      - '.github/workflows/nginx-build.yml'  # wenn der Workflow selbst geändert wird
   pull_request:
+    paths:
+      - 'scripts/build-nginx.sh'
+      - '.github/workflows/nginx-build.yml'
   workflow_dispatch:
     inputs:
       extra_add_modules:
@@ -15,6 +21,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write   # für git push (ci/system-info.txt)
+
     env:
       WORKDIR: /src
       PREFIX: /nginx_custom/nginx
@@ -22,7 +31,57 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Systeminfo in Unterordner schreiben
+      - name: Systeminfo in Datei schreiben
+        run: |
+          mkdir -p ci
+          {
+            echo "==== Datum (UTC) ===="
+            date -u
+
+            echo
+            echo "==== uname -a ===="
+            uname -a
+
+            echo
+            echo "==== /etc/os-release ===="
+            cat /etc/os-release || true
+
+            echo
+            echo "==== gcc --version ===="
+            gcc --version || true
+
+            echo
+            echo "==== ld --version ===="
+            ld --version || true
+
+            echo
+            echo "==== ld.lld --version ===="
+            ld.lld --version || echo "lld nicht gefunden"
+
+            echo
+            echo "==== ldd --version ===="
+            ldd --version || true
+          } > ci/system-info.txt
+
+      - name: Systeminfo committen
+        run: |
+          git add ci/system-info.txt
+
+          if git diff --cached --quiet; then
+            echo "Keine Änderung an ci/system-info.txt"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "chore: update CI system info [skip ci]"
+          git push
 
       - name: Build-Script ausführbar machen
         run: chmod +x scripts/build-nginx.sh
