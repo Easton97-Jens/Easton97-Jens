@@ -2,14 +2,22 @@
 set -euo pipefail
 
 # ------------------------------------------------------------------------------
-# Konfiguration (optional per ENV überschreibbar)
+# Basisverzeichnis des Scripts (z.B. .../repo/scripts)
+# Egal von wo aus das Script gestartet wird, wir beziehen alles relativ hierzu.
 # ------------------------------------------------------------------------------
 
-CONF="${CONF:-deps.conf}"
-REPORT="${REPORT:-deps-report.md}"
-URLS="${URLS:-deps-updates-urls.txt}"
-SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
-BUILD_SCRIPT="${BUILD_SCRIPT:-build-nginx.sh}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ------------------------------------------------------------------------------
+# Konfiguration (optional per ENV überschreibbar)
+# Standard: alle Dateien im gleichen Verzeichnis wie das Script
+# ------------------------------------------------------------------------------
+
+CONF="${CONF:-$SCRIPT_DIR/deps.conf}"
+REPORT="${REPORT:-$SCRIPT_DIR/deps-report.md}"
+URLS="${URLS:-$SCRIPT_DIR/deps-updates-urls.txt}"
+SEC_URLS="${SEC_URLS:-$SCRIPT_DIR/deps-security-updates-urls.txt}"
+BUILD_SCRIPT="${BUILD_SCRIPT:-$SCRIPT_DIR/build-nginx.sh}"
 
 # ------------------------------------------------------------------------------
 # Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
