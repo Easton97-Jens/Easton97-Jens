@@ -70,7 +70,7 @@ jobs:
 
       - name: Systeminfo committen
         run: |
-          git add ci/system-info.txt
+          git add ci/system-info.txt ci/installed-packages.txt
 
           if git diff --cached --quiet; then
             echo "Keine Änderung an ci/system-info.txt"

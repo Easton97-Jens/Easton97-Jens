@@ -21,6 +21,19 @@ libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-
 liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev  \
 g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld  
 
+echo "==> Speichere installierte Pakete nach Dependency-Installation"
+
+mkdir -p ci
+
+{
+  echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
+  echo "Datum (UTC): $(date -u)"
+  echo
+
+  dpkg-query -W -f='${Package}\t${Version}\n' | sort
+} > ci/installed-packages.txt
+
+
 echo "==> Rust, LuaJIT und ModSecurity vorbereiten"
 
 # Rust (auf GitHub Actions ist rustup meistens schon da, daher mit Check)
