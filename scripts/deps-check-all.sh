@@ -9,6 +9,7 @@ CONF="${CONF:-deps.conf}"
 REPORT="${REPORT:-deps-report.md}"
 URLS="${URLS:-deps-updates-urls.txt}"
 SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
+BUILD_SCRIPT="${BUILD_SCRIPT:-build-nginx.sh}"
 
 # ------------------------------------------------------------------------------
 # Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
@@ -61,13 +62,6 @@ is_security() {
 
 # ------------------------------------------------------------------------------
 # OSV.dev CVE-Abfrage für aktuellen Commit
-# https://api.osv.dev/v1/query
-#   Eingabe: Git-Commit-Hash
-#   Setzt globale Variablen:
-#     osv_count  – Anzahl gefundener Vulns
-#     osv_ids    – kommagetrennte IDs
-#     osv_raw    – kompletter JSON-Response (für weitere Auswertung)
-#     osv_note   – Text bei 0 Ergebnissen / Fehler
 # ------------------------------------------------------------------------------
 
 osv_count=0
@@ -159,6 +153,46 @@ github_latest_release() {
 }
 
 # ------------------------------------------------------------------------------
+# Clone-Optionen aus build-nginx.sh parsen
+#   Map: URL -> Clone-Optionen (z.B. "--recurse-submodules --branch xyz")
+# ------------------------------------------------------------------------------
+
+declare -A BUILD_CLONE_OPTS
+
+parse_build_script_clones() {
+  [[ ! -f "$BUILD_SCRIPT" ]] && return 0
+
+  while IFS= read -r line; do
+    # Kommentare abschneiden
+    line="${line%%#*}"
+    [[ "$line" =~ git[[:space:]]+clone ]] || continue
+
+    # Tokens
+    read -ra tokens <<< "$line"
+
+    local url_idx=-1
+    local i
+    for i in "${!tokens[@]}"; do
+      if [[ "${tokens[$i]}" == https://github.com/* ]]; then
+        url_idx=$i
+        break
+      fi
+    done
+    (( url_idx < 0 )) && continue
+
+    local url="${tokens[$url_idx]}"
+
+    # Optionen zwischen "git clone" und URL
+    local clone_opts=""
+    if (( url_idx > 2 )); then
+      clone_opts="${tokens[*]:2:url_idx-2}"
+    fi
+
+    BUILD_CLONE_OPTS["$url"]="$clone_opts"
+  done < "$BUILD_SCRIPT"
+}
+
+# ------------------------------------------------------------------------------
 # Temporäre Dateien: Body & Security-Summary
 # ------------------------------------------------------------------------------
 
@@ -191,6 +225,9 @@ EOF
 # ------------------------------------------------------------------------------
 # Hauptverarbeitung
 # ------------------------------------------------------------------------------
+
+# Build-Script nach git clone-Zeilen auswerten (optional)
+parse_build_script_clones
 
 : > "$URLS"
 : > "$SEC_URLS"
@@ -280,10 +317,9 @@ while read -r name url; do
     fi
 
     if (( osv_count > 0 )) && [[ -n "$osv_raw" ]]; then
-      # Severities zählen & hübsch formatieren
-      local crit=0 high=0 med=0 low=0 unk=0
-      while IFS='|' read -r id label score summary; do
-        case "$label" in
+      crit=0; high=0; med=0; low=0; unk=0
+      while IFS='|' read -r vid vlabel vscore vsummary; do
+        case "$vlabel" in
           CRITICAL) ((crit++)) ;;
           HIGH)     ((high++)) ;;
           MEDIUM)   ((med++)) ;;
@@ -300,18 +336,19 @@ while read -r name url; do
               elif $s > 0 then "LOW"
               else "UNKNOWN"
               end;
-          .vulns[] | "\(.id)|" + (sev_label) + "|" + ((.severity[0].score // 0 | tostring) // "0") + "|" + (.summary // "Kein Summary")
+          .vulns[] | "\(.id)|" + (sev_label) + "|" +
+            ((.severity[0].score // 0 | tostring) // "0") + "|" +
+            (.summary // "Kein Summary")
         '
       )
 
-      # Übersicht für Security-Zusammenfassung bauen
-      local parts=()
+      parts=()
       ((crit > 0)) && parts+=("🔴 ${crit}×CRITICAL")
       ((high > 0)) && parts+=("🟠 ${high}×HIGH")
       ((med  > 0)) && parts+=("🟡 ${med}×MEDIUM")
       ((low  > 0)) && parts+=("🟢 ${low}×LOW")
       ((unk  > 0)) && parts+=("⚪ ${unk}×UNKNOWN")
-      local overview
+
       if ((${#parts[@]} > 0)); then
         overview=$(IFS=", "; echo "${parts[*]}")
       else
@@ -320,18 +357,16 @@ while read -r name url; do
 
       echo "- \`$name\`: ${osv_count} Vulnerabilities – ${overview} – IDs: ${osv_ids}" >> "$SEC_SUMMARY"
 
-      # Detailblock pro Repo
       security_block=$'\n''- 🔐 Security (OSV.dev, aktueller Commit):'
-      while IFS='|' read -r id label score summary; do
-        local emoji=""
-        case "$label" in
+      while IFS='|' read -r vid vlabel vscore vsummary; do
+        emoji="⚪"
+        case "$vlabel" in
           CRITICAL) emoji="🔴" ;;
           HIGH)     emoji="🟠" ;;
           MEDIUM)   emoji="🟡" ;;
           LOW)      emoji="🟢" ;;
-          *)        emoji="⚪" ;;
         esac
-        security_block+=$'\n'"  - ${emoji} ${label} (Score ${score}) – \`${id}\`: ${summary}"
+        security_block+=$'\n'"  - ${emoji} ${vlabel} (Score ${vscore}) – \`${vid}\`: ${vsummary}"
       done < <(
         echo "$osv_raw" | jq -r '
           def sev_label:
@@ -342,13 +377,24 @@ while read -r name url; do
               elif $s > 0 then "LOW"
               else "UNKNOWN"
               end;
-          .vulns[] | "\(.id)|" + (sev_label) + "|" + ((.severity[0].score // 0 | tostring) // "0") + "|" + (.summary // "Kein Summary")
+          .vulns[] | "\(.id)|" + (sev_label) + "|" +
+            ((.severity[0].score // 0 | tostring) // "0") + "|" +
+            (.summary // "Kein Summary")
         '
       )
     else
       echo "- \`$name\`: $osv_note" >> "$SEC_SUMMARY"
       security_block=$'\n'"- 🔐 Security (OSV.dev, aktueller Commit):"$'\n'"  - $osv_note"
     fi
+  fi
+
+  # ---------------- Clone-Optionen vergleichen ---------------
+  build_clone_opts="${BUILD_CLONE_OPTS[$url]:-}"
+  default_clone_opts="--recurse-submodules"
+  clone_diff="nein"
+
+  if [[ -n "$build_clone_opts" && "$build_clone_opts" != "$default_clone_opts" ]]; then
+    clone_diff="JA"
   fi
 
   # ---------------- Repo-Abschnitt ins BODY schreiben ---------------
@@ -371,8 +417,16 @@ while read -r name url; do
       echo "- 🚀 Neuester Release (GitHub): $gh_tag"
       echo "- 📦 Release-Status: **$release_status**"
     fi
+
+    # Clone-Info aus build-nginx.sh
+    if [[ -n "$build_clone_opts" ]]; then
+      echo "- 🧩 Build-Script Clone: \`git clone $build_clone_opts $url\`"
+      echo "- ⚠️ Clone-Config-Abweichung: **$clone_diff** (Standard: \`git clone --recurse-submodules $url \$name\`)"
+    else
+      echo "- 🧩 Build-Script Clone: _(kein Eintrag in \`$BUILD_SCRIPT\` gefunden)_"
+    fi
+
     if is_security "$name"; then
-      echo
       printf "%s\n" "$security_block"
     fi
     echo
