@@ -1,0 +1,6 @@
+https://github.com/SpiderLabs/ModSecurity-nginx.git
+https://github.com/nginx/nginx.git
+https://github.com/nginxinc/nginx-otel.git
+https://github.com/openssl/openssl.git
+https://github.com/owasp-modsecurity/ModSecurity.git
+https://github.com/zmartzone/lua-resty-openidc.git
