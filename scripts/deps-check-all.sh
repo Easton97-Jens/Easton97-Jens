@@ -13,10 +13,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Standard: alle Dateien im gleichen Verzeichnis wie das Script
 # ------------------------------------------------------------------------------
 
-CONF="${CONF:-$SCRIPT_DIR/deps.conf}"
-REPORT="${REPORT:-$SCRIPT_DIR/deps-report.md}"
-URLS="${URLS:-$SCRIPT_DIR/deps-updates-urls.txt}"
-SEC_URLS="${SEC_URLS:-$SCRIPT_DIR/deps-security-updates-urls.txt}"
+CONF="${CONF:-deps.conf}"
+REPORT="${REPORT:-deps-report.md}"
+URLS="${URLS:-deps-updates-urls.txt}"
+SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
 BUILD_SCRIPT="${BUILD_SCRIPT:-$SCRIPT_DIR/build-nginx.sh}"
 
 # ------------------------------------------------------------------------------
