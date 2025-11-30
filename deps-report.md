@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
+_Automatisch erzeugt: 2025-11-30 20:19:39 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -27,7 +27,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v0.1.2` (2025-03-15T00:28:20Z)
 - 🔗 Release-URL: <https://github.com/nginxinc/nginx-otel/releases/tag/v0.1.2>
 - 📦 Release-Status: **Up to date**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -45,6 +45,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `0.5` (2020-02-05T23:30:30Z)
 - 🔗 Release-URL: <https://github.com/nginx-modules/ngx_http_tls_dyn_size/releases/tag/0.5>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `openresty`
 
@@ -59,6 +60,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v1.27.1.2` (2025-10-08T02:41:57Z)
 - 🔗 Release-URL: <https://github.com/openresty/openresty/releases/tag/v1.27.1.2>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ModSecurity`
 
@@ -73,7 +75,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v3.0.14` (2025-02-25T14:32:53Z)
 - 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.14>
 - 📦 Release-Status: **Up to date**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -91,6 +93,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v2.1-20250826` (2025-09-14T16:16:31Z)
 - 🔗 Release-URL: <https://github.com/openresty/luajit2/releases/tag/v2.1-20250826>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx`
 
@@ -105,7 +108,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `release-1.29.3` (2025-10-28T13:20:53Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.29.3>
 - 📦 Release-Status: **Up to date**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -123,7 +126,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `openssl-3.6.0` (2025-10-01T12:18:39Z)
 - 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.0>
 - 📦 Release-Status: **UPDATE verfügbar**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -141,6 +144,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `0.9.4` (2025-10-28T21:10:39Z)
 - 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/0.9.4>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx_brotli`
 
@@ -154,6 +158,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **nicht bestimmbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx-fancyindex`
 
@@ -167,6 +172,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `headers-more-nginx-module`
 
@@ -180,6 +186,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx_devel_kit`
 
@@ -194,6 +201,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v0.3.3` (2023-11-15T14:39:20Z)
 - 🔗 Release-URL: <https://github.com/vision5/ngx_devel_kit/releases/tag/v0.3.3>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-nginx-module`
 
@@ -207,6 +215,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ModSecurity-nginx`
 
@@ -220,7 +229,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert)
 - 📦 Release-Status: **nicht bestimmbar**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -237,6 +246,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-resty-lrucache`
 
@@ -250,6 +260,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx_http_geoip2_module`
 
@@ -264,6 +275,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `3.4` (2022-06-22T04:32:09Z)
 - 🔗 Release-URL: <https://github.com/leev/ngx_http_geoip2_module/releases/tag/3.4>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-rtmp-module`
 
@@ -277,6 +289,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-ntlm-module`
 
@@ -290,6 +303,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-module-vts`
 
@@ -304,6 +318,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v0.2.4` (2025-03-12T01:20:27Z)
 - 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.4>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-fips-check-module`
 
@@ -317,6 +332,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `stream-lua-nginx-module`
 
@@ -330,6 +346,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-module-sts`
 
@@ -343,6 +360,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-module-stream-sts`
 
@@ -356,6 +374,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx_waf`
 
@@ -369,7 +388,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **nicht bestimmbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -387,6 +406,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `0.1.1` (2023-10-23T09:18:42Z)
 - 🔗 Release-URL: <https://github.com/tokers/zstd-nginx-module/releases/tag/0.1.1>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `ngx_unbrotli`
 
@@ -401,6 +421,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v0.0.2` (2024-12-18T17:10:46Z)
 - 🔗 Release-URL: <https://github.com/dvershinin/ngx_unbrotli/releases/tag/v0.0.2>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-auth-ldap`
 
@@ -414,6 +435,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `nginx-acme`
 
@@ -428,6 +450,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v0.3.0` (2025-11-18T19:00:41Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx-acme/releases/tag/v0.3.0>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-resty-websocket`
 
@@ -441,6 +464,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-cjson`
 
@@ -455,6 +479,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `2.1.0.9` (2022-10-17T19:57:44Z)
 - 🔗 Release-URL: <https://github.com/openresty/lua-cjson/releases/tag/2.1.0.9>
 - 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-resty-string`
 
@@ -468,6 +493,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `xss-nginx-module`
 
@@ -481,6 +507,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 ### `lua-resty-openidc`
 
@@ -495,7 +522,7 @@ _Automatisch erzeugt: 2025-11-30 20:06:38 UTC_
 - 🚀 Neuester Release (GitHub): `v1.8.0` (2024-09-13T15:40:22Z)
 - 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.8.0>
 - 📦 Release-Status: **Up to date**
-
+- 🧩 Build-Script Clone: _(kein Eintrag in `build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
