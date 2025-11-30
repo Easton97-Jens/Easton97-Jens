@@ -14,7 +14,7 @@ jobs:
 
     steps:
       - name: Checkout main repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0        # damit wir sauber committen können
 
@@ -23,10 +23,19 @@ jobs:
           chmod +x scripts/deps-check-all.sh
           ./scripts/deps-check-all.sh
 
-      - name: Ergebnisse hochladen
-        uses: actions/upload-artifact@v4
-        with:
-          name: deps-report
-          path: |
-            deps-report.md
-            deps-updates-urls.txt
+      - name: Änderungen committen und pushen
+        run: |
+          # Nur diese Dateien tracken
+          git add deps-report.md deps-updates-urls.txt deps-security-updates-urls.txt || true
+
+          # Prüfen, ob es wirklich Änderungen gibt
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen – kein Commit nötig."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "chore: update dependency reports [skip ci]"
+          git push
