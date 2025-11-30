@@ -92,7 +92,7 @@ tar --strip-components=1 -xzf zlib-1.3.1.tar.gz -C zlib
 
 echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
 cd openssl
-patch -p1 <../../nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch
+patch -p1 </src/nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch
 cd ..
 
 # ==========================================================
