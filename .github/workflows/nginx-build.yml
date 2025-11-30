@@ -31,7 +31,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -91,7 +91,7 @@ jobs:
 
       - name: Nginx Version anzeigen
         run: |
-          sudo /nginx_custom/nginx -V || true
+          sudo /nginx_custom/nginx/nginx -V || true
 
       - name: Basic Nginx-Konfiguration testen
         run: |
