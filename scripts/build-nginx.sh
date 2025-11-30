@@ -107,28 +107,29 @@ git clone --recurse-submodules --branch openssl-3.5.4  https://github.com/openss
 wget -q https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47/pcre2-10.47.tar.gz 
 wget -q https://zlib.net/zlib-1.3.1.tar.gz
 
-git clone --recurse-submodules --branch master https://github.com/nginx/njs
+git clone --recurse-submodules --branch master https://github.com/nginx/njs.git
 git clone --recurse-submodules --branch master https://github.com/Easton97-Jens/ngx_brotli.git
-git clone --recurse-submodules --branch master https://github.com/Zoey2936/ngx-fancyindex
-git clone --recurse-submodules --branch master https://github.com/openresty/headers-more-nginx-module 
-git clone --recurse-submodules --branch master https://github.com/vision5/ngx_devel_kit 
-git clone --recurse-submodules --branch v0.10.29 https://github.com/openresty/lua-nginx-module 
-git clone --recurse-submodules --branch master https://github.com/SpiderLabs/ModSecurity-nginx 
-git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core 
+git clone --recurse-submodules --branch master https://github.com/Zoey2936/ngx-fancyindex.git
+git clone --recurse-submodules --branch master https://github.com/openresty/headers-more-nginx-module.git
+git clone --recurse-submodules --branch master https://github.com/vision5/ngx_devel_kit.git
+git clone --recurse-submodules --branch v0.10.29 https://github.com/openresty/lua-nginx-module.git
+git clone --recurse-submodules --branch master https://github.com/SpiderLabs/ModSecurity-nginx.git
+git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core.git
 git clone --recurse-submodules --branch master https://github.com/openresty/xss-nginx-module.git
-git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-lrucache 
-git clone --recurse-submodules --branch master https://github.com/leev/ngx_http_geoip2_module 
+git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-lrucache.git
+git clone --recurse-submodules --branch master https://github.com/leev/ngx_http_geoip2_module.git
 git clone --recurse-submodules --branch master https://github.com/arut/nginx-rtmp-module.git
 git clone --recurse-submodules --branch master https://github.com/gabihodoroaga/nginx-ntlm-module.git
-git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-vts
-git clone --recurse-submodules --branch master https://github.com/ogarrett/nginx-fips-check-module
+git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-vts.git
+git clone --recurse-submodules --branch master https://github.com/ogarrett/nginx-fips-check-module.git
 git clone --recurse-submodules --branch master https://github.com/openresty/stream-lua-nginx-module.git
 git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-sts.git
 git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-stream-sts.git
 git clone --recurse-submodules --branch current https://github.com/Easton97-Jens/ngx_waf.git
 git clone --recurse-submodules --branch master https://github.com/tokers/zstd-nginx-module.git
-git clone --recurse-submodules --branch main https://github.com/dvershinin/ngx_unbrotli
-git clone --recurse-submodules --branch master https://github.com/kvspb/nginx-auth-ldap
+git clone --recurse-submodules --branch main https://github.com/dvershinin/ngx_unbrotli.git
+git clone --recurse-submodules --branch master https://github.com/kvspb/nginx-auth-ldap.git
+git clone --recurse-submodules --branch v.0.3.0 https://github.com/nginx/nginx-acme.git
 
 # Falls du noch mehr Module im .mak hast, hier ergänzen
 
@@ -292,10 +293,10 @@ echo "==> Konfiguriere Nginx"
   --add-module=objs/lib/nginx-auth-ldap \
   --add-module=objs/lib/xss-nginx-module \
   --add-module=objs/lib/nginx-ntlm-module \
+  --add-module=objs/lib/nginx-acme \
   --add-module=objs/lib/stream-lua-nginx-module 
   
  # ${EXTRA_ADD_MODULES} 
-  #--add-module=objs/lib/nginx-acme \
  # --add-dynamic-module=objs/lib/nginx-otel \
  # --with-http_perl_module
 
