@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-11-30 21:26:38 UTC_
+_Automatisch erzeugt: 2025-12-01 04:12:35 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -118,10 +118,10 @@ _Automatisch erzeugt: 2025-11-30 21:26:38 UTC_
 ### `openssl`
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
-- 🔢 Local HEAD: `ed00444368fcfe4fa74c80e553d1ab7e71cb2c9d`
-- 🏷️ Local describe: `openssl-3.4.0-alpha1-2683-ged00444368`
+- 🔢 Local HEAD: `20991f30006d20d2dac270077de7b20e78300b82`
+- 🏷️ Local describe: `openssl-3.4.0-alpha1-2685-g20991f3000`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ed00444368fcfe4fa74c80e553d1ab7e71cb2c9d`
+- ☁️ Remote HEAD: `20991f30006d20d2dac270077de7b20e78300b82`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
