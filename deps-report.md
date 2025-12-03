@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-01 04:12:35 UTC_
+_Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -99,10 +99,10 @@ _Automatisch erzeugt: 2025-12-01 04:12:35 UTC_
 ### `nginx`
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
-- 🔢 Local HEAD: `bcb41c91939009b7d01074c9a8f3cef1da13ec50`
-- 🏷️ Local describe: `release-1.29.3-9-gbcb41c919`
+- 🔢 Local HEAD: `ab4f5b2d32c1f621ebdf5816a34b568015b98c63`
+- 🏷️ Local describe: `release-1.29.3-10-gab4f5b2d3`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `bcb41c91939009b7d01074c9a8f3cef1da13ec50`
+- ☁️ Remote HEAD: `ab4f5b2d32c1f621ebdf5816a34b568015b98c63`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `release-1.29.3` (Commit `fd0848bdd3f7ed50a3a2cd5abe6bf4ae186927c6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -118,10 +118,10 @@ _Automatisch erzeugt: 2025-12-01 04:12:35 UTC_
 ### `openssl`
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
-- 🔢 Local HEAD: `20991f30006d20d2dac270077de7b20e78300b82`
-- 🏷️ Local describe: `openssl-3.4.0-alpha1-2685-g20991f3000`
+- 🔢 Local HEAD: `64bc3acda26e4d4c030a7f0363b26ac26a9fd7ce`
+- 🏷️ Local describe: `openssl-3.4.0-alpha1-2704-g64bc3acda2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `20991f30006d20d2dac270077de7b20e78300b82`
+- ☁️ Remote HEAD: `64bc3acda26e4d4c030a7f0363b26ac26a9fd7ce`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -137,10 +137,10 @@ _Automatisch erzeugt: 2025-12-01 04:12:35 UTC_
 ### `njs`
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
-- 🔢 Local HEAD: `bd0411912b1f9007aa5101efb1de5f7f0da248c1`
-- 🏷️ Local describe: `0.9.4-22-gbd041191`
+- 🔢 Local HEAD: `81e4a3eaa4b9d8a88a46646da9a76e8309f956e7`
+- 🏷️ Local describe: `0.9.4-26-g81e4a3ea`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `bd0411912b1f9007aa5101efb1de5f7f0da248c1`
+- ☁️ Remote HEAD: `81e4a3eaa4b9d8a88a46646da9a76e8309f956e7`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.4` (Commit `927d38d8438e8b3b3db63af4d9f6324210fd5dab`)
 - 📌 Tag-Status: **UPDATE verfügbar**
