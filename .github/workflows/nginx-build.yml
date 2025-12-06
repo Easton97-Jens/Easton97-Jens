@@ -17,14 +17,13 @@ on:
         required: false
         default: ''
         
-permissions:
-  contents: write
-
-
 jobs:
   build:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write
+      
     env:
       WORKDIR: ${{ github.workspace }}/src
       PREFIX: /nginx_custom/nginx
