@@ -23,7 +23,7 @@ jobs:
 
     permissions:
       contents: write
-      
+
     env:
       WORKDIR: /src
       PREFIX: /nginx_custom/nginx
@@ -37,7 +37,7 @@ jobs:
 
       - name: Systeminfo in Datei schreiben
         run: |
-          mkdir -p "$WORKDIR/ci"
+          mkdir -p ci
           {
             echo "==== Datum (UTC) ===="
             date -u
@@ -69,7 +69,7 @@ jobs:
             echo
             echo "==== ldd --version ===="
             ldd --version || true
-          } > "$WORKDIR/ci/system-info.txt"
+          } > "ci/system-info.txt"
 
       - name: Build-Dependencies installieren
         run: |
@@ -82,13 +82,13 @@ jobs:
             g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
-          mkdir -p "$WORKDIR/ci"
+          mkdir -p ci"
           {
             echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
             echo "Datum (UTC): $(date -u)"
             echo
             dpkg-query -W -f='${Package}\t${Version}\n' | sort
-          } > "$WORKDIR/ci/installed-packages.txt"
+          } > "ci/installed-packages.txt"
 
       - name: Build-Script ausführbar machen
         run: chmod +x scripts/nginx-build.sh
@@ -156,8 +156,8 @@ jobs:
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
-          echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
-          ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+          echo "==> CI Fehlerdateien im ci Ordner:"
+          ls -lh "ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
       - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
         if: always()
