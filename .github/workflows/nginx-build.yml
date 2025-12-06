@@ -4,28 +4,29 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'scripts/nginx-build.sh'
-      - '.github/workflows/nginx-build.yml'
+      - 'scripts/build-nginx.sh'
+      - '.github/workflows/build-nginx.yml'
   pull_request:
     paths:
-      - 'scripts/nginx-build.sh'
-      - '.github/workflows/nginx-build.yml'
+      - 'scripts/build-nginx.sh'
+      - '.github/workflows/build-nginx.yml'
   workflow_dispatch:
     inputs:
       extra_add_modules:
         description: 'Zusätzliche ./auto/configure Flags (z.B. --add-module=objs/lib/mein-modul)'
         required: false
         default: ''
+        
+permissions:
+  contents: write
+
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
-    permissions:
-      contents: write
-
     env:
-      WORKDIR: /src
+      WORKDIR: ${{ github.workspace }}/src
       PREFIX: /nginx_custom/nginx
       EXTRA_ADD_MODULES: ${{ github.event.inputs.extra_add_modules || '' }}
 
@@ -37,7 +38,7 @@ jobs:
 
       - name: Systeminfo in Datei schreiben
         run: |
-          mkdir -p ci
+          mkdir -p "$WORKDIR/ci"
           {
             echo "==== Datum (UTC) ===="
             date -u
@@ -69,7 +70,7 @@ jobs:
             echo
             echo "==== ldd --version ===="
             ldd --version || true
-          } > "ci/system-info.txt"
+          } > "$WORKDIR/ci/system-info.txt"
 
       - name: Build-Dependencies installieren
         run: |
@@ -82,54 +83,81 @@ jobs:
             g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
-          mkdir -p ci"
+          mkdir -p "$WORKDIR/ci"
           {
             echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
             echo "Datum (UTC): $(date -u)"
             echo
             dpkg-query -W -f='${Package}\t${Version}\n' | sort
-          } > "ci/installed-packages.txt"
+          } > "$WORKDIR/ci/installed-packages.txt"
 
       - name: Build-Script ausführbar machen
-        run: chmod +x scripts/nginx-build.sh
+        run: |
+          mkdir -p "$WORKDIR"
+          cp -r . "$WORKDIR"
+          chmod +x "$WORKDIR/scripts/build-nginx.sh"
 
-      # Einzelne Steps aus nginx-build.sh
+      # Einzelne Steps aus build-nginx.sh
 
-      - name: 1) Rust vorbereiten
-        run: ./scripts/nginx-build.sh rust
+      - name: "1) Rust vorbereiten"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh rust
 
-      - name: 2) LuaJIT2 bauen
-        run: ./scripts/nginx-build.sh luajit
+      - name: "2) LuaJIT2 bauen"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh luajit
 
-      - name: 3) ModSecurity bauen
-        run: ./scripts/nginx-build.sh modsecurity
+      - name: "3) ModSecurity bauen"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh modsecurity
 
-      - name: 4) OpenResty + Patches
-        run: ./scripts/nginx-build.sh openresty-patches
+      - name: "4) OpenResty + Patches"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh openresty-patches
 
-      - name: 5) Module & Dependencies clonen
-        run: ./scripts/nginx-build.sh modules-deps
+      - name: "5) Module & Dependencies clonen"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh modules-deps
 
-      - name: 6) Brotli & nginx-otel bauen
-        run: ./scripts/nginx-build.sh brotli-otel
+      - name: "6) Brotli & nginx-otel bauen"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh brotli-otel
 
-      - name: 7) Patches anwenden
-        run: ./scripts/nginx-build.sh patches
+      - name: "7) Patches anwenden"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh patches
 
-      - name: 8) Environment & ./auto/configure
-        run: ./scripts/nginx-build.sh configure
+      - name: "8) Environment & ./auto/configure"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh configure
 
-      - name: 9) Nginx bauen
-        run: ./scripts/nginx-build.sh build-nginx
+      - name: "9) Nginx bauen"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh build-nginx
 
-      - name: 10) Nginx installieren
-        run: ./scripts/nginx-build.sh install-nginx
+      - name: "10) Nginx installieren"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh install-nginx
 
-      - name: 11) lua-resty installieren
-        run: ./scripts/nginx-build.sh install-lua-resty
+      - name: "11) lua-resty installieren"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh install-lua-resty
 
-      - name: 12) Repo-Versionen sammeln
-        run: ./scripts/nginx-build.sh write-repo-versions
+      - name: "12) Repo-Versionen sammeln"
+        run: |
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh write-repo-versions
 
       - name: Nginx Version anzeigen
         run: |
@@ -156,13 +184,38 @@ jobs:
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
-          echo "==> CI Fehlerdateien im ci Ordner:"
-          ls -lh "ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+          echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
+          ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
       - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
           name: nginx-ci-debug
           path: ${{ env.WORKDIR }}/ci
           if-no-files-found: warn
+
+      - name: "CI-Daten in GitHub pushen"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cd "$GITHUB_WORKSPACE"
+
+          echo "==> CI-Dateien zum Commit vormerken"
+          [ -f src/ci/system-info.txt ] && git add src/ci/system-info.txt
+          [ -f src/ci/installed-packages.txt ] && git add src/ci/installed-packages.txt
+          [ -f src/ci/repos-versions.txt ] && git add src/ci/repos-versions.txt
+          [ -f src/ci/nginx-make-V1.log ] && git add src/ci/nginx-make-V1.log
+          ls src/ci/error-*.log 2>/dev/null && git add src/ci/error-*.log || true
+
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen an CI-Dateien – kein Commit nötig."
+            exit 0
+          fi
+
+          echo "==> Git konfigurieren"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          echo "==> Commit & Push"
+          git commit -m "chore(ci): update build debug data [skip ci]"
+          git push
