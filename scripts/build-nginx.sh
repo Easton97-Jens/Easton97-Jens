@@ -358,9 +358,11 @@ step_configure_nginx() {
   LUAJIT_PREFIX="${LUAJIT_PREFIX:-/nginx_custom/luajit}"
   export LUAJIT_LIB="$LUAJIT_PREFIX/lib"
   export LUAJIT_INC="$LUAJIT_PREFIX/include/luajit-2.1"
+  export LIB_MODSECURITY=/usr/local/modsecurity
 
   echo "  LUAJIT_LIB = $LUAJIT_LIB"
   echo "  LUAJIT_INC = $LUAJIT_INC"
+  echo "  LIB_MODSECURITY = $LIB_MODSECURITY"
   ls -R "$LUAJIT_PREFIX" || echo "WARNUNG: LuaJIT-Prefix-Verzeichnis nicht gefunden"
 
   echo "==> Konfiguriere Nginx"
@@ -483,6 +485,18 @@ step_build_nginx() {
   CURRENT_STEP="bauen_nginx"
   cd "$WORKDIR/nginx"
 
+  echo "==> Setze LuaJIT-Umgebung für ./auto/configure"
+
+  LUAJIT_PREFIX="${LUAJIT_PREFIX:-/nginx_custom/luajit}"
+  export LUAJIT_LIB="$LUAJIT_PREFIX/lib"
+  export LUAJIT_INC="$LUAJIT_PREFIX/include/luajit-2.1"
+  export LIB_MODSECURITY=/usr/local/modsecurity
+
+  echo "  LUAJIT_LIB = $LUAJIT_LIB"
+  echo "  LUAJIT_INC = $LUAJIT_INC"
+  echo "  LIB_MODSECURITY = $LIB_MODSECURITY"
+  ls -R "$LUAJIT_PREFIX" || echo "WARNUNG: LuaJIT-Prefix-Verzeichnis nicht gefunden"
+  
   echo "==> Baue Nginx (verbose, damit Linker-Zeile sichtbar ist)"
   echo "==> Befehl: make -j$(nproc) V=1"
 
