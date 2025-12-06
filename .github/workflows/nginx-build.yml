@@ -89,11 +89,10 @@ jobs:
             ldd --version || true
           } > "$WORKDIR/ci/system-info.txt"
 
-      - name: Build-Script ausführbar machen
+      - name: "1) Rust vorbereiten"
         run: |
-          mkdir -p "$WORKDIR"
-          cp -r . "$WORKDIR"
-          chmod +x "$WORKDIR/scripts/build-nginx.sh"
+          cd "$WORKDIR"
+          ./scripts/build-nginx.sh rust
 
       # Einzelne Steps aus build-nginx.sh
 
@@ -178,7 +177,7 @@ jobs:
           EOF
 
           sudo /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-          
+
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
