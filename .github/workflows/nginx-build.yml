@@ -21,6 +21,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write
+      
     env:
       WORKDIR: /src
       PREFIX: /nginx_custom/nginx
@@ -153,13 +156,13 @@ jobs:
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
-          echo "==> CI Fehlerdateien im /src/ci Ordner:"
-          ls -lh /src/ci/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+          echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
+          ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
-      - name: "Artifact: CI-Debug-Dateien (alles aus /src/ci)"
+      - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: nginx-ci-debug
-          path: /src/ci
+          path: ${{ env.WORKDIR }}/ci
           if-no-files-found: warn
