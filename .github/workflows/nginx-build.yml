@@ -5,11 +5,11 @@ on:
     branches: [ main ]
     paths:
       - 'scripts/build-nginx.sh'
-      - '.github/workflows/build-nginx.yml'
+      - '.github/workflows/nginx-build.yml'
   pull_request:
     paths:
       - 'scripts/build-nginx.sh'
-      - '.github/workflows/build-nginx.yml'
+      - '.github/workflows/nginx-build.yml'
   workflow_dispatch:
     inputs:
       extra_add_modules:
