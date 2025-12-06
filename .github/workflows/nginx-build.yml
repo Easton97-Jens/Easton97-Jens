@@ -89,72 +89,47 @@ jobs:
             ldd --version || true
           } > "$WORKDIR/ci/system-info.txt"
 
-      - name: "1) Rust vorbereiten"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh rust
+      - name: Build-Script ausführbar machen
+        run: chmod +x scripts/build-nginx.sh
 
       # Einzelne Steps aus build-nginx.sh
 
       - name: "1) Rust vorbereiten"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh rust
+        run: ./scripts/build-nginx.sh rust
 
       - name: "2) LuaJIT2 bauen"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh luajit
+        run: ./scripts/build-nginx.sh luajit
 
       - name: "3) ModSecurity bauen"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh modsecurity
+        run: ./scripts/build-nginx.sh modsecurity
 
       - name: "4) OpenResty + Patches"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh openresty-patches
+        run: ./scripts/build-nginx.sh openresty-patches
 
       - name: "5) Module & Dependencies clonen"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh modules-deps
+        run: ./scripts/build-nginx.sh modules-deps
 
       - name: "6) Brotli & nginx-otel bauen"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh brotli-otel
+        run: ./scripts/build-nginx.sh brotli-otel
 
       - name: "7) Patches anwenden"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh patches
+        run: ./scripts/build-nginx.sh patches
 
       - name: "8) Environment & ./auto/configure"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh configure
+        run: ./scripts/build-nginx.sh configure
 
       - name: "9) Nginx bauen"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh build-nginx
+        run: ./scripts/build-nginx.sh build-nginx
 
       - name: "10) Nginx installieren"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh install-nginx
+        run: ./scripts/build-nginx.sh install-nginx
 
       - name: "11) lua-resty installieren"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh install-lua-resty
+        run: ./scripts/build-nginx.sh install-lua-resty
 
       - name: "12) Repo-Versionen sammeln"
-        run: |
-          cd "$WORKDIR"
-          ./scripts/build-nginx.sh write-repo-versions
+        run: ./scripts/build-nginx.sh write-repo-versions
+
 
       - name: Nginx Version anzeigen
         run: |
@@ -177,7 +152,7 @@ jobs:
           EOF
 
           sudo /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-
+          
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
