@@ -90,70 +90,56 @@ jobs:
 
       - name: Build-Script ausführbar machen
         run: |
-          mkdir -p "$WORKDIR"
-          cp -r . "$WORKDIR"
           chmod +x "$WORKDIR/scripts/build-nginx.sh"
 
       # Einzelne Steps aus build-nginx.sh
 
       - name: "1) Rust vorbereiten"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh rust
 
       - name: "2) LuaJIT2 bauen"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh luajit
 
       - name: "3) ModSecurity bauen"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh modsecurity
 
       - name: "4) OpenResty + Patches"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh openresty-patches
 
       - name: "5) Module & Dependencies clonen"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh modules-deps
 
       - name: "6) Brotli & nginx-otel bauen"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh brotli-otel
 
       - name: "7) Patches anwenden"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh patches
 
       - name: "8) Environment & ./auto/configure"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh configure
 
       - name: "9) Nginx bauen"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh build-nginx
 
       - name: "10) Nginx installieren"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh install-nginx
 
       - name: "11) lua-resty installieren"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh install-lua-resty
 
       - name: "12) Repo-Versionen sammeln"
         run: |
-          cd "$WORKDIR"
           ./scripts/build-nginx.sh write-repo-versions
 
       - name: Nginx Version anzeigen
@@ -181,8 +167,8 @@ jobs:
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
-          echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
-          ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+          echo "==> CI Fehlerdateien im ci Ordner:"
+          ls -lh "ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
       - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
         if: always()
@@ -195,14 +181,11 @@ jobs:
       - name: "CI-Daten in GitHub pushen"
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          cd "$GITHUB_WORKSPACE"
-
-          echo "==> CI-Dateien zum Commit vormerken"
-          [ -f src/ci/system-info.txt ] && git add src/ci/system-info.txt
-          [ -f src/ci/installed-packages.txt ] && git add src/ci/installed-packages.txt
-          [ -f src/ci/repos-versions.txt ] && git add src/ci/repos-versions.txt
-          [ -f src/ci/nginx-make-V1.log ] && git add src/ci/nginx-make-V1.log
-          ls src/ci/error-*.log 2>/dev/null && git add src/ci/error-*.log || true
+          [ -f ci/system-info.txt ] && git add ci/system-info.txt
+          [ -f ci/installed-packages.txt ] && git add ci/installed-packages.txt
+          [ -f ci/repos-versions.txt ] && git add ci/repos-versions.txt
+          [ -f ci/nginx-make-V1.log ] && git add ci/nginx-make-V1.log
+          ls ci/error-*.log 2>/dev/null && git add ci/error-*.log || true
 
           if git diff --cached --quiet; then
             echo "Keine Änderungen an CI-Dateien – kein Commit nötig."
