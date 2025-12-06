@@ -4,11 +4,11 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'scripts/build-nginx.sh'
+      - 'scripts/nginx-build.sh'
       - '.github/workflows/nginx-build.yml'
   pull_request:
     paths:
-      - 'scripts/build-nginx.sh'
+      - 'scripts/nginx-build.sh'
       - '.github/workflows/nginx-build.yml'
   workflow_dispatch:
     inputs:
@@ -21,9 +21,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    permissions:
-      contents: write
-
     env:
       WORKDIR: /src
       PREFIX: /nginx_custom/nginx
@@ -31,35 +28,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # 1) Build-Dependencies installieren + Paketliste speichern
-      - name: Build-Dependencies installieren & Paketliste speichern
-        run: |
-          echo "==> Installiere Build-Dependencies"
-          sudo apt-get update
-          sudo apt-get install -y \
-            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
-            libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
-            liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev \
-            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld  
-
-          echo "==> Speichere installierte Pakete nach Dependency-Installation"
-
-          mkdir -p ci
-          {
-            echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
-            echo "Datum (UTC): $(date -u)"
-            echo
-            dpkg-query -W -f='${Package}\t${Version}\n' | sort
-          } > ci/installed-packages.txt
-
-      # 2) Systeminfo schreiben
       - name: Systeminfo in Datei schreiben
         run: |
-          mkdir -p ci
+          mkdir -p "$WORKDIR/ci"
           {
             echo "==== Datum (UTC) ===="
             date -u
@@ -77,6 +52,10 @@ jobs:
             gcc --version || true
 
             echo
+            echo "==== clang --version ===="
+            clang --version || true
+
+            echo
             echo "==== ld --version ===="
             ld --version || true
 
@@ -87,38 +66,76 @@ jobs:
             echo
             echo "==== ldd --version ===="
             ldd --version || true
-          } > ci/system-info.txt
+          } > "$WORKDIR/ci/system-info.txt"
 
-      # 3) CI-Dateien committen
-      - name: Systeminfo & Pakete committen
+      - name: Build-Dependencies installieren
         run: |
-          [ -f ci/system-info.txt ] && git add ci/system-info.txt
-          [ -f ci/installed-packages.txt ] && git add ci/installed-packages.txt
+          echo "==> Installiere Build-Dependencies"
+          sudo apt-get update
+          sudo apt install -y \
+            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
+            libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
+            liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev  \
+            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
 
-          if git diff --cached --quiet; then
-            echo "Keine Änderungen an CI-Dateien"
-            exit 0
-          fi
+          echo "==> Speichere installierte Pakete nach Dependency-Installation"
+          mkdir -p "$WORKDIR/ci"
+          {
+            echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
+            echo "Datum (UTC): $(date -u)"
+            echo
+            dpkg-query -W -f='${Package}\t${Version}\n' | sort
+          } > "$WORKDIR/ci/installed-packages.txt"
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          git commit -m "chore: update CI info [skip ci]"
-          git push
-
-      # 4) eigentlicher Build
       - name: Build-Script ausführbar machen
-        run: chmod +x scripts/build-nginx.sh
+        run: chmod +x scripts/nginx-build.sh
 
-      - name: Nginx + Module bauen
-        run: ./scripts/build-nginx.sh
+      # Einzelne Steps aus nginx-build.sh
+
+      - name: 1) Rust vorbereiten
+        run: ./scripts/nginx-build.sh rust
+
+      - name: 2) LuaJIT2 bauen
+        run: ./scripts/nginx-build.sh luajit
+
+      - name: 3) ModSecurity bauen
+        run: ./scripts/nginx-build.sh modsecurity
+
+      - name: 4) OpenResty + Patches
+        run: ./scripts/nginx-build.sh openresty-patches
+
+      - name: 5) Module & Dependencies clonen
+        run: ./scripts/nginx-build.sh modules-deps
+
+      - name: 6) Brotli & nginx-otel bauen
+        run: ./scripts/nginx-build.sh brotli-otel
+
+      - name: 7) Patches anwenden
+        run: ./scripts/nginx-build.sh patches
+
+      - name: 8) Environment & ./auto/configure
+        run: ./scripts/nginx-build.sh configure
+
+      - name: 9) Nginx bauen
+        run: ./scripts/nginx-build.sh build-nginx
+
+      - name: 10) Nginx installieren
+        run: ./scripts/nginx-build.sh install-nginx
+
+      - name: 11) lua-resty installieren
+        run: ./scripts/nginx-build.sh install-lua-resty
+
+      - name: 12) Repo-Versionen sammeln
+        run: ./scripts/nginx-build.sh write-repo-versions
 
       - name: Nginx Version anzeigen
         run: |
+          echo "==> Nginx Version:"
           sudo /nginx_custom/nginx/nginx -V || true
 
       - name: Basic Nginx-Konfiguration testen
         run: |
+          echo "==> Teste einfache Nginx-Konfiguration"
           cat > /tmp/nginx-ci.conf << 'EOF'
           events {}
           http {
@@ -132,3 +149,17 @@ jobs:
           EOF
 
           sudo /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+
+      - name: CI-Fehlerübersicht anzeigen
+        if: always()
+        run: |
+          echo "==> CI Fehlerdateien im /src/ci Ordner:"
+          ls -lh /src/ci/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+
+      - name: Artifact: CI-Debug-Dateien (alles aus /src/ci)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nginx-ci-debug
+          path: /src/ci
+          if-no-files-found: warn
