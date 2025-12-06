@@ -189,7 +189,7 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: nginx-ci-debug
-          path: ${{ env.WORKDIR }}/ci
+          path: ci
           if-no-files-found: warn
 
       - name: "CI-Daten in GitHub pushen"
