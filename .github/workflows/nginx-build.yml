@@ -17,17 +17,18 @@ on:
         required: false
         default: ''
         
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     permissions:
       contents: write
-      
+
     env:
-      WORKDIR: ${{ github.workspace }}/src
+      WORKDIR: /src
       PREFIX: /nginx_custom/nginx
-      EXTRA_ADD_MODULES: "${{ github.event.inputs.extra_add_modules || '' }}"
+      EXTRA_ADD_MODULES: ${{ github.event.inputs.extra_add_modules || '' }}
 
     steps:
       - name: Checkout repository
@@ -46,17 +47,18 @@ jobs:
             g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
-          mkdir -p "$WORKDIR/ci"
+          mkdir -p ci
           {
             echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
             echo "Datum (UTC): $(date -u)"
             echo
             dpkg-query -W -f='${Package}\t${Version}\n' | sort
-          } > "$WORKDIR/ci/installed-packages.txt"
+          } > ci/installed-packages.txt
 
+      # 2) Systeminfo schreiben
       - name: Systeminfo in Datei schreiben
         run: |
-          mkdir -p "$WORKDIR/ci"
+          mkdir -p ci
           {
             echo "==== Datum (UTC) ===="
             date -u
@@ -74,10 +76,6 @@ jobs:
             gcc --version || true
 
             echo
-            echo "==== clang --version ===="
-            clang --version || true
-
-            echo
             echo "==== ld --version ===="
             ld --version || true
 
@@ -88,7 +86,7 @@ jobs:
             echo
             echo "==== ldd --version ===="
             ldd --version || true
-          } > "$WORKDIR/ci/system-info.txt"
+          } > ci/system-info.txt
 
       - name: Build-Script ausführbar machen
         run: |
