@@ -27,7 +27,7 @@ jobs:
     env:
       WORKDIR: ${{ github.workspace }}/src
       PREFIX: /nginx_custom/nginx
-      EXTRA_ADD_MODULES: ${{ github.event.inputs.extra_add_modules || '' }}
+      EXTRA_ADD_MODULES: "${{ github.event.inputs.extra_add_modules || '' }}"
 
     steps:
       - name: Checkout repository
