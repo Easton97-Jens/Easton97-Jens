@@ -225,7 +225,6 @@ step_modules_deps() {
   git clone --recurse-submodules --branch v0.3.0 https://github.com/nginx/nginx-acme.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-websocket.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-cjson.git
-  git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-string.git
   git clone --recurse-submodules --branch master https://github.com/openresty/xss-nginx-module.git
   git clone --recurse-submodules --branch master https://github.com/zmartzone/lua-resty-openidc.git
