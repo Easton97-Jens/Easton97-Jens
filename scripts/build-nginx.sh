@@ -226,7 +226,6 @@ step_modules_deps() {
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-websocket.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-cjson.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-string.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/xss-nginx-module.git
   git clone --recurse-submodules --branch master https://github.com/zmartzone/lua-resty-openidc.git
 
   echo "==> Entpacke pcre2 & zlib"
