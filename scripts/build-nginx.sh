@@ -236,7 +236,7 @@ step_modules_deps() {
 
   echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
   cd openssl
-  patch -p1 <../nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch"
 
   cd "$WORKDIR/nginx"
 }
@@ -300,45 +300,45 @@ step_apply_patches() {
 
   echo "==> Wende Nginx-Patches an"
 
-  patch -p1 <../ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-always_enable_cc_feature_tests.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-balancer_pool_max_retry.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-balancer_status_code.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-builtin_error_page_footer.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-cache_manager_exit.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-daemon_destroy_pool.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-delayed_posted_events.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-hash_overflow.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-init_cycle_pool_release.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-initialize_quic_transport_id_variable.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-intercept_error_log.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-larger_max_error_str.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-log_escape_non_ascii.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-pcre_conf_opt.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_thread_pool.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-proc_exit_handler.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-proxy_host_port_vars.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-quic_ssl_lua_yield.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-resolver_conf_parsing.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-reuseport_close_unused_fds.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-safe_resolver_ipv6_option.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-single_process_graceful_exit.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-socket_cloexec.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-ssl_cert_cb_yield.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-ssl_sess_cb_yield.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-stream_balancer_export.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_get_next_upstream_tries.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_timeout_fields.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-stream_ssl_preread_no_skip.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-upstream_pipelining.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-upstream_timeout_fields.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-no_Werror.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-no_error_pages.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_connections.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_protocol_v2.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-ssl_client_hello_cb_yield.patch && \
-  patch -p1 <../nginx-1.27.2-patches/nginx-1.29.2-proxy_ssl_verify_cb_yield.patch
+  patch -p1 <"$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-always_enable_cc_feature_tests.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-balancer_pool_max_retry.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-balancer_status_code.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-builtin_error_page_footer.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-cache_manager_exit.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-daemon_destroy_pool.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-delayed_posted_events.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-hash_overflow.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-init_cycle_pool_release.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-initialize_quic_transport_id_variable.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-intercept_error_log.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-larger_max_error_str.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-log_escape_non_ascii.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-pcre_conf_opt.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_thread_pool.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proc_exit_handler.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proxy_host_port_vars.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-quic_ssl_lua_yield.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-resolver_conf_parsing.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-reuseport_close_unused_fds.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-safe_resolver_ipv6_option.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-single_process_graceful_exit.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-socket_cloexec.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_cert_cb_yield.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_sess_cb_yield.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_balancer_export.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_get_next_upstream_tries.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_timeout_fields.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_ssl_preread_no_skip.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-upstream_pipelining.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-upstream_timeout_fields.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-no_Werror.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-no_error_pages.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_connections.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_protocol_v2.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_client_hello_cb_yield.patch" && \
+  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proxy_ssl_verify_cb_yield.patch"
 
   # Optional deaktivierte Patches:
   # patch -p1 <./nginx-1.27.2-patches/nginx-1.29.2-setting_args_invalidates_uri.patch
