@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -156,9 +156,9 @@ jobs:
           echo "==> CI Fehlerdateien im /src/ci Ordner:"
           ls -lh /src/ci/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
-      - name: Artifact: CI-Debug-Dateien (alles aus /src/ci)
+      - name: "Artifact: CI-Debug-Dateien (alles aus /src/ci)"
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: nginx-ci-debug
           path: /src/ci
