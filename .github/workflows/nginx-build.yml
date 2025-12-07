@@ -109,8 +109,8 @@ jobs:
       - name: "5) Module & Dependencies clonen"
         run: ./scripts/build-nginx.sh modules-deps
 
-      - name: "6) Brotli & nginx-otel bauen"
-        run: ./scripts/build-nginx.sh brotli-otel
+     # - name: "6) Brotli & nginx-otel bauen"
+      #  run: ./scripts/build-nginx.sh brotli-otel
 
       - name: "7) Patches anwenden"
         run: ./scripts/build-nginx.sh patches
