@@ -208,7 +208,7 @@ step_modsecurity() {
     --prefix=/usr/local/modsecurity
 
   make -j"$(nproc)"
-  make install
+  sudo make install
 
   cd "$WORKDIR"
 
