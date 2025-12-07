@@ -73,45 +73,58 @@ write_repo_versions() {
   echo "Build-Info-Datei: $REPO_LOG"
 }
 
-require_rust() {
-  if ! command -v cargo >/dev/null 2>&1; then
-    echo "❌ cargo nicht verfügbar – Rust ist nicht initialisiert."
-    echo "➡ Bitte zuerst './scripts/build-nginx.sh rust' ausführen."
-    exit 1
-  fi
-
-  if ! rustup show active-toolchain >/dev/null 2>&1; then
-    echo "❌ Kein aktiver Rust-Toolchain gesetzt."
-    echo "➡ Bitte './scripts/build-nginx.sh rust' ausführen (oder: rustup toolchain install stable && rustup default stable)."
-    exit 1
-  fi
-}
 
 # ==========================================================
 # Step: Rust
 # ==========================================================
 step_rust() {
   CURRENT_STEP="Rust"
-  echo "==> Rust vorbereiten"
+  echo "==> [Rust] Rust vorbereiten"
 
-  if ! command -v rustup >/dev/null 2>&1; then
-    echo "❌ rustup nicht gefunden – Abbruch"
+  if command -v rustup >/dev/null 2>&1; then
+    echo "==> [Rust] rustup gefunden unter: $(command -v rustup)"
+
+    echo "==> [Rust] Installiere Toolchain 'stable' (falls noch nicht vorhanden)"
+    rustup toolchain install stable
+
+    echo "==> [Rust] Setze 'stable' als Default-Toolchain"
+    rustup default stable
+
+    echo "==> [Rust] Aktive Toolchain:"
+    rustup show active-toolchain || true
+
+    echo "==> [Rust] Compiler-Versionen:"
+    rustc --version || true
+    cargo --version || true
+  else
+    echo "❌ [Rust] rustup nicht gefunden – Rust-Setup kann nicht durchgeführt werden."
+    exit 1
+  fi
+}
+
+require_rust() {
+  echo "==> [Rust-Check] Prüfe Rust-Umgebung (cargo & active toolchain)"
+
+  if [ ! -f "$RUST_READY_FILE" ]; then
+    echo "❌ [Rust-Check] Rust wurde in diesem Build-Script-Lauf noch nicht initialisiert."
+    echo "➡ Bitte zuerst './scripts/build-nginx.sh rust' ausführen oder das Script mit 'all' starten."
     exit 1
   fi
 
-  echo "==> Installiere und aktiviere Rust stable"
-  rustup toolchain install stable
-  rustup default stable
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "❌ [Rust-Check] 'cargo' ist nicht im PATH."
+    echo "➡ Bitte Rust-Installation prüfen (rustup / Toolchain)."
+    exit 1
+  fi
 
-  echo "==> Verifikation"
-  rustc --version
-  cargo --version
+  if ! rustup show active-toolchain >/dev/null 2>&1; then
+    echo "❌ [Rust-Check] Kein aktiver Rust-Toolchain gesetzt."
+    echo "➡ Bitte 'rustup toolchain install stable && rustup default stable' ausführen."
+    exit 1
+  fi
 
-  # ✅ Marker setzen: Rust ist korrekt initialisiert
-  touch "$RUST_READY_FILE"
-  echo "==> Rust als bereit markiert: $RUST_READY_FILE"
+  echo "✅ [Rust-Check] Rust-Umgebung OK"
 }
-
 
 # ==========================================================
 # Step: LuaJIT2 bauen
