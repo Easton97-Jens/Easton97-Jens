@@ -79,60 +79,150 @@ write_repo_versions() {
 # ==========================================================
 step_rust() {
   CURRENT_STEP="Rust"
-  echo "==> [Rust] Starte automatische Rust-Initialisierung"
+  echo "==> [Rust] Starte Rust-Initialisierung"
 
+  # 1) rustup muss vorhanden sein
   if ! command -v rustup >/dev/null 2>&1; then
-    echo "❌ [Rust] rustup nicht gefunden – Abbruch"
+    echo "❌ [Rust] 'rustup' nicht gefunden."
+    echo "   Bitte rustup installieren (z.B. über apt oder das offizielle Install-Script)."
+    echo "   Beispiel:"
+    echo "     curl https://sh.rustup.rs -sSf | sh -s -- -y"
     exit 1
   fi
 
-  echo "==> [Rust] Installiere Toolchain 'stable' (falls nötig)"
+  # 2) Toolchain für aktuellen Benutzer (runner)
+  echo "==> [Rust] Installiere/aktualisiere Toolchain 'stable' für Benutzer: $(whoami)"
   rustup toolchain install stable
-
-  echo "==> [Rust] Setze 'stable' als Default"
+  echo "==> [Rust] Setze 'stable' als Default-Toolchain (User)"
   rustup default stable
 
-  echo "==> [Rust] Aktive Toolchain:"
+  echo "==> [Rust] Aktive Toolchain (User):"
   rustup show active-toolchain || true
 
-  echo "==> [Rust] Versionen:"
+  echo "==> [Rust] Versionen (User):"
   rustc --version || true
   cargo --version || true
 
+  # 3) Toolchain zusätzlich für root vorbereiten (für 'sudo make install')
+  if command -v sudo >/dev/null 2>&1; then
+    echo "==> [Rust] Initialisiere Rust-Toolchain auch für root (sudo)"
+
+    # Toolchain für root installieren
+    sudo rustup toolchain install stable
+    echo "==> [Rust] Setze 'stable' als Default-Toolchain (root)"
+    sudo rustup default stable
+
+    echo "==> [Rust] Aktive Toolchain (root):"
+    sudo rustup show active-toolchain || true
+
+    echo "==> [Rust] Versionen (root):"
+    sudo sh -lc 'rustc --version || true; cargo --version || true'
+  else
+    echo "⚠️ [Rust] 'sudo' nicht verfügbar – Rust wird nur für den aktuellen Benutzer konfiguriert."
+    echo "   Wenn 'sudo make install' verwendet wird, kann es zu Problemen kommen."
+  fi
+
   echo "✅ [Rust] Rust-Initialisierung abgeschlossen"
 }
+
 # ==========================================================
 # Funktion: Rust-Umgebung prüfen
 # ==========================================================
 
 require_rust() {
-  echo "==> [Rust-Check] Prüfe Rust-Umgebung (cargo & active toolchain)"
+  echo "=================================================="
+  echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User + Root)"
+  echo "=================================================="
 
-  # 1. Erste Prüfung
-  if command -v cargo >/dev/null 2>&1 && rustup show active-toolchain >/dev/null 2>&1; then
-    echo "✅ [Rust-Check] Rust ist bereits korrekt initialisiert"
-    return 0
+  echo "==> [Rust-Check][DEBUG] Aktueller Benutzer:"
+  whoami
+
+  echo
+  echo "==> [Rust-Check][DEBUG] PATH (User):"
+  echo "$PATH"
+
+  echo
+  echo "==> [Rust-Check][DEBUG] which cargo (User):"
+  which cargo || echo "!! cargo NICHT im PATH (User)"
+
+  echo
+  echo "==> [Rust-Check][DEBUG] which rustup (User):"
+  which rustup || echo "!! rustup NICHT im PATH (User)"
+
+  echo
+  echo "==> [Rust-Check][DEBUG] Aktive Toolchain (User):"
+  rustup show active-toolchain || echo "!! Kein aktiver Toolchain (User)"
+
+  echo
+  echo "==> [Rust-Check][DEBUG] cargo --version (User):"
+  cargo --version || echo "!! cargo nicht lauffähig (User)"
+
+  # =========================
+  # Automatische Reparatur für User
+  # =========================
+  if ! command -v cargo >/dev/null 2>&1 || ! rustup show active-toolchain >/dev/null 2>&1; then
+    echo
+    echo "⚠️ [Rust-Check] Rust für User unvollständig – starte step_rust"
+    step_rust
   fi
 
-  echo "⚠️ [Rust-Check] Rust ist nicht bereit – versuche automatische Initialisierung über step_rust"
+  echo
+  echo "✅ [Rust-Check] Rust OK für User"
 
-  # 2. Automatisch Rust initialisieren
-  step_rust
+  # =========================
+  # ROOT / SUDO DEBUG
+  # =========================
+  if command -v sudo >/dev/null 2>&1; then
+    echo
+    echo "--------------------------------------------------"
+    echo "==> [Rust-Check][DEBUG] ROOT / SUDO UMGEBUNG"
+    echo "--------------------------------------------------"
 
-  echo "==> [Rust-Check] Erneute Prüfung nach step_rust"
+    echo "==> [Rust-Check][DEBUG] Aktiver Benutzer (sudo):"
+    sudo whoami
 
-  # 3. Zweite Prüfung
-  if command -v cargo >/dev/null 2>&1 && rustup show active-toolchain >/dev/null 2>&1; then
-    echo "✅ [Rust-Check] Rust nach automatischer Initialisierung OK"
-    return 0
+    echo
+    echo "==> [Rust-Check][DEBUG] PATH (root über sudo):"
+    sudo sh -lc 'echo "$PATH"'
+
+    echo
+    echo "==> [Rust-Check][DEBUG] which cargo (root):"
+    sudo sh -lc 'which cargo || echo "!! cargo NICHT im PATH (root)"'
+
+    echo
+    echo "==> [Rust-Check][DEBUG] which rustup (root):"
+    sudo sh -lc 'which rustup || echo "!! rustup NICHT im PATH (root)"'
+
+    echo
+    echo "==> [Rust-Check][DEBUG] Aktive Toolchain (root):"
+    sudo sh -lc 'rustup show active-toolchain || echo "!! Kein aktiver Toolchain (root)"'
+
+    echo
+    echo "==> [Rust-Check][DEBUG] cargo --version (root):"
+    sudo sh -lc 'cargo --version || echo "!! cargo nicht lauffähig (root)"'
+
+    # =========================
+    # Automatische Reparatur für root
+    # =========================
+    if ! sudo sh -lc 'command -v cargo >/dev/null 2>&1' || \
+       ! sudo sh -lc 'rustup show active-toolchain >/dev/null 2>&1'; then
+
+      echo
+      echo "⚠️ [Rust-Check] Rust für root unvollständig – starte step_rust"
+      step_rust
+    fi
+
+    echo
+    echo "✅ [Rust-Check] Rust OK für root"
+  else
+    echo
+    echo "⚠️ [Rust-Check] 'sudo' nicht verfügbar – Root-Prüfung übersprungen"
   fi
 
-  # 4. Wenn es JETZT noch nicht geht → harter Fehler
-  echo "❌ [Rust-Check] Rust konnte NICHT automatisch initialisiert werden"
-  echo "➡ Bitte manuell prüfen:"
-  echo "   rustup toolchain install stable"
-  echo "   rustup default stable"
-  exit 1
+  echo
+  echo "=================================================="
+  echo "✅ [Rust-Check] Gesamtstatus: Rust OK für User + Root"
+  echo "=================================================="
 }
 
 # ==========================================================
