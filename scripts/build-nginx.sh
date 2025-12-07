@@ -72,6 +72,18 @@ write_repo_versions() {
   echo "Build-Info-Datei: $REPO_LOG"
 }
 
+require_rust() {
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "❌ cargo nicht verfügbar – Rust fehlt"
+    exit 1
+  fi
+
+  if ! rustup show active-toolchain >/dev/null 2>&1; then
+    echo "❌ Kein aktiver Rust-Toolchain gesetzt"
+    exit 1
+  fi
+}
+
 
 # ==========================================================
 # Step: Rust
@@ -80,15 +92,24 @@ step_rust() {
   CURRENT_STEP="Rust"
   echo "==> Rust vorbereiten"
 
-  # Rust (auf GitHub Actions ist rustup meistens schon da, daher mit Check)
-  if command -v rustup >/dev/null 2>&1; then
-    rustup update stable
-    rustup default stable
-    rustc --version || true
-  else
-    echo "rustup nicht gefunden, überspringe rustup update"
+  if ! command -v rustup >/dev/null 2>&1; then
+    echo "❌ rustup nicht gefunden – Abbruch"
+    exit 1
   fi
+
+  echo "==> Installiere und aktiviere Rust stable"
+  rustup toolchain install stable
+  rustup default stable
+
+  echo "==> Verifikation"
+  rustc --version
+  cargo --version
+
+  # ✅ Marker setzen: Rust ist korrekt initialisiert
+  touch "$RUST_READY_FILE"
+  echo "==> Rust als bereit markiert: $RUST_READY_FILE"
 }
+
 
 # ==========================================================
 # Step: LuaJIT2 bauen
@@ -350,6 +371,7 @@ step_apply_patches() {
 # 5) Environment & ./auto/configure
 # ==========================================================
 step_configure_nginx() {
+  require_rust
   CURRENT_STEP="configure_nginx"
   cd "$WORKDIR/nginx"
 
@@ -482,6 +504,7 @@ step_configure_nginx() {
 # Step: Nginx bauen
 # ==========================================================
 step_build_nginx() {
+  require_rust
   CURRENT_STEP="bauen_nginx"
   cd "$WORKDIR/nginx"
 
@@ -512,6 +535,7 @@ step_build_nginx() {
 # Step: Nginx installieren
 # ==========================================================
 step_install_nginx() {
+  require_rust
   CURRENT_STEP="installieren_nginx"
   cd "$WORKDIR/nginx"
   echo "==> Installiere Nginx"
