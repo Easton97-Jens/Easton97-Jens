@@ -14,6 +14,11 @@ sudo mkdir -p "$WORKDIR"
 sudo chown "$(id -u)":"$(id -g)" "$WORKDIR"
 cd "$WORKDIR"
 
+# Installationsverzeichnis für Nginx vorbereiten
+sudo mkdir -p "$(dirname "$PREFIX")"
+sudo chown "$(id -u)":"$(id -g)" "$(dirname "$PREFIX")"
+
+
 # === CI-Ordner für alle Logs / Infos ===
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 mkdir -p "$CI_DIR"
@@ -79,62 +84,41 @@ write_repo_versions() {
 # ==========================================================
 step_rust() {
   CURRENT_STEP="Rust"
-  echo "==> [Rust] Starte Rust-Initialisierung"
+  echo "==> [Rust] Starte Rust-Initialisierung (nur User: $(whoami))"
 
-  # 1) rustup muss vorhanden sein
   if ! command -v rustup >/dev/null 2>&1; then
     echo "❌ [Rust] 'rustup' nicht gefunden."
-    echo "   Bitte rustup installieren (z.B. über apt oder das offizielle Install-Script)."
-    echo "   Beispiel:"
+    echo "   Bitte rustup installieren (z.B.):"
     echo "     curl https://sh.rustup.rs -sSf | sh -s -- -y"
     exit 1
   fi
 
-  # 2) Toolchain für aktuellen Benutzer (runner)
-  echo "==> [Rust] Installiere/aktualisiere Toolchain 'stable' für Benutzer: $(whoami)"
+  echo "==> [Rust] Installiere/aktualisiere Toolchain 'stable'"
   rustup toolchain install stable
-  echo "==> [Rust] Setze 'stable' als Default-Toolchain (User)"
+
+  echo "==> [Rust] Setze 'stable' als Default-Toolchain"
   rustup default stable
 
-  echo "==> [Rust] Aktive Toolchain (User):"
+  echo "==> [Rust] Aktive Toolchain:"
   rustup show active-toolchain || true
 
-  echo "==> [Rust] Versionen (User):"
+  echo "==> [Rust] Versionen:"
   rustc --version || true
   cargo --version || true
 
-  # 3) Toolchain zusätzlich für root vorbereiten (für 'sudo make install')
-  if command -v sudo >/dev/null 2>&1; then
-    echo "==> [Rust] Initialisiere Rust-Toolchain auch für root (sudo)"
-
-    # Toolchain für root installieren
-    sudo rustup toolchain install stable
-    echo "==> [Rust] Setze 'stable' als Default-Toolchain (root)"
-    sudo rustup default stable
-
-    echo "==> [Rust] Aktive Toolchain (root):"
-    sudo rustup show active-toolchain || true
-
-    echo "==> [Rust] Versionen (root):"
-    sudo sh -lc 'rustc --version || true; cargo --version || true'
-  else
-    echo "⚠️ [Rust] 'sudo' nicht verfügbar – Rust wird nur für den aktuellen Benutzer konfiguriert."
-    echo "   Wenn 'sudo make install' verwendet wird, kann es zu Problemen kommen."
-  fi
-
-  echo "✅ [Rust] Rust-Initialisierung abgeschlossen"
+  echo "✅ [Rust] Rust-Initialisierung für User abgeschlossen"
 }
+
 
 # ==========================================================
 # Funktion: Rust-Umgebung prüfen
 # ==========================================================
-
 require_rust() {
   echo "=================================================="
-  echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User + Root)"
+  echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User)"
   echo "=================================================="
 
-  echo "==> [Rust-Check][DEBUG] Aktueller Benutzer:"
+  echo "==> [Rust-Check][DEBUG] Benutzer:"
   whoami
 
   echo
@@ -157,71 +141,15 @@ require_rust() {
   echo "==> [Rust-Check][DEBUG] cargo --version (User):"
   cargo --version || echo "!! cargo nicht lauffähig (User)"
 
-  # =========================
-  # Automatische Reparatur für User
-  # =========================
+  # Automatische Reparatur
   if ! command -v cargo >/dev/null 2>&1 || ! rustup show active-toolchain >/dev/null 2>&1; then
     echo
-    echo "⚠️ [Rust-Check] Rust für User unvollständig – starte step_rust"
+    echo "⚠️ [Rust-Check] Rust unvollständig – starte step_rust"
     step_rust
   fi
 
   echo
   echo "✅ [Rust-Check] Rust OK für User"
-
-  # =========================
-  # ROOT / SUDO DEBUG
-  # =========================
-  if command -v sudo >/dev/null 2>&1; then
-    echo
-    echo "--------------------------------------------------"
-    echo "==> [Rust-Check][DEBUG] ROOT / SUDO UMGEBUNG"
-    echo "--------------------------------------------------"
-
-    echo "==> [Rust-Check][DEBUG] Aktiver Benutzer (sudo):"
-    sudo whoami
-
-    echo
-    echo "==> [Rust-Check][DEBUG] PATH (root über sudo):"
-    sudo sh -lc 'echo "$PATH"'
-
-    echo
-    echo "==> [Rust-Check][DEBUG] which cargo (root):"
-    sudo sh -lc 'which cargo || echo "!! cargo NICHT im PATH (root)"'
-
-    echo
-    echo "==> [Rust-Check][DEBUG] which rustup (root):"
-    sudo sh -lc 'which rustup || echo "!! rustup NICHT im PATH (root)"'
-
-    echo
-    echo "==> [Rust-Check][DEBUG] Aktive Toolchain (root):"
-    sudo sh -lc 'rustup show active-toolchain || echo "!! Kein aktiver Toolchain (root)"'
-
-    echo
-    echo "==> [Rust-Check][DEBUG] cargo --version (root):"
-    sudo sh -lc 'cargo --version || echo "!! cargo nicht lauffähig (root)"'
-
-    # =========================
-    # Automatische Reparatur für root
-    # =========================
-    if ! sudo sh -lc 'command -v cargo >/dev/null 2>&1' || \
-       ! sudo sh -lc 'rustup show active-toolchain >/dev/null 2>&1'; then
-
-      echo
-      echo "⚠️ [Rust-Check] Rust für root unvollständig – starte step_rust"
-      step_rust
-    fi
-
-    echo
-    echo "✅ [Rust-Check] Rust OK für root"
-  else
-    echo
-    echo "⚠️ [Rust-Check] 'sudo' nicht verfügbar – Root-Prüfung übersprungen"
-  fi
-
-  echo
-  echo "=================================================="
-  echo "✅ [Rust-Check] Gesamtstatus: Rust OK für User + Root"
   echo "=================================================="
 }
 
@@ -239,7 +167,7 @@ step_luajit() {
 
   cd luajit2
   make PREFIX=/nginx_custom/luajit
-  sudo make install PREFIX=/nginx_custom/luajit
+  make install PREFIX=/nginx_custom/luajit
   cd ..
 
   # Pfade für nginx-Configure setzen
@@ -280,7 +208,7 @@ step_modsecurity() {
     --prefix=/usr/local/modsecurity
 
   make -j"$(nproc)"
-  sudo make install
+  make install
 
   cd "$WORKDIR"
 
@@ -657,7 +585,7 @@ step_install_nginx() {
 
   cd "$WORKDIR/nginx"
   echo "==> Installiere Nginx"
-  sudo make install
+  make install
 }
 
 # ==========================================================
@@ -667,9 +595,9 @@ step_install_lua_resty() {
   CURRENT_STEP="installieren_lua-resty"
   echo "==> Installiere lua-resty-*"
   cd "$WORKDIR/nginx/objs/lib/lua-resty-core"
-  sudo make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
+  make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
   cd ../lua-resty-lrucache
-  sudo make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
+  make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
 }
 
 # ==========================================================
