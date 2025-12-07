@@ -75,16 +75,17 @@ write_repo_versions() {
 
 require_rust() {
   if ! command -v cargo >/dev/null 2>&1; then
-    echo "❌ cargo nicht verfügbar – Rust fehlt"
+    echo "❌ cargo nicht verfügbar – Rust ist nicht initialisiert."
+    echo "➡ Bitte zuerst './scripts/build-nginx.sh rust' ausführen."
     exit 1
   fi
 
   if ! rustup show active-toolchain >/dev/null 2>&1; then
-    echo "❌ Kein aktiver Rust-Toolchain gesetzt"
+    echo "❌ Kein aktiver Rust-Toolchain gesetzt."
+    echo "➡ Bitte './scripts/build-nginx.sh rust' ausführen (oder: rustup toolchain install stable && rustup default stable)."
     exit 1
   fi
 }
-
 
 # ==========================================================
 # Step: Rust
@@ -372,9 +373,10 @@ step_apply_patches() {
 # 5) Environment & ./auto/configure
 # ==========================================================
 step_configure_nginx() {
-  require_rust
   CURRENT_STEP="configure_nginx"
   cd "$WORKDIR/nginx"
+
+  require_rust
 
   echo "==> Setze LuaJIT-Umgebung für ./auto/configure"
 
@@ -505,9 +507,10 @@ step_configure_nginx() {
 # Step: Nginx bauen
 # ==========================================================
 step_build_nginx() {
-  require_rust
   CURRENT_STEP="bauen_nginx"
   cd "$WORKDIR/nginx"
+
+  require_rust
 
   echo "==> Setze LuaJIT-Umgebung für ./auto/configure"
 
@@ -536,8 +539,10 @@ step_build_nginx() {
 # Step: Nginx installieren
 # ==========================================================
 step_install_nginx() {
-  require_rust
   CURRENT_STEP="installieren_nginx"
+
+  require_rust
+
   cd "$WORKDIR/nginx"
   echo "==> Installiere Nginx"
   sudo make install
