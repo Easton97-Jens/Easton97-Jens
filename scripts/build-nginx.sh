@@ -17,6 +17,7 @@ cd "$WORKDIR"
 # === CI-Ordner für alle Logs / Infos ===
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 mkdir -p "$CI_DIR"
+RUST_READY_FILE="$CI_DIR/.rust_ready"
 
 # Wir benutzen den CI-Ordner auch als Build-Info-Verzeichnis
 BUILD_INFO_DIR="$CI_DIR"
