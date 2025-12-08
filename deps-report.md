@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
+_Automatisch erzeugt: 2025-12-08 03:57:23 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -99,10 +99,10 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 ### `nginx`
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
-- 🔢 Local HEAD: `ab4f5b2d32c1f621ebdf5816a34b568015b98c63`
-- 🏷️ Local describe: `release-1.29.3-10-gab4f5b2d3`
+- 🔢 Local HEAD: `61690b5dc04ac31e4b402695cfc71c504be489dd`
+- 🏷️ Local describe: `release-1.29.3-20-g61690b5dc`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ab4f5b2d32c1f621ebdf5816a34b568015b98c63`
+- ☁️ Remote HEAD: `61690b5dc04ac31e4b402695cfc71c504be489dd`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `release-1.29.3` (Commit `fd0848bdd3f7ed50a3a2cd5abe6bf4ae186927c6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -118,10 +118,10 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 ### `openssl`
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
-- 🔢 Local HEAD: `64bc3acda26e4d4c030a7f0363b26ac26a9fd7ce`
-- 🏷️ Local describe: `openssl-3.4.0-alpha1-2704-g64bc3acda2`
+- 🔢 Local HEAD: `d292c363b92bd92d0a8c8f2fe99b283307dbb6fb`
+- 🏷️ Local describe: `openssl-3.4.0-alpha1-2799-gd292c363b9`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `64bc3acda26e4d4c030a7f0363b26ac26a9fd7ce`
+- ☁️ Remote HEAD: `d292c363b92bd92d0a8c8f2fe99b283307dbb6fb`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -153,13 +153,13 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 ### `ngx_brotli`
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
-- 🔢 Local HEAD: `8af68e29e241935f2f19e3542ba90d70cb92a8f4`
-- 🏷️ Local describe: `v1.2.0rc`
+- 🔢 Local HEAD: `2c8853798e9968b4cfa34482dcbdaf49da0381eb`
+- 🏷️ Local describe: `v1.2.0rc-10-g2c88537`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `8af68e29e241935f2f19e3542ba90d70cb92a8f4`
+- ☁️ Remote HEAD: `2c8853798e9968b4cfa34482dcbdaf49da0381eb`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
 - 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/Easton97-Jens/ngx_brotli.git`
@@ -464,13 +464,13 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 ### `nginx-acme`
 
 - 🌐 URL: `https://github.com/nginx/nginx-acme.git`
-- 🔢 Local HEAD: `7c3ceb9dc1043af0d97d6e80665cd1497fd3a613`
-- 🏷️ Local describe: `v0.3.0`
+- 🔢 Local HEAD: `5ad82a14b22e848e02ea3d1f21e60e9100a02ee5`
+- 🏷️ Local describe: `v0.3.0-3-g5ad82a1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `7c3ceb9dc1043af0d97d6e80665cd1497fd3a613`
+- ☁️ Remote HEAD: `5ad82a14b22e848e02ea3d1f21e60e9100a02ee5`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.3.0` (Commit `7c3ceb9dc1043af0d97d6e80665cd1497fd3a613`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `v0.3.0` (2025-11-18T19:00:41Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx-acme/releases/tag/v0.3.0>
 - 📦 Release-Status: **Up to date**
@@ -489,7 +489,8 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-websocket.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-resty-websocket.git $name`)
 
 ### `lua-cjson`
 
@@ -504,7 +505,8 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 - 🚀 Neuester Release (GitHub): `2.1.0.9` (2022-10-17T19:57:44Z)
 - 🔗 Release-URL: <https://github.com/openresty/lua-cjson/releases/tag/2.1.0.9>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/openresty/lua-cjson.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-cjson.git $name`)
 
 ### `lua-resty-string`
 
@@ -518,7 +520,8 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-string.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/openresty/lua-resty-string.git $name`)
 
 ### `xss-nginx-module`
 
@@ -548,7 +551,8 @@ _Automatisch erzeugt: 2025-12-03 13:59:44 UTC_
 - 🚀 Neuester Release (GitHub): `v1.8.0` (2024-09-13T15:40:22Z)
 - 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.8.0>
 - 📦 Release-Status: **Up to date**
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+- 🧩 Build-Script Clone: `git clone --recurse-submodules --branch master https://github.com/zmartzone/lua-resty-openidc.git`
+- ⚠️ Clone-Config-Abweichung: **JA** (Standard: `git clone --recurse-submodules https://github.com/zmartzone/lua-resty-openidc.git $name`)
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
