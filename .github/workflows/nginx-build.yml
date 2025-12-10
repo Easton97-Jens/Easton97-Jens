@@ -130,7 +130,11 @@ jobs:
       - name: "12) Repo-Versionen sammeln"
         run: ./scripts/build-nginx.sh write-repo-versions
 
-
+      - name: Teste einfache Nginx-Konfiguration
+        run: |
+          cp .github/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
+          /nginx_custom/nginx/nginx -t -c /nginx_custom/nginx/conf/nginx.conf
+          
       - name: Nginx Version anzeigen
         run: |
           echo "==> Nginx Version:"
