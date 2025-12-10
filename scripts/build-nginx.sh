@@ -239,7 +239,7 @@ step_openresty_patches() {
 
   echo "==> Clone nginx 1.29.x"
   if [ ! -d nginx ]; then
-    git clone --branch release-1.29.3 https://github.com/nginx/nginx.git ./nginx
+    git clone --branch release-1.29.4 https://github.com/nginx/nginx.git ./nginx
   fi
 }
 
