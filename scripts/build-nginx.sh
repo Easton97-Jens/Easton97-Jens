@@ -285,7 +285,7 @@ step_modules_deps() {
   git clone --recurse-submodules --branch master https://github.com/tokers/zstd-nginx-module.git
   git clone --recurse-submodules --branch main https://github.com/dvershinin/ngx_unbrotli.git
   git clone --recurse-submodules --branch master https://github.com/kvspb/nginx-auth-ldap.git
-  git clone --recurse-submodules --branch v0.3.0 https://github.com/nginx/nginx-acme.git
+  git clone --recurse-submodules --branch v0.3.1 https://github.com/nginx/nginx-acme.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-websocket.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-cjson.git
   git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-string.git
