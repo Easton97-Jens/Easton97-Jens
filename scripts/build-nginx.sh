@@ -569,7 +569,7 @@ step_build_nginx() {
 
   # V=1 -> alle Compile- und Link-Kommandos werden ausgegeben
   # Wir loggen zusätzlich in eine Datei für spätere Analyse
-  make -j"$(nproc)" V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
+  make  V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
 
   echo "==> Build-Log (mit Linker-Zeile) gespeichert in: $BUILD_INFO_DIR/nginx-make-V1.log"
 }
