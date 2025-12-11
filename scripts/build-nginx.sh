@@ -256,13 +256,10 @@ step_modules_deps() {
 
   git clone --recurse-submodules https://github.com/nginxinc/nginx-otel.git
   git clone --recurse-submodules --branch openssl-3.5.4  https://github.com/openssl/openssl.git
-
-  wget -q https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47/pcre2-10.47.tar.gz 
-  log_tarball "pcre2" "https://github.com/PCRE2Project/pcre2" "10.47"
-
+ # wget -q https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47/pcre2-10.47.tar.gz 
+ # log_tarball "pcre2" "https://github.com/PCRE2Project/pcre2" "10.47"
   wget -q https://zlib.net/zlib-1.3.1.tar.gz
   log_tarball "zlib" "https://zlib.net" "1.3.1"
-
   git clone --recurse-submodules --branch master https://github.com/nginx/njs.git
   git clone --recurse-submodules --branch master https://github.com/Easton97-Jens/ngx_brotli.git
   git clone --recurse-submodules --branch master https://github.com/Zoey2936/ngx-fancyindex.git
