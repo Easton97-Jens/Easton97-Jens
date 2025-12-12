@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-12 21:58:01 UTC_
+_Automatisch erzeugt: 2025-12-12 22:56:48 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -541,6 +541,22 @@ _Automatisch erzeugt: 2025-12-12 21:58:01 UTC_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `pcre2`
+
+- 🌐 URL: `https://github.com/PCRE2Project/pcre2.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/pcre2`
+- 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
+- 🏷️ Local describe: `pcre2-10.47`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `a8ab3be45e89c183fd1217d9f1d1d9142a40e4f9`
+- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `pcre2-10.47` (2025-10-21T09:52:48Z)
+- 🔗 Release-URL: <https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.47>
+- 📦 Release-Status: **Up to date**
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 ### `stream-lua-nginx-module`
 
