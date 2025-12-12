@@ -3,26 +3,26 @@ set -euo pipefail
 
 # ------------------------------------------------------------------------------
 # Basisverzeichnis des Scripts (z.B. .../repo/scripts)
-# Egal von wo aus das Script gestartet wird, wir beziehen alles relativ hierzu.
 # ------------------------------------------------------------------------------
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ------------------------------------------------------------------------------
 # Konfiguration (optional per ENV überschreibbar)
-# Standard: alle Dateien im gleichen Verzeichnis wie das Script
 # ------------------------------------------------------------------------------
-
-CONF="${CONF:-deps.conf}"
 REPORT="${REPORT:-deps-report.md}"
 URLS="${URLS:-deps-updates-urls.txt}"
 SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
 BUILD_SCRIPT="${BUILD_SCRIPT:-$SCRIPT_DIR/build-nginx.sh}"
 
+# ✅ deps.lock liegt bei dir unter .deps/deps.lock (Repo-Root/.deps/deps.lock)
+LOCK="${LOCK:-$SCRIPT_DIR/../.deps/deps.lock}"
+
+# ✅ Klon-Cache unter Repo-Root/.deps/repos/<name>
+DEPS_DIR="${DEPS_DIR:-$SCRIPT_DIR/../.deps/repos}"
+
 # ------------------------------------------------------------------------------
 # Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
 # ------------------------------------------------------------------------------
-
 ensure_cmd() {
   local cmd="$1"
 
@@ -49,7 +49,6 @@ ensure_cmd jq
 # ------------------------------------------------------------------------------
 # Security-kritische Dependencies
 # ------------------------------------------------------------------------------
-
 security_names=(
   "nginx"
   "openssl"
@@ -71,7 +70,6 @@ is_security() {
 # ------------------------------------------------------------------------------
 # OSV.dev CVE-Abfrage für aktuellen Commit
 # ------------------------------------------------------------------------------
-
 osv_count=0
 osv_ids=""
 osv_raw=""
@@ -111,7 +109,6 @@ osv_query_commit() {
 # ------------------------------------------------------------------------------
 # GitHub-Release-Abfrage
 # ------------------------------------------------------------------------------
-
 gh_tag=""
 gh_date=""
 gh_html_url=""
@@ -161,21 +158,18 @@ github_latest_release() {
 }
 
 # ------------------------------------------------------------------------------
-# Clone-Optionen aus build-nginx.sh parsen
+# Clone-Optionen aus build-nginx.sh parsen (optional)
 #   Map: URL -> Clone-Optionen (z.B. "--recurse-submodules --branch xyz")
 # ------------------------------------------------------------------------------
-
 declare -A BUILD_CLONE_OPTS
 
 parse_build_script_clones() {
   [[ ! -f "$BUILD_SCRIPT" ]] && return 0
 
   while IFS= read -r line; do
-    # Kommentare abschneiden
     line="${line%%#*}"
     [[ "$line" =~ git[[:space:]]+clone ]] || continue
 
-    # Tokens
     read -ra tokens <<< "$line"
 
     local url_idx=-1
@@ -190,7 +184,6 @@ parse_build_script_clones() {
 
     local url="${tokens[$url_idx]}"
 
-    # Optionen zwischen "git clone" und URL
     local clone_opts=""
     if (( url_idx > 2 )); then
       clone_opts="${tokens[*]:2:url_idx-2}"
@@ -203,16 +196,10 @@ parse_build_script_clones() {
 # ------------------------------------------------------------------------------
 # Temporäre Dateien: Body & Security-Summary
 # ------------------------------------------------------------------------------
-
 REPORT_BODY=$(mktemp)
 SEC_SUMMARY=$(mktemp)
 
-# Initiale Security-Zusammenfassung (Platzhalter)
 echo "_Noch keine Security-relevanten Repositories ausgewertet._" > "$SEC_SUMMARY"
-
-# ------------------------------------------------------------------------------
-# Report-Header zusammenbauen
-# ------------------------------------------------------------------------------
 
 report_header() {
   cat <<EOF
@@ -233,29 +220,49 @@ EOF
 # ------------------------------------------------------------------------------
 # Hauptverarbeitung
 # ------------------------------------------------------------------------------
-
-# Build-Script nach git clone-Zeilen auswerten (optional)
 parse_build_script_clones
 
 : > "$URLS"
 : > "$SEC_URLS"
 
-while read -r name url; do
-  [[ -z "${name:-}" ]] && continue
-  [[ "$name" =~ ^# ]] && continue
+mkdir -p "$DEPS_DIR"
+
+if [[ ! -f "$LOCK" ]]; then
+  echo "ERROR: deps.lock nicht gefunden: $LOCK" >&2
+  exit 1
+fi
+
+# deps.lock Format (aus deinem Update-Script):
+# git <TAB> name <TAB> url <TAB> commit <TAB> <sha> [# from:...]
+while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
+  [[ -z "${type:-}" || "$type" =~ ^# ]] && continue
+  [[ "$type" != "git" ]] && continue
+
+  [[ -z "${name:-}" || -z "${url:-}" || -z "${ref_kind:-}" || -z "${ref_value:-}" ]] && continue
 
   echo "==> Bearbeite $name ($url)" >&2
 
-  if [[ ! -d "$name/.git" ]]; then
-    git clone --recurse-submodules "$url" "$name"
+  repo_dir="$DEPS_DIR/$name"
+
+  if [[ ! -d "$repo_dir/.git" ]]; then
+    git clone --recurse-submodules "$url" "$repo_dir"
+  else
+    git -C "$repo_dir" remote set-url origin "$url" || true
   fi
 
-  git -C "$name" fetch --tags origin --quiet || true
+  git -C "$repo_dir" fetch --tags origin --quiet || true
 
-  local_head=$(git -C "$name" rev-parse HEAD)
-  local_desc=$(git -C "$name" describe --tags --always 2>/dev/null || echo "$local_head")
+  # ✅ Commit pin aus deps.lock anwenden
+  if [[ "$ref_kind" == "commit" ]]; then
+    git -C "$repo_dir" fetch --quiet origin "$ref_value" || true
+    git -C "$repo_dir" checkout -q "$ref_value"
+    git -C "$repo_dir" submodule update --init --recursive
+  fi
 
-  default_branch=$(git -C "$name" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
+  local_head=$(git -C "$repo_dir" rev-parse HEAD)
+  local_desc=$(git -C "$repo_dir" describe --tags --always 2>/dev/null || echo "$local_head")
+
+  default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
 
   update_branch=0
   update_tag=0
@@ -265,7 +272,8 @@ while read -r name url; do
   # ---------------- Branch-Status ----------------
   if [[ -n "${default_branch:-}" ]]; then
     remote_ref="origin/$default_branch"
-    if remote_head=$(git -C "$name" rev-parse "$remote_ref" 2>/dev/null); then
+    git -C "$repo_dir" fetch --quiet origin "$default_branch" || true
+    if remote_head=$(git -C "$repo_dir" rev-parse "$remote_ref" 2>/dev/null); then
       if [[ "$local_head" != "$remote_head" ]]; then
         branch_status="UPDATE verfügbar"
         update_branch=1
@@ -281,9 +289,9 @@ while read -r name url; do
   fi
 
   # ---------------- Tag-Status -------------------
-  latest_tag=$(git -C "$name" tag --sort=-v:refname | head -n 1 || true)
+  latest_tag=$(git -C "$repo_dir" tag --sort=-v:refname | head -n 1 || true)
   if [[ -n "$latest_tag" ]]; then
-    tag_commit=$(git -C "$name" rev-list -n 1 "$latest_tag")
+    tag_commit=$(git -C "$repo_dir" rev-list -n 1 "$latest_tag")
     if [[ "$local_head" != "$tag_commit" ]]; then
       tag_status="UPDATE verfügbar"
       update_tag=1
@@ -301,8 +309,8 @@ while read -r name url; do
 
   release_status="nicht bestimmbar"
   if (( have_release )); then
-    if git -C "$name" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
-      if git -C "$name" merge-base --is-ancestor "$gh_tag" "$local_head"; then
+    if git -C "$repo_dir" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
+      if git -C "$repo_dir" merge-base --is-ancestor "$gh_tag" "$local_head"; then
         release_status="Up to date"
       else
         release_status="UPDATE verfügbar"
@@ -319,7 +327,6 @@ while read -r name url; do
   if is_security "$name"; then
     osv_query_commit "$local_head"
 
-    # Platzhalter in SEC_SUMMARY ggf. entfernen
     if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
       : > "$SEC_SUMMARY"
     fi
@@ -410,6 +417,7 @@ while read -r name url; do
     echo "### \`$name\`"
     echo
     echo "- 🌐 URL: \`$url\`"
+    echo "- 📁 Repo dir: \`$repo_dir\`"
     echo "- 🔢 Local HEAD: \`$local_head\`"
     echo "- 🏷️ Local describe: \`$local_desc\`"
     echo "- 🌿 Default branch: \`$default_branch\`"
@@ -426,7 +434,6 @@ while read -r name url; do
       echo "- 📦 Release-Status: **$release_status**"
     fi
 
-    # Clone-Info aus build-nginx.sh
     if [[ -n "$build_clone_opts" ]]; then
       echo "- 🧩 Build-Script Clone: \`git clone $build_clone_opts $url\`"
       echo "- ⚠️ Clone-Config-Abweichung: **$clone_diff** (Standard: \`git clone --recurse-submodules $url \$name\`)"
@@ -446,7 +453,7 @@ while read -r name url; do
     is_security "$name" && echo "$url" >> "$SEC_URLS"
   fi
 
-done < "$CONF"
+done < "$LOCK"
 
 sort -u "$URLS" -o "$URLS"
 sort -u "$SEC_URLS" -o "$SEC_URLS"
@@ -454,7 +461,6 @@ sort -u "$SEC_URLS" -o "$SEC_URLS"
 # ------------------------------------------------------------------------------
 # Finalen Report zusammenbauen
 # ------------------------------------------------------------------------------
-
 report_header > "$REPORT"
 
 echo "Fertig:"

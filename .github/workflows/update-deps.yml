@@ -1,10 +1,8 @@
-# .github/workflows/update-deps.yml
 name: Update deps.lock (biweekly)
 
 on:
   schedule:
-    # Every 2 weeks, Monday 03:17 UTC
-    - cron: '17 3 */14 * 1'
+    - cron: '17 3 * * 1'   # wöchentlich, Script entscheidet selbst
   workflow_dispatch: {}
 
 permissions:
@@ -13,35 +11,48 @@ permissions:
 jobs:
   update-deps:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Checkout repo
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Install jq
         run: sudo apt-get update -y && sudo apt-get install -y jq
 
-      - name: Update deps.lock (with 1-year backups)
+      # 1️⃣ deps.lock gezielt aktualisieren
+      - name: Update deps.lock (commit-pinned)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/update-deps.sh
-          scripts/update-deps.sh deps.lock .deps-backups
+          scripts/update-deps.sh .deps/deps.lock .deps/backups
 
-      - name: Run deps-check-all (optional report)
+      # 2️⃣ Optionaler Security-/Status-Check
+      - name: Run dependency audit (optional)
         run: |
           chmod +x scripts/deps-check-all.sh
           scripts/deps-check-all.sh || true
 
-      - name: Commit & Push
+      # 3️⃣ Commit
+      - name: Commit deps.lock updates
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add deps.lock .deps-backups deps-report.md deps-updates-urls.txt deps-security-updates-urls.txt || true
+
+          git add \
+            .deps/deps.lock \
+            .deps/deps.lock.sha256 \
+            .deps/backups \
+            deps-report.md \
+            deps-updates-urls.txt \
+            deps-security-updates-urls.txt || true
+
           if git diff --cached --quiet; then
-            echo "No changes."
+            echo "No dependency updates"
             exit 0
           fi
-          git commit -m "chore: update deps.lock"
+
+          git commit -m "chore(deps): update deps.lock"
           git push

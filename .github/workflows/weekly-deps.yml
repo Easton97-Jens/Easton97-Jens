@@ -4,47 +4,61 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'scripts/deps-check-all.sh'            # nur dieses Script
-      - 'deps.conf'                            # deine Dep-Liste
-      - '.github/workflows/weekly-deps.yml'    # wenn der Workflow selbst geändert wird
+      - 'deps.conf'
+      - 'scripts/generate-deps-lock.sh'
+      - 'scripts/deps-check-all.sh'
+      - '.github/workflows/weekly-deps.yml'
   pull_request:
     paths:
-      - 'scripts/deps-check-all.sh'
       - 'deps.conf'
-      - '.github/workflows/weekly-deps.yml'
+      - 'scripts/generate-deps-lock.sh'
+      - 'scripts/deps-check-all.sh'
   schedule:
-    - cron: '0 3 * * 1'   # jeden Montag 03:00 UTC
+    - cron: '0 3 * * 1'
   workflow_dispatch: {}
 
 permissions:
-  contents: write   # für git push
+  contents: write
 
 jobs:
   deps:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout main repo
-        uses: actions/checkout@v6
+      - name: Checkout repo
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Dependency-Check ausführen
+      # 1️⃣ Wenn deps.conf geändert wurde → deps.lock neu erzeugen
+      - name: Generate deps.lock from deps.conf
+        run: |
+          chmod +x scripts/generate-deps-lock.sh
+          scripts/generate-deps-lock.sh scripts/build-nginx.sh .deps/deps.lock
+
+      # 2️⃣ Dependency-Check läuft IMMER auf deps.lock
+      - name: Run dependency audit
         run: |
           chmod +x scripts/deps-check-all.sh
-          ./scripts/deps-check-all.sh
+          scripts/deps-check-all.sh
 
-      - name: Dependency-Reports committen und pushen
+      # 3️⃣ Commit aller Ergebnisse
+      - name: Commit dependency updates
         run: |
-          git add deps-report.md deps-updates-urls.txt deps-security-updates-urls.txt || true
-
-          if git diff --cached --quiet; then
-            echo "Keine Änderungen an Dependency-Dateien"
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git commit -m "chore: update dependency reports [skip ci]"
+          git add \
+            .deps/deps.lock \
+            .deps/deps.lock.sha256 \
+            deps-report.md \
+            deps-updates-urls.txt \
+            deps-security-updates-urls.txt || true
+
+          if git diff --cached --quiet; then
+            echo "No dependency changes"
+            exit 0
+          fi
+
+          git commit -m "chore(deps): regenerate deps.lock and reports [skip ci]"
           git push
