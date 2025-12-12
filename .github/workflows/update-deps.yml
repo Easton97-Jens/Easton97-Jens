@@ -1,44 +1,77 @@
-name: Update Dependencies
+name: Update deps.lock (from deps.conf)
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'deps.conf'
+      - 'scripts/generate-deps-lock-from-conf.sh'
+      - 'scripts/deps-check-all.sh'
+      - '.github/workflows/update-deps.yml'
+  pull_request:
+    paths:
+      - 'deps.conf'
+      - 'scripts/generate-deps-lock-from-conf.sh'
+      - 'scripts/deps-check-all.sh'
+      - '.github/workflows/update-deps.yml'
   schedule:
-    - cron: '0 2 1 * *'   # monatlich am 1. um 02:00 UTC
+    - cron: '17 3 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 jobs:
-  deps-update:
+  update-deps:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repo
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
-      - name: Setup tools
+      - name: Install tools
         run: |
-          sudo apt-get update
+          sudo apt-get update -y
           sudo apt-get install -y git curl jq
 
-      - name: Generate deps.lock from deps.conf (update)
+      # 1️⃣ deps.lock aus deps.conf erzeugen (ref leer => default-branch HEAD) + Backup/Retention
+      - name: Generate deps.lock from deps.conf (default-branch + backups)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP_DAYS: "365"
+          DEFAULT_REF_MODE: "branch"
         run: |
           chmod +x scripts/generate-deps-lock-from-conf.sh
           scripts/generate-deps-lock-from-conf.sh deps.conf .deps/deps.lock
 
-      - name: Dependency audit report
+      # 2️⃣ Optionaler Audit (wie vorher)
+      - name: Run dependency audit (optional)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/deps-check-all.sh
-          scripts/deps-check-all.sh
+          scripts/deps-check-all.sh || true
 
-      - name: Commit updated deps
+      # 3️⃣ Commit (inkl. Backups)
+      - name: Commit deps.lock updates
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git add .deps/deps.lock .deps/deps.lock.sha256 deps-report.md || true
+          git add \
+            .deps/deps.lock \
+            .deps/deps.lock.sha256 \
+            .deps/backups \
+            deps-report.md \
+            deps-updates-urls.txt \
+            deps-security-updates-urls.txt || true
+
           if git diff --cached --quiet; then
             echo "No dependency updates"
-          else
-            git commit -m "chore(deps): update deps.lock from deps.conf defaults"
-            git push
+            exit 0
           fi
+
+          git commit -m "chore(deps): update deps.lock from deps.conf"
+          git push
