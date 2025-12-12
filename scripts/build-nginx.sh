@@ -18,7 +18,6 @@ cd "$WORKDIR"
 sudo mkdir -p "$(dirname "$PREFIX")"
 sudo chown "$(id -u)":"$(id -g)" "$(dirname "$PREFIX")"
 
-
 # === CI-Ordner für alle Logs / Infos ===
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 mkdir -p "$CI_DIR"
@@ -77,36 +76,187 @@ write_repo_versions() {
 
   echo "Build-Info-Datei: $REPO_LOG"
 }
+# ----------------------------------------------------------
+# deps.lock feste Quelle (kann per ENV überschrieben werden)
+# ----------------------------------------------------------
+DEPS_LOCK_URL="${DEPS_LOCK_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/deps.lock}"
 
+DEPS_LOCK="${DEPS_LOCK:-$WORKDIR/.deps/deps.lock}"
+DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$WORKDIR/.deps/deps.lock.sha256}"
 
-# ==========================================================
-# Step: Rust
-# ==========================================================
-step_rust() {
-  CURRENT_STEP="Rust"
-  echo "==> [Rust] Starte Rust-Initialisierung (nur User: $(whoami))"
+echo "==> DEPS_LOCK: $DEPS_LOCK"
+echo "==> DEPS_LOCK_SHA256_FILE: $DEPS_LOCK_SHA256_FILE"
 
-  if ! command -v rustup >/dev/null 2>&1; then
-    echo "❌ [Rust] 'rustup' nicht gefunden."
-    echo "   Bitte rustup installieren (z.B.):"
-    echo "     curl https://sh.rustup.rs -sSf | sh -s -- -y"
+verify_deps_lock_sha() {
+  local file="$1"
+
+  if [[ ! -f "$DEPS_LOCK_SHA256_FILE" ]]; then
+    echo "❌ SHA256-Datei fehlt: $DEPS_LOCK_SHA256_FILE" >&2
     exit 1
   fi
 
-  echo "==> [Rust] Installiere/aktualisiere Toolchain 'stable'"
-  rustup toolchain install stable
+  local expected got
+  expected="$(tr -d ' \t\r\n' < "$DEPS_LOCK_SHA256_FILE")"
+  got="$(sha256sum "$file" | awk '{print $1}')"
 
-  echo "==> [Rust] Setze 'stable' als Default-Toolchain"
-  rustup default stable
+  echo "==> Prüfe SHA256 von deps.lock"
+  if [[ "$got" != "$expected" ]]; then
+    echo "❌ deps.lock SHA256 mismatch!"
+    echo "   erwartet: $expected"
+    echo "   bekommen: $got"
+    exit 1
+  fi
 
-  echo "==> [Rust] Aktive Toolchain:"
-  rustup show active-toolchain || true
+  echo "==> SHA256 OK"
+}
+
+ensure_deps_lock() {
+  local target_dir="$WORKDIR/.deps"
+  local target_file="$DEPS_LOCK"
+
+  mkdir -p "$target_dir"
+
+  fetch_sha_if_missing() {
+    if [[ ! -f "$DEPS_LOCK_SHA256_FILE" ]]; then
+      echo "⚠️  deps.lock vorhanden, aber SHA fehlt – lade .sha256 nach"
+
+      if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 5 --retry-delay 2 \
+          "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
+      elif command -v wget >/dev/null 2>&1; then
+        wget -q "${DEPS_LOCK_URL}.sha256" -O "$DEPS_LOCK_SHA256_FILE"
+      else
+        echo "❌ Weder curl noch wget verfügbar (SHA Download unmöglich)" >&2
+        exit 1
+      fi
+    fi
+  }
+
+  # --------------------------------------------------
+  # 1) deps.lock existiert bereits
+  # --------------------------------------------------
+  if [[ -f "$target_file" ]]; then
+    echo "==> deps.lock bereits vorhanden: $target_file"
+    fetch_sha_if_missing
+    verify_deps_lock_sha "$target_file"
+    return 0
+  fi
+
+  # --------------------------------------------------
+  # 2) GitHub Workspace
+  # --------------------------------------------------
+  if [[ -n "${GITHUB_WORKSPACE:-}" && -f "$GITHUB_WORKSPACE/.deps/deps.lock" ]]; then
+    cp "$GITHUB_WORKSPACE/.deps/deps.lock" "$target_file"
+    [[ -f "$GITHUB_WORKSPACE/.deps/deps.lock.sha256" ]] && \
+      cp "$GITHUB_WORKSPACE/.deps/deps.lock.sha256" "$DEPS_LOCK_SHA256_FILE"
+
+    echo "==> deps.lock aus GITHUB_WORKSPACE kopiert"
+    fetch_sha_if_missing
+    verify_deps_lock_sha "$target_file"
+    return 0
+  fi
+
+  # --------------------------------------------------
+  # 3) Lokales Repo
+  # --------------------------------------------------
+  if [[ -f ".deps/deps.lock" ]]; then
+    cp ".deps/deps.lock" "$target_file"
+    [[ -f ".deps/deps.lock.sha256" ]] && \
+      cp ".deps/deps.lock.sha256" "$DEPS_LOCK_SHA256_FILE"
+
+    echo "==> deps.lock aus lokalem Repo kopiert"
+    fetch_sha_if_missing
+    verify_deps_lock_sha "$target_file"
+    return 0
+  fi
+
+  # --------------------------------------------------
+  # 4) Download von URL
+  # --------------------------------------------------
+  echo "==> Lade deps.lock von URL: $DEPS_LOCK_URL"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "$DEPS_LOCK_URL" -o "$target_file"
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$DEPS_LOCK_URL" -O "$target_file"
+    wget -q "${DEPS_LOCK_URL}.sha256" -O "$DEPS_LOCK_SHA256_FILE"
+  else
+    echo "❌ Weder curl noch wget verfügbar" >&2
+    exit 1
+  fi
+
+  echo "==> deps.lock heruntergeladen"
+  verify_deps_lock_sha "$target_file"
+}
+
+
+# ==========================================================
+# Step: Rust (prüfen -> apt -> fallback rustup)
+# ==========================================================
+step_rust() {
+  CURRENT_STEP="Rust"
+  echo "==> [Rust] Starte Rust-Initialisierung (User: $(whoami))"
+
+  # rustup/cargo liegen oft hier (vor allem wenn rustup via Script installiert wurde)
+  export PATH="$HOME/.cargo/bin:$PATH"
+
+  # 1) Schon vorhanden?
+  if command -v rustup >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
+    echo "==> [Rust] rustup & cargo bereits vorhanden"
+  else
+    echo "==> [Rust] rustup/cargo fehlen – versuche Installation per apt"
+
+    # 2) apt installieren (nur wenn verfügbar)
+    if command -v apt-get >/dev/null 2>&1; then
+      sudo apt-get update -y
+
+      # rustc + cargo gibt es praktisch immer
+      sudo apt-get install -y rustc cargo || true
+
+      # rustup ist je nach Ubuntu-Version/Repo nicht immer vorhanden
+      sudo apt-get install -y rustup || true
+    fi
+
+    # PATH nochmal (falls apt nichts gebracht hat, aber rustup-script später)
+    export PATH="$HOME/.cargo/bin:$PATH"
+
+    # 3) Wenn rustup immer noch fehlt: fallback rustup-script
+    if ! command -v rustup >/dev/null 2>&1; then
+      echo "==> [Rust] rustup nicht via apt verfügbar – nutze rustup installer script"
+      if ! command -v curl >/dev/null 2>&1; then
+        echo "==> [Rust] curl fehlt – installiere curl via apt"
+        sudo apt-get update -y
+        sudo apt-get install -y curl
+      fi
+      curl -fsSL https://sh.rustup.rs | sh -s -- -y
+      export PATH="$HOME/.cargo/bin:$PATH"
+    fi
+
+    # 4) Wenn cargo fehlt, aber rustup da ist: per rustup nachziehen
+    if command -v rustup >/dev/null 2>&1 && ! command -v cargo >/dev/null 2>&1; then
+      echo "==> [Rust] cargo fehlt trotz rustup – installiere Toolchain"
+      rustup toolchain install stable
+      rustup default stable
+      export PATH="$HOME/.cargo/bin:$PATH"
+    fi
+  fi
+
+  # Toolchain sicherstellen (auch wenn cargo/rustc via apt kamen ist das ok)
+  if command -v rustup >/dev/null 2>&1; then
+    echo "==> [Rust] Stelle Toolchain 'stable' sicher"
+    rustup toolchain install stable || true
+    rustup default stable || true
+  fi
 
   echo "==> [Rust] Versionen:"
   rustc --version || true
   cargo --version || true
+  rustup --version || true
 
-  echo "✅ [Rust] Rust-Initialisierung für User abgeschlossen"
+  echo "✅ [Rust] Rust Setup abgeschlossen"
 }
 
 
@@ -117,6 +267,9 @@ require_rust() {
   echo "=================================================="
   echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User)"
   echo "=================================================="
+
+  # rustup/cargo liegen meist hier
+  export PATH="$HOME/.cargo/bin:$PATH"
 
   echo "==> [Rust-Check][DEBUG] Benutzer:"
   whoami
@@ -141,11 +294,11 @@ require_rust() {
   echo "==> [Rust-Check][DEBUG] cargo --version (User):"
   cargo --version || echo "!! cargo nicht lauffähig (User)"
 
-  # Automatische Reparatur
   if ! command -v cargo >/dev/null 2>&1 || ! rustup show active-toolchain >/dev/null 2>&1; then
     echo
     echo "⚠️ [Rust-Check] Rust unvollständig – starte step_rust"
     step_rust
+    export PATH="$HOME/.cargo/bin:$PATH"
   fi
 
   echo
@@ -154,146 +307,343 @@ require_rust() {
 }
 
 # ==========================================================
-# Step: LuaJIT2 bauen
+# Step: LuaJIT2 bauen (außerhalb von nginx, commit-pinned aus deps.lock)
+# Erwartet deps.lock Eintrag: name = "luajit2"
 # ==========================================================
 step_luajit() {
   CURRENT_STEP="LuaJIT2"
-  echo "==> LuaJIT2 bauen"
-  cd "$WORKDIR"
+  echo "==> LuaJIT2 bauen (deps.lock, außerhalb nginx)"
 
-  if [ ! -d luajit2 ]; then
-    git clone https://github.com/openresty/luajit2.git
+  local NAME="luajit2"
+  local LOCK="$DEPS_LOCK"
+  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  local SRC_DIR="$SRC_BASE/$NAME"
+
+  if [[ ! -f "$LOCK" ]]; then
+    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
+    exit 1
   fi
 
-  cd luajit2
+  local url sha
+  url="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
+  sha="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
+
+  if [[ -z "$url" || -z "$sha" ]]; then
+    echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
+    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$NAME' sein)." >&2
+    exit 1
+  fi
+
+  mkdir -p "$SRC_BASE"
+  rm -rf "$SRC_DIR"
+
+  echo "==> Clone $NAME ($url) nach $SRC_DIR"
+  git clone --recurse-submodules "$url" "$SRC_DIR"
+
+  echo "==> Pin $NAME auf Commit $sha"
+  git -C "$SRC_DIR" fetch --quiet origin "$sha" || true
+  git -C "$SRC_DIR" checkout -q "$sha"
+  git -C "$SRC_DIR" submodule update --init --recursive
+
+  cd "$SRC_DIR"
   make PREFIX=/nginx_custom/luajit
   make install PREFIX=/nginx_custom/luajit
-  cd ..
 
-  # Pfade für nginx-Configure setzen
   export LUAJIT_LIB=/nginx_custom/luajit/lib
   export LUAJIT_INC=/nginx_custom/luajit/include/luajit-2.1
+
+  echo "==> LuaJIT2 installiert: LUAJIT_LIB=$LUAJIT_LIB, LUAJIT_INC=$LUAJIT_INC"
 }
 
 # ==========================================================
-# Step: ModSecurity (libmodsecurity) bauen
+# Step: ModSecurity (libmodsecurity) bauen (außerhalb von nginx, commit-pinned aus deps.lock)
+# Erwartet deps.lock Eintrag: name = "ModSecurity"
 # ==========================================================
 step_modsecurity() {
   CURRENT_STEP="ModSecurity"
-  echo "==> ModSecurity (libmodsecurity) bauen"
-  cd "$WORKDIR"
+  echo "==> ModSecurity (libmodsecurity) bauen (deps.lock, außerhalb nginx)"
 
-  if [ ! -d ModSecurity ]; then
-    git clone https://github.com/owasp-modsecurity/ModSecurity.git
+  local NAME="ModSecurity"
+  local LOCK="$DEPS_LOCK"
+  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  local SRC_DIR="$SRC_BASE/$NAME"
+  local PREFIX_MODSEC="/usr/local/modsecurity"
+
+  if [[ ! -f "$LOCK" ]]; then
+    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
+    exit 1
   fi
 
-  cd ModSecurity
-  git submodule init
-  git submodule update
+  local url sha
+  url="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
+  sha="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
 
-  # Build-Script
+  if [[ -z "$url" || -z "$sha" ]]; then
+    echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
+    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$NAME' sein)." >&2
+    exit 1
+  fi
+
+  mkdir -p "$SRC_BASE"
+  rm -rf "$SRC_DIR"
+
+  echo "==> Clone $NAME ($url) nach $SRC_DIR"
+  git clone --recurse-submodules "$url" "$SRC_DIR"
+
+  echo "==> Pin $NAME auf Commit $sha"
+  git -C "$SRC_DIR" fetch --quiet origin "$sha" || true
+  git -C "$SRC_DIR" checkout -q "$sha"
+  git -C "$SRC_DIR" submodule update --init --recursive
+
+  cd "$SRC_DIR"
+
+  echo "==> Build vorbereiten (build.sh)"
   sh build.sh
 
-  # Konfiguration MIT Prefix, damit nginx die Lib unter /usr/local/modsecurity findet
-  ./configure  \
-    --enable-debug-logs  \
-    --with-pcre2  \
-    --with-lmdb  \
-    --with-libxml  \
-    --with-lua  \
+  echo "==> Konfigurieren (Prefix: $PREFIX_MODSEC)"
+  ./configure \
+    --enable-debug-logs \
+    --with-pcre2 \
+    --with-lmdb \
+    --with-libxml \
+    --with-lua \
     --with-curl=/usr/bin/curl-config \
-    --with-yajl  \
-    --enable-doxygen-html  \
+    --with-yajl \
+    --enable-doxygen-html \
     --enable-doxygen-pdf \
-    --prefix=/usr/local/modsecurity
+    --prefix="$PREFIX_MODSEC"
 
   make -j"$(nproc)"
   sudo make install
 
-  cd "$WORKDIR"
+  export LIB_MODSECURITY="$PREFIX_MODSEC"
+  export LD_LIBRARY_PATH="$LIB_MODSECURITY/lib:${LD_LIBRARY_PATH:-}"
 
-  # Pfad für ngx_http_modsecurity_module
-  export LIB_MODSECURITY=/usr/local/modsecurity
+  echo "==> ModSecurity installiert: LIB_MODSECURITY=$LIB_MODSECURITY"
 }
 
 # ==========================================================
-# 1) OpenResty + Patches
+# 1) OpenResty + Patches (Patch-Ordnername bleibt nginx-1.27.2-patches)
 # ==========================================================
 step_openresty_patches() {
   CURRENT_STEP="Patches"
   cd "$WORKDIR"
 
+  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  mkdir -p "$SRC_BASE"
+
+  # 🔒 Patch-Ordnername bewusst unverändert lassen (wegen step_apply_patches)
+  local PATCH_DIR="$WORKDIR/nginx-1.27.2-patches"
+  mkdir -p "$PATCH_DIR"
+
+  # --- helper: url+sha aus deps.lock lesen (wenn vorhanden) ---
+  deps_get() {
+    # usage: deps_get <name> <field>
+    # field: url|sha
+    local name="$1" field="$2"
+    if [[ ! -f "${DEPS_LOCK:-}" ]]; then
+      echo ""
+      return 0
+    fi
+    if [[ "$field" == "url" ]]; then
+      awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
+    else
+      awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
+    fi
+  }
+
+  clone_pinned_or_fallback() {
+    # usage: clone_pinned_or_fallback <name> <url_fallback> <destdir>
+    local name="$1" url_fallback="$2" dest="$3"
+    local url sha
+    url="$(deps_get "$name" url)"
+    sha="$(deps_get "$name" sha)"
+
+    rm -rf "$dest"
+
+    if [[ -n "$url" && -n "$sha" ]]; then
+      echo "==> Clone $name (pinned aus deps.lock) -> $dest"
+      git clone --recurse-submodules "$url" "$dest"
+      git -C "$dest" fetch --quiet origin "$sha" || true
+      git -C "$dest" checkout -q "$sha"
+      git -C "$dest" submodule update --init --recursive
+    else
+      echo "==> Clone $name (fallback URL) -> $dest"
+      git clone --recurse-submodules "$url_fallback" "$dest"
+    fi
+  }
+
   echo "==> Clone OpenResty und kopiere Patches"
-  if [ ! -d openresty ]; then
-    git clone https://github.com/openresty/openresty.git
+  clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
+
+  # OpenResty Patch-Quelle (bei dir war vorher 1.29.2 fest verdrahtet)
+  # Wir lassen das so, aber machen es robuster:
+  local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
+  local OR_PATCH_DIR=""
+
+  if [[ -d "$OR_PATCH_BASE/1.29.2" ]]; then
+    OR_PATCH_DIR="$OR_PATCH_BASE/1.29.2"
+  else
+    # Fallback: höchsten verfügbaren Patch-Ordner verwenden
+    OR_PATCH_DIR="$(ls -1d "$OR_PATCH_BASE"/* 2>/dev/null | sort -V | tail -n 1 || true)"
   fi
 
-  mkdir -p nginx-1.27.2-patches
-  cp openresty/patches/nginx/1.29.2/* nginx-1.27.2-patches
-  cp openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch nginx-1.27.2-patches
-
-  echo "==> Clone ngx_http_tls_dyn_size"
-  if [ ! -d ngx_http_tls_dyn_size ]; then
-    git clone https://github.com/nginx-modules/ngx_http_tls_dyn_size.git
+  if [[ -z "$OR_PATCH_DIR" || ! -d "$OR_PATCH_DIR" ]]; then
+    echo "❌ Konnte keinen OpenResty Patch-Ordner finden unter: $OR_PATCH_BASE" >&2
+    exit 1
   fi
 
-  echo "==> Clone nginx 1.29.x"
-  if [ ! -d nginx ]; then
-    git clone --branch release-1.29.4 https://github.com/nginx/nginx.git ./nginx
+  echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
+  cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
+
+  # OpenSSL-Patch (wie bisher)
+  if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" ]]; then
+    cp "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
   fi
+
+  echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
+  clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
+
+  echo "==> Clone nginx (Ziel bleibt $WORKDIR/nginx)"
+  # Wenn du unbedingt release-1.29.4 willst, mach das als fallback so:
+  # clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
+  # und danach ggf. git checkout release-1.29.4 – aber pinned ist besser.
+  clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
 }
 
 # ==========================================================
-# 2) Module & Dependencies clonen
+# 2) Module & Dependencies clonen (alles aus deps.lock, PCRE2 aus git)
+# Erwartet deps.lock Format (TSV):
+#   git <TAB> <name> <TAB> <url> <TAB> commit <TAB> <sha> <TAB> ...
+#
+# WICHTIG:
+# - Diese Funktion klont alles nach: $WORKDIR/nginx/objs/lib/<name>
+# - PCRE2 wird aus git geholt (name: "pcre2") und in ./pcre "install-like" gespiegelt
+# - Zlib bleibt als Tarball (wie bisher), kann aber auch in deps.lock wenn du willst
 # ==========================================================
 step_modules_deps() {
   CURRENT_STEP="Module"
-  echo "==> Module & Dependencies clonen"
+  echo "==> Module & Dependencies clonen (deps.lock)"
   cd "$WORKDIR/nginx"
 
   mkdir -p objs/lib
   cd objs/lib
 
-  git clone --recurse-submodules https://github.com/nginxinc/nginx-otel.git
-  git clone --recurse-submodules --branch openssl-3.5.4  https://github.com/openssl/openssl.git
- # wget -q https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.47/pcre2-10.47.tar.gz 
- # log_tarball "pcre2" "https://github.com/PCRE2Project/pcre2" "10.47"
-  wget -q https://zlib.net/zlib-1.3.1.tar.gz
-  log_tarball "zlib" "https://zlib.net" "1.3.1"
-  git clone --recurse-submodules --branch master https://github.com/nginx/njs.git
-  git clone --recurse-submodules --branch master https://github.com/Easton97-Jens/ngx_brotli.git
-  git clone --recurse-submodules --branch master https://github.com/Zoey2936/ngx-fancyindex.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/headers-more-nginx-module.git
-  git clone --recurse-submodules --branch master https://github.com/vision5/ngx_devel_kit.git
-  git clone --recurse-submodules --branch v0.10.29 https://github.com/openresty/lua-nginx-module.git
-  git clone --recurse-submodules --branch master https://github.com/SpiderLabs/ModSecurity-nginx.git
-  git clone --recurse-submodules --branch v0.1.32 https://github.com/openresty/lua-resty-core.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/xss-nginx-module.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-lrucache.git
-  git clone --recurse-submodules --branch master https://github.com/leev/ngx_http_geoip2_module.git
-  git clone --recurse-submodules --branch master https://github.com/arut/nginx-rtmp-module.git
-  git clone --recurse-submodules --branch master https://github.com/gabihodoroaga/nginx-ntlm-module.git
-  git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-vts.git
-  git clone --recurse-submodules --branch master https://github.com/ogarrett/nginx-fips-check-module.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/stream-lua-nginx-module.git
-  git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-sts.git
-  git clone --recurse-submodules --branch master https://github.com/vozlt/nginx-module-stream-sts.git
-  git clone --recurse-submodules --branch current https://github.com/Easton97-Jens/ngx_waf.git
-  git clone --recurse-submodules --branch master https://github.com/tokers/zstd-nginx-module.git
-  git clone --recurse-submodules --branch main https://github.com/dvershinin/ngx_unbrotli.git
-  git clone --recurse-submodules --branch master https://github.com/kvspb/nginx-auth-ldap.git
-  git clone --recurse-submodules --branch v0.3.1 https://github.com/nginx/nginx-acme.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-websocket.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/lua-cjson.git
-  git clone --recurse-submodules --branch master https://github.com/openresty/lua-resty-string.git
-  git clone --recurse-submodules --branch master https://github.com/zmartzone/lua-resty-openidc.git
+  local LOCK="$DEPS_LOCK"
+  if [[ ! -f "$LOCK" ]]; then
+    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
+    exit 1
+  fi
 
-  echo "==> Entpacke pcre2 & zlib"
+  # ---- Helper: clone pinned from deps.lock ----
+  clone_pinned() {
+    local name="$1"
+    local dest="${2:-$name}"
+
+    local url sha
+    url="$(awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
+    sha="$(awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
+
+    if [[ -z "$url" || -z "$sha" ]]; then
+      echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
+      exit 1
+    fi
+
+    rm -rf "$dest"
+    echo "==> Clone $name ($url) -> $dest"
+    git clone --recurse-submodules "$url" "$dest"
+    echo "==> Pin $name auf Commit $sha"
+    git -C "$dest" fetch --quiet origin "$sha" || true
+    git -C "$dest" checkout -q "$sha"
+    git -C "$dest" submodule update --init --recursive
+  }
+
+  # ---- Git-basierte Dependencies/Module (alles aus deps.lock) ----
+  clone_pinned "nginx-otel"                      "nginx-otel"
+  clone_pinned "openssl"                         "openssl"
+  clone_pinned "njs"                             "njs"
+  clone_pinned "ngx_brotli"                      "ngx_brotli"
+  clone_pinned "ngx-fancyindex"                  "ngx-fancyindex"
+  clone_pinned "headers-more-nginx-module"       "headers-more-nginx-module"
+  clone_pinned "ngx_devel_kit"                   "ngx_devel_kit"
+  clone_pinned "lua-nginx-module"                "lua-nginx-module"
+  clone_pinned "ModSecurity-nginx"               "ModSecurity-nginx"
+  clone_pinned "lua-resty-core"                  "lua-resty-core"
+  clone_pinned "xss-nginx-module"                "xss-nginx-module"
+  clone_pinned "lua-resty-lrucache"              "lua-resty-lrucache"
+  clone_pinned "ngx_http_geoip2_module"          "ngx_http_geoip2_module"
+  clone_pinned "nginx-rtmp-module"               "nginx-rtmp-module"
+  clone_pinned "nginx-ntlm-module"               "nginx-ntlm-module"
+  clone_pinned "nginx-module-vts"                "nginx-module-vts"
+  clone_pinned "nginx-fips-check-module"         "nginx-fips-check-module"
+  clone_pinned "stream-lua-nginx-module"         "stream-lua-nginx-module"
+  clone_pinned "nginx-module-sts"                "nginx-module-sts"
+  clone_pinned "nginx-module-stream-sts"         "nginx-module-stream-sts"
+  clone_pinned "ngx_waf"                         "ngx_waf"
+  clone_pinned "zstd-nginx-module"               "zstd-nginx-module"
+  clone_pinned "ngx_unbrotli"                    "ngx_unbrotli"
+  clone_pinned "nginx-auth-ldap"                 "nginx-auth-ldap"
+  clone_pinned "nginx-acme"                      "nginx-acme"
+  clone_pinned "lua-resty-websocket"             "lua-resty-websocket"
+  clone_pinned "lua-cjson"                       "lua-cjson"
+  clone_pinned "lua-resty-string"                "lua-resty-string"
+  clone_pinned "lua-resty-openidc"               "lua-resty-openidc"
+
+  # ---- PCRE2 aus git (deps.lock) -> in ./pcre bereitstellen ----
+  clone_pinned "pcre2" "pcre2-src"
+  echo "==> Stelle PCRE2 unter ./pcre bereit (Source-Layout wie bisher)"
+  rm -rf pcre
   mkdir -p pcre
-  tar --strip-components=1 -xzf pcre2-10.47.tar.gz -C pcre
+  # PCRE2 Repo enthält den Quellbaum bereits "rooted", wir spiegeln ihn 1:1
+  cp -a pcre2-src/. pcre/
+
+  # ---- Zlib als Tarball (mit curl->wget Fallback) ----
+  echo "==> Hole zlib Tarball"
+  rm -f zlib-1.3.1.tar.gz
+
+  ZLIB_URL="https://zlib.net/zlib-1.3.1.tar.gz"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 5 --retry-delay 2 "$ZLIB_URL" -o zlib-1.3.1.tar.gz
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$ZLIB_URL" -O zlib-1.3.1.tar.gz
+  else
+    echo "❌ Weder curl noch wget verfügbar (kann zlib nicht laden)" >&2
+    exit 1
+  fi
+
+  log_tarball "zlib" "https://zlib.net" "1.3.1"
+  echo "==> Entpacke zlib"
+
+  # Sicherheitschecks
+  if [[ ! -f zlib-1.3.1.tar.gz ]]; then
+    echo "❌ zlib-1.3.1.tar.gz nicht gefunden – Abbruch" >&2
+    exit 1
+  fi
+
+  # Archiv testen (bricht bei defektem Tarball ab)
+  if ! tar -tzf zlib-1.3.1.tar.gz >/dev/null 2>&1; then
+    echo "❌ zlib-1.3.1.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
+    exit 1
+  fi
+
+  # Zielverzeichnis sauber vorbereiten
+  rm -rf zlib
   mkdir -p zlib
+
+  # Entpacken (strip root directory)
   tar --strip-components=1 -xzf zlib-1.3.1.tar.gz -C zlib
 
+  # Finaler Check
+  if [[ ! -f zlib/configure ]]; then
+    echo "❌ zlib Entpacken fehlgeschlagen (configure nicht gefunden)" >&2
+    exit 1
+  fi
+
+  echo "✅ zlib erfolgreich entpackt nach: $(pwd)/zlib"
+
+
+  # ---- OpenSSL Patch anwenden ----
   echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
   cd openssl
   patch -p1 <"$WORKDIR/nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch"
@@ -301,55 +651,6 @@ step_modules_deps() {
   cd "$WORKDIR/nginx"
 }
 
-# ==========================================================
-# 3) Brotli & nginx-otel bauen
-# ==========================================================
-step_brotli_otel() {
-  CURRENT_STEP="brotli-otel"
-  echo "==> Baue Brotli (für ngx_brotli)"
-
-  cd "$WORKDIR/nginx/objs/lib/ngx_brotli/deps/brotli"
-  mkdir -p out && cd out
-
-  cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-    -DCMAKE_C_FLAGS="-Ofast -m64 -march=native -mtune=native -flto -funroll-loops -ffunction-sections -fdata-sections -Wl,--gc-sections" \
-    -DCMAKE_CXX_FLAGS="-Ofast -m64 -march=native -mtune=native -flto -funroll-loops -ffunction-sections -fdata-sections -Wl,--gc-sections" \
-    -DCMAKE_INSTALL_PREFIX=./installed ..
-
-  cmake --build . --config Release --target brotlienc
-
-  # ==========================================================
-  # VERIFIKATION: Ist das Symbol wirklich im Static-Lib?
-  # ==========================================================
-  echo "=================================================="
-  echo "==> Verifiziere Brotli Symbol:"
-  echo "==> BrotliEncoderCreateInstance"
-  echo "==> Datei:"
-  echo "    $WORKDIR/nginx/objs/lib/ngx_brotli/deps/brotli/out/libbrotlienc.a"
-  echo "--------------------------------------------------"
-
-  if [ -f "$WORKDIR/nginx/objs/lib/ngx_brotli/deps/brotli/out/libbrotlienc.a" ]; then
-    nm "$WORKDIR/nginx/objs/lib/ngx_brotli/deps/brotli/out/libbrotlienc.a" | grep BrotliEncoderCreateInstance || \
-      echo "!! SYMBOL NICHT GEFUNDEN (-> Library leer/falsch gebaut)"
-  else
-    echo "!! libbrotlienc.a existiert NICHT"
-  fi
-
-  echo "=================================================="
-
-  # --------------------------------------------------
-  # Optional: nginx-otel (falls du es aktivieren willst)
-  # --------------------------------------------------
-  # echo "==> Baue nginx-otel"
-  # cd "$WORKDIR/nginx/objs/lib/nginx-otel"
-  # mkdir -p build
-  # cd build
-  # cmake -DNGX_OTEL_NGINX_BUILD_DIR=/src/nginx/objs/lib ..
-  # cmake --build .
-
-  # Zurück ins nginx-Root
-  cd "$WORKDIR/nginx"
-}
 
 # ==========================================================
 # 4) Patches anwenden
@@ -601,6 +902,12 @@ step_install_lua_resty() {
 # Command-Dispatcher
 # ==========================================================
 cmd="${1:-all}"
+
+# deps.lock sicherstellen (für alles außer reines rust-setup)
+case "$cmd" in
+  rust) ;;  # darf ohne deps.lock laufen
+  *) ensure_deps_lock ;;
+esac
 
 case "$cmd" in
   rust)
