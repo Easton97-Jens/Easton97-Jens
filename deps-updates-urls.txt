@@ -1,5 +1,5 @@
 https://github.com/Easton97-Jens/ngx_brotli.git
-https://github.com/Easton97-Jens/ngx_waf.git
+https://github.com/PCRE2Project/pcre2.git
 https://github.com/SpiderLabs/ModSecurity-nginx.git
 https://github.com/Zoey2936/ngx-fancyindex.git
 https://github.com/arut/nginx-rtmp-module.git

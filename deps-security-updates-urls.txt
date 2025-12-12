@@ -1,4 +1,3 @@
-https://github.com/Easton97-Jens/ngx_waf.git
 https://github.com/SpiderLabs/ModSecurity-nginx.git
 https://github.com/nginxinc/nginx-otel.git
 https://github.com/openssl/openssl.git
