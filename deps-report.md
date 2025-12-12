@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-12 23:22:36 UTC_
+_Automatisch erzeugt: 2025-12-12 23:31:48 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -89,11 +89,11 @@ _Automatisch erzeugt: 2025-12-12 23:22:36 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-nginx-module`
-- 🔢 Local HEAD: `1a954ef96934b48a0340369917f1d0f82880f737`
-- 🏷️ Local describe: `v0.10.29-5-g1a954ef9`
+- 🔢 Local HEAD: `a1ec138e98801400832fee6030120777bf9bb435`
+- 🏷️ Local describe: `v0.10.29`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `1a954ef96934b48a0340369917f1d0f82880f737`
-- 🔄 Branch-Status: **Up to date**
+- 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.29rc3` (Commit `9d930a7c2bfafe34b14b6664cdb5b5eabfcd372d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
@@ -105,11 +105,11 @@ _Automatisch erzeugt: 2025-12-12 23:22:36 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-core.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-core`
-- 🔢 Local HEAD: `2ac7401ba12439d47fb43f78396675352d215343`
-- 🏷️ Local describe: `v0.1.32-3-g2ac7401`
+- 🔢 Local HEAD: `768ce9631dd91f864ba454af9615a81847c3230c`
+- 🏷️ Local describe: `v0.1.32`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `2ac7401ba12439d47fb43f78396675352d215343`
-- 🔄 Branch-Status: **Up to date**
+- 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.32rc2` (Commit `5eb0d372693a13581731a0651d8ddeda32cb9bc5`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
