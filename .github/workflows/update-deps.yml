@@ -1,58 +1,44 @@
-name: Update deps.lock (biweekly)
+name: Update Dependencies
 
 on:
+  workflow_dispatch:
   schedule:
-    - cron: '17 3 * * 1'   # wöchentlich, Script entscheidet selbst
-  workflow_dispatch: {}
-
-permissions:
-  contents: write
+    - cron: '0 2 1 * *'   # monatlich am 1. um 02:00 UTC
 
 jobs:
-  update-deps:
+  deps-update:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v6
 
-      - name: Install jq
-        run: sudo apt-get update -y && sudo apt-get install -y jq
+      - name: Setup tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl jq
 
-      # 1️⃣ deps.lock gezielt aktualisieren
-      - name: Update deps.lock (commit-pinned)
+      - name: Generate deps.lock from deps.conf (update)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          chmod +x scripts/update-deps.sh
-          scripts/update-deps.sh .deps/deps.lock .deps/backups
+          chmod +x scripts/generate-deps-lock-from-conf.sh
+          scripts/generate-deps-lock-from-conf.sh deps.conf .deps/deps.lock
 
-      # 2️⃣ Optionaler Security-/Status-Check
-      - name: Run dependency audit (optional)
+      - name: Dependency audit report
         run: |
           chmod +x scripts/deps-check-all.sh
-          scripts/deps-check-all.sh || true
+          scripts/deps-check-all.sh
 
-      # 3️⃣ Commit
-      - name: Commit deps.lock updates
+      - name: Commit updated deps
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
 
-          git add \
-            .deps/deps.lock \
-            .deps/deps.lock.sha256 \
-            .deps/backups \
-            deps-report.md \
-            deps-updates-urls.txt \
-            deps-security-updates-urls.txt || true
-
+          git add .deps/deps.lock .deps/deps.lock.sha256 deps-report.md || true
           if git diff --cached --quiet; then
             echo "No dependency updates"
-            exit 0
+          else
+            git commit -m "chore(deps): update deps.lock from deps.conf defaults"
+            git push
           fi
-
-          git commit -m "chore(deps): update deps.lock"
-          git push
