@@ -136,12 +136,12 @@ jobs:
           pwd
           ls -la
           ls -la .github || true
-          ls -la .github/nginx || true
+          ls -la .github/workflows/nginx || true
           find . -maxdepth 4 -type f -name "*nginx*.conf" -o -name "github-nginx.conf" || true
 
       - name: Teste einfache Nginx-Konfiguration
         run: |
-          cp .github/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
+          cp .github/workflows/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
           /nginx_custom/nginx/nginx -t -c /nginx_custom/nginx/conf/nginx.conf
           
       - name: Nginx Version anzeigen
