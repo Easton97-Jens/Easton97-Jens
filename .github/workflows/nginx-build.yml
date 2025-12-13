@@ -130,6 +130,92 @@ jobs:
       - name: "12) Repo-Versionen sammeln"
         run: ./scripts/build-nginx.sh write-repo-versions
 
+      - name: "Verify: LuaJIT Linkage (write ci/error-luajit-linkage.log on failure)"
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$WORKDIR/ci"
+          LOG="$WORKDIR/ci/error-luajit-linkage.log"
+
+          write_log_and_fail() {
+            echo "==> Schreibe Debug-Log nach: $LOG"
+            {
+              echo "==== LuaJIT Linkage Verification FAILED ===="
+              echo "Date (UTC): $(date -u)"
+              echo "PWD: $(pwd)"
+              echo
+
+              echo "---- nginx binary ----"
+              ls -la /nginx_custom/nginx/nginx || true
+              file /nginx_custom/nginx/nginx || true
+              echo
+
+              echo "---- readelf -d (RPATH/RUNPATH) ----"
+              readelf -d /nginx_custom/nginx/nginx 2>&1 | egrep -i 'rpath|runpath|needed|soname' || true
+              echo
+
+              echo "---- full readelf -d ----"
+              readelf -d /nginx_custom/nginx/nginx 2>&1 || true
+              echo
+
+              echo "---- ldd nginx ----"
+              ldd /nginx_custom/nginx/nginx 2>&1 || true
+              echo
+
+              echo "---- LD_DEBUG=libs nginx -t (first 250 lines) ----"
+              LD_DEBUG=libs /nginx_custom/nginx/nginx -t 2>&1 | head -n 250 || true
+              echo
+
+              echo "---- nginx -V ----"
+              /nginx_custom/nginx/nginx -V 2>&1 || true
+              echo
+            } > "$LOG"
+
+            echo "::error::LuaJIT Linkage Verification FAILED. Details in artifact: $LOG"
+            exit 1
+          }
+
+          echo "==> Prüfe RUNPATH/RPATH in nginx binary"
+          if ! readelf -d /nginx_custom/nginx/nginx | egrep -qi 'rpath|runpath'; then
+            echo "::warning::Kein RPATH/RUNPATH gefunden (kann ok sein, aber oft Ursache für falsches libluajit)."
+          fi
+
+          echo "==> Prüfe welche Lua/LuaJIT Libs nginx zur Laufzeit lädt (ldd)"
+          LDD_OUT="$(ldd /nginx_custom/nginx/nginx || true)"
+          echo "$LDD_OUT" | egrep -i 'luajit|lua' || true
+
+          echo "==> Extrahiere aufgelösten libluajit Pfad"
+          LUAJIT_SO="$(echo "$LDD_OUT" | awk '/libluajit-5\.1/ {print $3; exit}')"
+          if [ -z "${LUAJIT_SO:-}" ] || [ ! -f "$LUAJIT_SO" ]; then
+            echo "::error::libluajit-5.1 wird von nginx nicht aufgelöst (LUAJIT_SO='$LUAJIT_SO')"
+            write_log_and_fail
+          fi
+          echo "==> nginx nutzt libluajit: $LUAJIT_SO"
+
+          echo "==> Erzwinge: libluajit muss aus /nginx_custom/luajit/lib kommen"
+          case "$LUAJIT_SO" in
+            /nginx_custom/luajit/lib/*)
+              echo "OK: LuaJIT Pfad passt."
+              ;;
+            *)
+              echo "::error::FALSCHER LuaJIT Pfad: $LUAJIT_SO (erwartet /nginx_custom/luajit/lib/...)"
+              write_log_and_fail
+              ;;
+          esac
+
+          echo "==> Prüfe Symbol lua_getexdata in der geladenen LuaJIT"
+          if ! (nm -D "$LUAJIT_SO" 2>/dev/null || true) | grep -q ' lua_getexdata$'; then
+            echo "::error::Symbol lua_getexdata NICHT in $LUAJIT_SO gefunden -> ABI/Version-Mismatch"
+            echo "Debug (readelf -Ws | grep getexdata):"
+            (readelf -Ws "$LUAJIT_SO" 2>/dev/null || true) | grep -i getexdata || true
+            write_log_and_fail
+          fi
+          echo "OK: lua_getexdata ist vorhanden."
+
+          echo "==> Optional: Kurztest nginx -t mit erzwungenem LD_LIBRARY_PATH (sicheres Netz)"
+          export LD_LIBRARY_PATH=/nginx_custom/luajit/lib:$LD_LIBRARY_PATH
+          /nginx_custom/nginx/nginx -t || write_log_and_fail
+
       - name: "Debug: nginx conf finden"
         run: |
           echo "Workspace: $GITHUB_WORKSPACE"
