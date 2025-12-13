@@ -130,6 +130,15 @@ jobs:
       - name: "12) Repo-Versionen sammeln"
         run: ./scripts/build-nginx.sh write-repo-versions
 
+      - name: "Debug: nginx conf finden"
+        run: |
+          echo "Workspace: $GITHUB_WORKSPACE"
+          pwd
+          ls -la
+          ls -la .github || true
+          ls -la .github/nginx || true
+          find . -maxdepth 4 -type f -name "*nginx*.conf" -o -name "github-nginx.conf" || true
+
       - name: Teste einfache Nginx-Konfiguration
         run: |
           cp .github/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
