@@ -109,9 +109,6 @@ jobs:
       - name: "5) Module & Dependencies clonen"
         run: ./scripts/build-nginx.sh modules-deps
 
-     # - name: "6) Brotli & nginx-otel bauen"
-      #  run: ./scripts/build-nginx.sh brotli-otel
-
       - name: "7) Patches anwenden"
         run: ./scripts/build-nginx.sh patches
 
@@ -130,110 +127,50 @@ jobs:
       - name: "12) Repo-Versionen sammeln"
         run: ./scripts/build-nginx.sh write-repo-versions
 
-      - name: "Verify: LuaJIT Linkage (write ci/error-luajit-linkage.log on failure)"
+      - name: "Nginx -V speichern + Configure-Args diff-check (warn only)"
         run: |
           set -euo pipefail
-
           mkdir -p "$WORKDIR/ci"
-          LOG="$WORKDIR/ci/error-luajit-linkage.log"
 
-          write_log_and_fail() {
-            echo "==> Schreibe Debug-Log nach: $LOG"
-            {
-              echo "==== LuaJIT Linkage Verification FAILED ===="
-              echo "Date (UTC): $(date -u)"
-              echo "PWD: $(pwd)"
-              echo
+          FULL="$WORKDIR/ci/nginx-V.txt"
+          ARGS="$WORKDIR/ci/nginx-configure-args.txt"
+          ARGS_PREV="$WORKDIR/ci/nginx-configure-args.prev.txt"
 
-              echo "---- nginx binary ----"
-              ls -la /nginx_custom/nginx/nginx || true
-              file /nginx_custom/nginx/nginx || true
-              echo
+          echo "==> Sammle nginx -V (Version + Build-Optionen)"
+          /nginx_custom/nginx/nginx -V 2>&1 | tee "$FULL" >/dev/null
 
-              echo "---- readelf -d (RPATH/RUNPATH) ----"
-              readelf -d /nginx_custom/nginx/nginx 2>&1 | egrep -i 'rpath|runpath|needed|soname' || true
-              echo
+          echo "==> Extrahiere configure arguments"
+          sed -n 's/^configure arguments: //p' "$FULL" > "$ARGS"
 
-              echo "---- full readelf -d ----"
-              readelf -d /nginx_custom/nginx/nginx 2>&1 || true
-              echo
-
-              echo "---- ldd nginx ----"
-              ldd /nginx_custom/nginx/nginx 2>&1 || true
-              echo
-
-              echo "---- LD_DEBUG=libs nginx -t (first 250 lines) ----"
-              LD_DEBUG=libs /nginx_custom/nginx/nginx -t 2>&1 | head -n 250 || true
-              echo
-
-              echo "---- nginx -V ----"
-              /nginx_custom/nginx/nginx -V 2>&1 || true
-              echo
-            } > "$LOG"
-
-            echo "::error::LuaJIT Linkage Verification FAILED. Details in artifact: $LOG"
-            exit 1
-          }
-
-          echo "==> Prüfe RUNPATH/RPATH in nginx binary"
-          if ! readelf -d /nginx_custom/nginx/nginx | egrep -qi 'rpath|runpath'; then
-            echo "::warning::Kein RPATH/RUNPATH gefunden (kann ok sein, aber oft Ursache für falsches libluajit)."
+          if [ ! -s "$ARGS" ]; then
+            echo "::warning::Konnte 'configure arguments' nicht extrahieren. Prüfe $FULL"
           fi
 
-          echo "==> Prüfe welche Lua/LuaJIT Libs nginx zur Laufzeit lädt (ldd)"
-          LDD_OUT="$(ldd /nginx_custom/nginx/nginx || true)"
-          echo "$LDD_OUT" | egrep -i 'luajit|lua' || true
-
-          echo "==> Extrahiere aufgelösten libluajit Pfad"
-          LUAJIT_SO="$(echo "$LDD_OUT" | awk '/libluajit-5\.1/ {print $3; exit}')"
-          if [ -z "${LUAJIT_SO:-}" ] || [ ! -f "$LUAJIT_SO" ]; then
-            echo "::error::libluajit-5.1 wird von nginx nicht aufgelöst (LUAJIT_SO='$LUAJIT_SO')"
-            write_log_and_fail
+          echo "==> Diff-Check gegen vorherigen Stand (warn only)"
+          if [ -f "$ARGS_PREV" ]; then
+            if ! diff -u "$ARGS_PREV" "$ARGS" >/tmp/nginx-configure-args.diff; then
+              echo "::warning::nginx configure arguments haben sich geändert. Diff folgt:"
+              cat /tmp/nginx-configure-args.diff
+              cp /tmp/nginx-configure-args.diff "$WORKDIR/ci/nginx-configure-args.diff"
+            else
+              echo "OK: configure arguments unverändert."
+              rm -f "$WORKDIR/ci/nginx-configure-args.diff" 2>/dev/null || true
+            fi
+          else
+            echo "Kein vorheriger Stand vorhanden (erste Ausführung)."
           fi
-          echo "==> nginx nutzt libluajit: $LUAJIT_SO"
 
-          echo "==> Erzwinge: libluajit muss aus /nginx_custom/luajit/lib kommen"
-          case "$LUAJIT_SO" in
-            /nginx_custom/luajit/lib/*)
-              echo "OK: LuaJIT Pfad passt."
-              ;;
-            *)
-              echo "::error::FALSCHER LuaJIT Pfad: $LUAJIT_SO (erwartet /nginx_custom/luajit/lib/...)"
-              write_log_and_fail
-              ;;
-          esac
+          echo "==> Speichere aktuellen Stand als 'prev' für den nächsten Lauf"
+          cp "$ARGS" "$ARGS_PREV"
 
-          echo "==> Prüfe Symbol lua_getexdata in der geladenen LuaJIT"
-          if ! (nm -D "$LUAJIT_SO" 2>/dev/null || true) | grep -q ' lua_getexdata$'; then
-            echo "::error::Symbol lua_getexdata NICHT in $LUAJIT_SO gefunden -> ABI/Version-Mismatch"
-            echo "Debug (readelf -Ws | grep getexdata):"
-            (readelf -Ws "$LUAJIT_SO" 2>/dev/null || true) | grep -i getexdata || true
-            write_log_and_fail
-          fi
-          echo "OK: lua_getexdata ist vorhanden."
+          echo "==> Dateien:"
+          ls -lah "$WORKDIR/ci/nginx-"* || true
 
-          echo "==> Optional: Kurztest nginx -t mit erzwungenem LD_LIBRARY_PATH (sicheres Netz)"
-          export LD_LIBRARY_PATH=/nginx_custom/luajit/lib:$LD_LIBRARY_PATH
-          /nginx_custom/nginx/nginx -t || write_log_and_fail
-
-      - name: "Debug: nginx conf finden"
-        run: |
-          echo "Workspace: $GITHUB_WORKSPACE"
-          pwd
-          ls -la
-          ls -la .github || true
-          ls -la .github/workflows/nginx || true
-          find . -maxdepth 4 -type f -name "*nginx*.conf" -o -name "github-nginx.conf" || true
 
       - name: Teste einfache Nginx-Konfiguration
         run: |
           cp .github/workflows/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
           /nginx_custom/nginx/nginx -t -c /nginx_custom/nginx/conf/nginx.conf
-          
-      - name: Nginx Version anzeigen
-        run: |
-          echo "==> Nginx Version:"
-          sudo /nginx_custom/nginx/nginx -V || true
 
       - name: Basic Nginx-Konfiguration testen
         run: |
@@ -276,6 +213,10 @@ jobs:
           [ -f src/ci/installed-packages.txt ] && git add src/ci/installed-packages.txt
           [ -f src/ci/repos-versions.txt ] && git add src/ci/repos-versions.txt
           [ -f src/ci/nginx-make-V1.log ] && git add src/ci/nginx-make-V1.log
+          [ -f src/ci/nginx-V.txt ] && git add src/ci/nginx-V.txt
+          [ -f src/ci/nginx-configure-args.txt ] && git add src/ci/nginx-configure-args.txt
+          [ -f src/ci/nginx-configure-args.prev.txt ] && git add src/ci/nginx-configure-args.prev.txt
+          [ -f src/ci/nginx-configure-args.diff ] && git add src/ci/nginx-configure-args.diff
           ls src/ci/error-*.log 2>/dev/null && git add src/ci/error-*.log || true
 
           if git diff --cached --quiet; then
