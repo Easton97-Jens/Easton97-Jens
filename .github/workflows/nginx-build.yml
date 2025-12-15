@@ -166,18 +166,42 @@ jobs:
           echo "==> Dateien:"
           ls -lah "$WORKDIR/ci/nginx-"* || true
 
+      - name: "Prepare nginx runtime directories"
+        run: |
+          set -euo pipefail
+          echo "==> Bereite nginx Runtime-Verzeichnisse vor"
+
+          PREFIX="/nginx_custom/nginx"
+
+          mkdir -p \
+            "$PREFIX/temp/client_body_temp" \
+            "$PREFIX/temp/proxy_temp" \
+            "$PREFIX/temp/fastcgi_temp" \
+            "$PREFIX/temp/uwsgi_temp" \
+            "$PREFIX/temp/scgi_temp" \
+            "$PREFIX/logs"
+
+          echo "==> Verzeichnisse angelegt:"
+          find "$PREFIX/temp" -maxdepth 2 -type d | sort
+          ls -ld "$PREFIX/logs"
+
 
       - name: Teste einfache Nginx-Konfiguration
         run: |
           cp .github/workflows/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
           /nginx_custom/nginx/nginx -t -c /nginx_custom/nginx/conf/nginx.conf
 
-      - name: Basic Nginx-Konfiguration testen
+      - name: Smoke-Test mit Minimal-Config (inkl. lua_package_path)
         run: |
-          echo "==> Teste einfache Nginx-Konfiguration"
+          set -euo pipefail
+          echo "==> Smoke-Test: Minimal-Config mit lua_package_path"
+
           cat > /tmp/nginx-ci.conf << 'EOF'
           events {}
+
           http {
+            lua_package_path "/nginx_custom/nginx/lualib/?.lua;;";
+
             server {
               listen 8080;
               location / {
@@ -187,7 +211,9 @@ jobs:
           }
           EOF
 
-          sudo /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+          /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+
+
           
       - name: CI-Fehlerübersicht anzeigen
         if: always()
