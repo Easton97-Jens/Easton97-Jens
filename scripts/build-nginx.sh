@@ -481,8 +481,8 @@ step_openresty_patches() {
   local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
   local OR_PATCH_DIR=""
 
-  if [[ -d "$OR_PATCH_BASE/1.29.2" ]]; then
-    OR_PATCH_DIR="$OR_PATCH_BASE/1.29.2"
+  if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
+    OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
   else
     # Fallback: höchsten verfügbaren Patch-Ordner verwenden
     OR_PATCH_DIR="$(ls -1d "$OR_PATCH_BASE"/* 2>/dev/null | sort -V | tail -n 1 || true)"
