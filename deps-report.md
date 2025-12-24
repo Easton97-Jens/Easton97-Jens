@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-24 21:24:56 UTC_
+_Automatisch erzeugt: 2025-12-24 21:47:22 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -480,10 +480,10 @@ _Automatisch erzeugt: 2025-12-24 21:24:56 UTC_
 - 📦 Release-Status: **Up to date**
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
-### `openappsec`
+### `openappsec-attachment`
 
 - 🌐 URL: `https://github.com/openappsec/attachment.git`
-- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openappsec`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openappsec-attachment`
 - 🔢 Local HEAD: `7ce1fba437ca0a365970c61a7a9cba78aebf98d9`
 - 🏷️ Local describe: `7ce1fba`
 - 🌿 Default branch: `main`
