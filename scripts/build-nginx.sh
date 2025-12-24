@@ -899,6 +899,87 @@ step_install_lua_resty() {
 }
 
 # ==========================================================
+# open-appsec Attachment – aus deps.lock klonen & bauen (1 Step)
+# ==========================================================
+step_openappsec_attachment_all() {
+  CURRENT_STEP="openappsec-attachment"
+  echo "==> Installiere openappsec Attachment (clone + build + install)"
+
+  local name="openappsec-attachment"
+  local url sha
+
+  # --- deps.lock auslesen ---
+  url="$(deps_get "$name" url)"
+  sha="$(deps_get "$name" sha)"
+
+  if [[ -z "$url" || -z "$sha" ]]; then
+    echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
+    echo "   Bitte z.B. eintragen (Tabs!):" >&2
+    echo "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>" >&2
+    exit 1
+  fi
+
+  # --- Repo klonen ins WORKDIR ---
+  cd "$WORKDIR"
+  rm -rf openappsec-attachment
+  echo "==> Klone $name ($url)"
+  git clone --recurse-submodules "$url" openappsec-attachment
+  git -C openappsec-attachment fetch --quiet origin "$sha" || true
+  git -C openappsec-attachment checkout -q "$sha"
+  git -C openappsec-attachment submodule update --init --recursive
+
+  echo "📂 Repo bereit: $WORKDIR/openappsec-attachment"
+
+
+  # --- NGINX-Pfad bestimmen ---
+  local NGINX_BIN="$PREFIX"                # --sbin-path=$PREFIX im configure
+  local NGINX_MODULES_DIR="$PREFIX/modules"
+  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
+
+  if [[ ! -x "$NGINX_BIN" ]]; then
+    echo "❌ NGINX Binary nicht gefunden: $NGINX_BIN" >&2
+    exit 1
+  fi
+
+  # --- Build starten ---
+  cd "$ATTACH_DIR"
+
+  echo "==> NGINX-Version extrahieren"
+  "$NGINX_BIN" -V &> nginx.ver
+  if [[ ! -s nginx.ver ]]; then
+    echo "❌ nginx.ver ist leer – Build abgebrochen" >&2
+    exit 1
+  fi
+
+  echo "==> nginx_version_configuration.sh"
+  ./attachments/nginx/ngx_module/nginx_version_configuration.sh \
+    --conf nginx.ver \
+    build_out
+
+  echo "==> CMake konfigurieren"
+  cmake -DCMAKE_INSTALL_PREFIX=build_out .
+
+  echo "==> make install"
+  make install
+
+
+  # --- Dateien installieren ---
+  echo "==> Kopiere runtime-Libraries nach /usr/lib"
+  sudo cp build_out/lib/libshmem_ipc*.so /usr/lib/ || true
+  sudo cp build_out/lib/libcompression_utils*.so /usr/lib/ || true
+  sudo cp build_out/lib/libnginx_attachment_util*.so /usr/lib/ || true
+
+  echo "==> Kopiere Modul nach $NGINX_MODULES_DIR"
+  sudo mkdir -p "$NGINX_MODULES_DIR"
+  sudo cp build_out/lib/libngx_module.so "$NGINX_MODULES_DIR/"
+
+
+  echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
+  echo "📌 nginx.conf – Eintrag erforderlich:"
+  echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
+}
+
+# ==========================================================
 # Command-Dispatcher
 # ==========================================================
 cmd="${1:-all}"
@@ -946,6 +1027,9 @@ case "$cmd" in
   write-repo-versions)
     write_repo_versions
     ;;
+  openappsec)
+    step_openappsec_attachment_all
+    ;;
   all)
     step_rust
     step_luajit
@@ -959,6 +1043,7 @@ case "$cmd" in
     step_install_nginx
     step_install_lua_resty
     write_repo_versions
+    step_openappsec_attachment_all
     ;;
   *)
     echo "Unbekannter Befehl: $cmd"
