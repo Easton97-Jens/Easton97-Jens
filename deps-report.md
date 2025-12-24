@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
+_Automatisch erzeugt: 2025-12-24 21:24:56 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -150,10 +150,10 @@ _Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-string.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-string`
-- 🔢 Local HEAD: `880cd7d21dd4534739c7eb64888af4c514b6020b`
-- 🏷️ Local describe: `v0.16-4-g880cd7d`
+- 🔢 Local HEAD: `046c2c596121e584c7e0a0db7458d8066eedf383`
+- 🏷️ Local describe: `v0.16-5-g046c2c5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `880cd7d21dd4534739c7eb64888af4c514b6020b`
+- ☁️ Remote HEAD: `046c2c596121e584c7e0a0db7458d8066eedf383`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.16rc1` (Commit `b3bab8ed2c70398f7eb1d7db388249411696b14a`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -199,7 +199,7 @@ _Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
 - 🔢 Local HEAD: `c70457482c4223b6fd9adc3caa6a302163e6030d`
 - 🏷️ Local describe: `release-1.29.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `0609736a92a72d269119c5bab1e518c4d9fb54da`
+- ☁️ Remote HEAD: `6a67f71a4a78edb662c190af93ac6d3d680e107a`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.4` (Commit `c70457482c4223b6fd9adc3caa6a302163e6030d`)
 - 📌 Tag-Status: **Up to date**
@@ -218,7 +218,7 @@ _Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `05b65e2cc06dd72998b2dfd2ed2957f51db84009`
+- ☁️ Remote HEAD: `2614e3257ee72bbe389c240066414650f5cbac17`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -480,6 +480,21 @@ _Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
 - 📦 Release-Status: **Up to date**
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
+### `openappsec`
+
+- 🌐 URL: `https://github.com/openappsec/attachment.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openappsec`
+- 🔢 Local HEAD: `7ce1fba437ca0a365970c61a7a9cba78aebf98d9`
+- 🏷️ Local describe: `7ce1fba`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `7ce1fba437ca0a365970c61a7a9cba78aebf98d9`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `(keine Tags)` (Commit `-`)
+- 📌 Tag-Status: **nicht bestimmbar**
+- 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
+- 📦 Release-Status: **nicht bestimmbar**
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
 ### `openresty`
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
@@ -503,7 +518,7 @@ _Automatisch erzeugt: 2025-12-22 04:15:27 UTC_
 - 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
 - 🏷️ Local describe: `openssl-3.5.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `6f73fe1c688dc3e4c3815e8f33e5b672abeb28d3`
+- ☁️ Remote HEAD: `a11b5ae0d2481d5ab4d6275dcef0ec08131360c6`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**

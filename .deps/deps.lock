@@ -9,7 +9,7 @@ git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	a1
 git	lua-resty-core	https://github.com/openresty/lua-resty-core.git	commit	768ce9631dd91f864ba454af9615a81847c3230c	# from:tag:v0.1.32
 git	lua-resty-lrucache	https://github.com/openresty/lua-resty-lrucache.git	commit	0bb1eff11d248ad22026b935b28453ec7f1b27c5	# from:default-branch
 git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	fabf64e29062f5e7658de1cee52f572221203b1e	# from:default-branch
-git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	880cd7d21dd4534739c7eb64888af4c514b6020b	# from:default-branch
+git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	046c2c596121e584c7e0a0db7458d8066eedf383	# from:default-branch
 git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	commit	13b40382077ad1747d76f97c8ae172ee38b0b5c7	# from:default-branch
 git	luajit2	https://github.com/openresty/luajit2.git	commit	71fae383f6c4637d64b03a6d0ec76ae8c19d6821	# from:default-branch
 git	nginx	https://github.com/nginx/nginx.git	commit	c70457482c4223b6fd9adc3caa6a302163e6030d	# from:tag:release-1.29.4
@@ -30,6 +30,7 @@ git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561ce7c9b7e30fe5897a668bf0c744f803	# from:default-branch
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
 git	njs	https://github.com/nginx/njs.git	commit	5a2650f31e5f67984c4066861a94cc6460712f21	# from:default-branch
+git	openappsec	https://github.com/openappsec/attachment.git	commit	7ce1fba437ca0a365970c61a7a9cba78aebf98d9	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	2ee8f8500710491ef8c0ebeb85b8d4e26930244e	# from:default-branch
 git	openssl	https://github.com/openssl/openssl.git	commit	c1eeb9406b6142148f267594197d853403d10208	# from:tag:openssl-3.5.4
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
