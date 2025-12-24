@@ -212,7 +212,9 @@ jobs:
           EOF
 
           /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-
+          
+      - name: "open-appsec Attachment bauen & installieren"
+        run: ./scripts/build-nginx.sh openappsec
 
           
       - name: CI-Fehlerübersicht anzeigen
