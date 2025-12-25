@@ -1072,11 +1072,11 @@ step_install_lua_resty() {
 }
 
 # ==========================================================
-# open-appsec Attachment – aus deps.lock klonen & bauen (1 Step)
+# open-appsec Attachment – aus deps.lock klonen, patchen, bauen, installieren
 # ==========================================================
 step_openappsec_attachment_all() {
   CURRENT_STEP="openappsec-attachment"
-  echo "==> Installiere openappsec Attachment (clone + build + install)"
+  echo "==> Installiere openappsec Attachment (clone + patch + build + install)"
 
   local name="openappsec-attachment"
   local url sha
@@ -1087,12 +1087,12 @@ step_openappsec_attachment_all() {
 
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
-    echo "   Bitte z.B. eintragen (Tabs!):" >&2
-    echo "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>" >&2
+    echo "   (Beispiel für deps.lock-Eintrag – TABs, keine Spaces)"
+    echo "   git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	<commit-sha>"
     exit 1
   fi
 
-  # --- Repo klonen ins WORKDIR ---
+  # --- Clone ins WORKDIR ---
   cd "$WORKDIR"
   rm -rf openappsec-attachment
   echo "==> Klone $name ($url)"
@@ -1100,23 +1100,33 @@ step_openappsec_attachment_all() {
   git -C openappsec-attachment fetch --quiet origin "$sha" || true
   git -C openappsec-attachment checkout -q "$sha"
   git -C openappsec-attachment submodule update --init --recursive
+  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
 
-  echo "📂 Repo bereit: $WORKDIR/openappsec-attachment"
+  echo "📂 Repo bereit: $ATTACH_DIR"
 
-
-  # --- NGINX-Pfad bestimmen ---
-  # PREFIX ist das Installationsverzeichnis (/nginx_custom/nginx)
-  # Das Binary liegt unter /nginx_custom/nginx/nginx
-  local NGINX_BIN
-  if [[ -x "$PREFIX/nginx" ]]; then
-    NGINX_BIN="$PREFIX/nginx"
-  else
-    # Fallback, falls du das später mal änderst
-    NGINX_BIN="$PREFIX"
+  # --- eigenen nginx-Source andocken ---
+  if [[ ! -d "$WORKDIR/nginx" ]]; then
+    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $WORKDIR/nginx" >&2
+    exit 1
   fi
 
+  echo "==> Linke eigenen NGINX-Source → /src/nginx"
+  sudo mkdir -p /src
+  sudo rm -rf /src/nginx
+  sudo ln -s "$WORKDIR/nginx" /src/nginx
+
+  # --- Patch anwenden ---
+  local ATTACHMENT_PATCH="$WORKDIR/.deps/attachment.patch"
+  if [[ -f "$ATTACHMENT_PATCH" ]]; then
+    echo "==> Wende Patch an: $ATTACHMENT_PATCH"
+    ( cd "$ATTACH_DIR" && patch -p1 < "$ATTACHMENT_PATCH" )
+  else
+    echo "⚠️ Kein attachment.patch gefunden: $ATTACHMENT_PATCH – baue ohne Patch"
+  fi
+
+  # --- Installationspfade ---
+  local NGINX_BIN="$PREFIX/nginx"
   local NGINX_MODULES_DIR="$PREFIX/modules"
-  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
 
   echo "==> Verwende NGINX_BIN: $NGINX_BIN"
 
@@ -1125,41 +1135,30 @@ step_openappsec_attachment_all() {
     exit 1
   fi
 
-  # --- Build starten ---
+  # --- Build starten (ohne nginx_version_configuration.sh) ---
   cd "$ATTACH_DIR"
-
-  echo "==> NGINX-Version extrahieren"
-  "$NGINX_BIN" -V &> nginx.ver
-  if [[ ! -s nginx.ver ]]; then
-    echo "❌ nginx.ver ist leer – Build abgebrochen" >&2
-    exit 1
-  fi
-
-  echo "==> nginx_version_configuration.sh"
-  ./attachments/nginx/ngx_module/nginx_version_configuration.sh \
-    --conf nginx.ver \
-    build_out
 
   echo "==> CMake konfigurieren"
   cmake -DCMAKE_INSTALL_PREFIX=build_out .
 
   echo "==> make install"
-  make install
-
+  make install -j"$(nproc)"
 
   # --- Dateien installieren ---
   echo "==> Kopiere runtime-Libraries nach /usr/lib"
-  sudo cp build_out/lib/libshmem_ipc*.so /usr/lib/ || true
-  sudo cp build_out/lib/libcompression_utils*.so /usr/lib/ || true
-  sudo cp build_out/lib/libnginx_attachment_util*.so /usr/lib/ || true
+  sudo cp build_out/lib/libshmem_ipc*.so /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libcompression_utils*.so /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libnginx_attachment_util*.so /usr/lib/ 2>/dev/null || true
 
   echo "==> Kopiere Modul nach $NGINX_MODULES_DIR"
   sudo mkdir -p "$NGINX_MODULES_DIR"
   sudo cp build_out/lib/libngx_module.so "$NGINX_MODULES_DIR/"
 
-  echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
-  echo "📌 nginx.conf – Eintrag erforderlich:"
+  echo ""
+  echo "🎉 open-appsec Attachment erfolgreich gebaut & installiert!"
+  echo "📌 nginx.conf Hinweis:"
   echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
+  echo ""
 }
 
 
