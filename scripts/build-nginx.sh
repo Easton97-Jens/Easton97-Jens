@@ -1105,12 +1105,23 @@ step_openappsec_attachment_all() {
 
 
   # --- NGINX-Pfad bestimmen ---
-  local NGINX_BIN="$PREFIX"                # --sbin-path=$PREFIX im configure
+  # PREFIX ist das Installationsverzeichnis (/nginx_custom/nginx)
+  # Das Binary liegt unter /nginx_custom/nginx/nginx
+  local NGINX_BIN
+  if [[ -x "$PREFIX/nginx" ]]; then
+    NGINX_BIN="$PREFIX/nginx"
+  else
+    # Fallback, falls du das später mal änderst
+    NGINX_BIN="$PREFIX"
+  fi
+
   local NGINX_MODULES_DIR="$PREFIX/modules"
   local ATTACH_DIR="$WORKDIR/openappsec-attachment"
 
+  echo "==> Verwende NGINX_BIN: $NGINX_BIN"
+
   if [[ ! -x "$NGINX_BIN" ]]; then
-    echo "❌ NGINX Binary nicht gefunden: $NGINX_BIN" >&2
+    echo "❌ NGINX Binary nicht gefunden/ausführbar: $NGINX_BIN" >&2
     exit 1
   fi
 
@@ -1146,11 +1157,11 @@ step_openappsec_attachment_all() {
   sudo mkdir -p "$NGINX_MODULES_DIR"
   sudo cp build_out/lib/libngx_module.so "$NGINX_MODULES_DIR/"
 
-
   echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
   echo "📌 nginx.conf – Eintrag erforderlich:"
   echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
 }
+
 
 # ==========================================================
 # Command-Dispatcher
