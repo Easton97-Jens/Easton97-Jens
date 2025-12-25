@@ -7,6 +7,10 @@ WORKDIR="${WORKDIR:-/src}"                 # Build-Verzeichnis im Runner
 PREFIX="${PREFIX:-/nginx_custom/nginx}"    # Installationspfad von nginx
 EXTRA_ADD_MODULES="${EXTRA_ADD_MODULES:-}" # Zusätzliche --add-module=. Flags
 
+# Zentrales Patch-Verzeichnis (per ENV überschreibbar)
+PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
+export PATCH_DIR
+
 echo "==> WORKDIR: $WORKDIR"
 echo "==> PREFIX : $PREFIX"
 
@@ -192,6 +196,183 @@ ensure_deps_lock() {
   verify_deps_lock_sha "$target_file"
 }
 
+# --- helper: url+sha aus deps.lock lesen (global) ---
+deps_get() {
+  # usage: deps_get <name> <field>
+  # field: url|sha
+  local name="$1" field="$2"
+
+  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
+    echo ""
+    return 0
+  fi
+
+  if [[ "$field" == "url" ]]; then
+    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
+  else
+    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
+  fi
+}
+
+# ----------------------------------------------------------
+# nginx-patches.conf feste Quelle (kann per ENV überschrieben werden)
+#   - Liste von Patch-Keys (Suffix ohne nginx-Version)
+#   - Format:
+#       # Kommentar
+#       always_enable_cc_feature_tests
+#       balancer_pool_max_retry
+# ----------------------------------------------------------
+PATCH_CONFIG_URL="${PATCH_CONFIG_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/nginx-patches.conf}"
+
+PATCH_CONFIG="${PATCH_CONFIG:-$WORKDIR/.deps/nginx-patches.conf}"
+PATCH_CONFIG_SHA256_FILE="${PATCH_CONFIG_SHA256_FILE:-$WORKDIR/.deps/nginx-patches.conf.sha256}"
+
+echo "==> PATCH_CONFIG: $PATCH_CONFIG"
+echo "==> PATCH_CONFIG_SHA256_FILE: $PATCH_CONFIG_SHA256_FILE"
+
+verify_patch_config_sha() {
+  local file="$1"
+
+  if [[ ! -f "$PATCH_CONFIG_SHA256_FILE" ]]; then
+    echo "⚠️ Keine SHA256-Datei für nginx-patches.conf gefunden: $PATCH_CONFIG_SHA256_FILE"
+    echo "   -> SHA-Check wird übersprungen"
+    return 0
+  fi
+
+  local expected got
+  expected="$(tr -d ' \t\r\n' < "$PATCH_CONFIG_SHA256_FILE")"
+  got="$(sha256sum "$file" | awk '{print $1}')"
+
+  echo "==> Prüfe SHA256 von nginx-patches.conf"
+  if [[ "$got" != "$expected" ]]; then
+    echo "❌ nginx-patches.conf SHA256 mismatch!"
+    echo "   erwartet: $expected"
+    echo "   bekommen: $got"
+    exit 1
+  fi
+
+  echo "==> SHA256 OK (nginx-patches.conf)"
+}
+
+ensure_patch_config() {
+  local target_dir="$WORKDIR/.deps"
+  local target_file="$PATCH_CONFIG"
+
+  mkdir -p "$target_dir"
+
+  fetch_patch_sha_if_missing() {
+    if [[ ! -f "$PATCH_CONFIG_SHA256_FILE" ]]; then
+      echo "⚠️ nginx-patches.conf vorhanden, aber SHA fehlt – versuche .sha256 nachzuladen"
+
+      if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 5 --retry-delay 2 \
+          "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || {
+            echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
+            return 0
+          }
+      elif command -v wget >/dev/null 2>&1; then
+        wget -q "${PATCH_CONFIG_URL}.sha256" -O "$PATCH_CONFIG_SHA256_FILE" || {
+          echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
+          return 0
+        }
+      else
+        echo "⚠️ Weder curl noch wget verfügbar – SHA-Download für nginx-patches.conf nicht möglich"
+        return 0
+      fi
+    fi
+  }
+
+  # 1) Config existiert bereits -> SHA prüfen (falls vorhanden)
+  if [[ -f "$target_file" ]]; then
+    echo "==> nginx-patches.conf bereits vorhanden: $target_file"
+    fetch_patch_sha_if_missing
+    verify_patch_config_sha "$target_file"
+    return 0
+  fi
+
+  # 2) GitHub Workspace
+  if [[ -n "${GITHUB_WORKSPACE:-}" && -f "$GITHUB_WORKSPACE/.deps/nginx-patches.conf" ]]; then
+    cp "$GITHUB_WORKSPACE/.deps/nginx-patches.conf" "$target_file"
+    [[ -f "$GITHUB_WORKSPACE/.deps/nginx-patches.conf.sha256" ]] && \
+      cp "$GITHUB_WORKSPACE/.deps/nginx-patches.conf.sha256" "$PATCH_CONFIG_SHA256_FILE"
+
+    echo "==> nginx-patches.conf aus GITHUB_WORKSPACE kopiert"
+    fetch_patch_sha_if_missing
+    verify_patch_config_sha "$target_file"
+    return 0
+  fi
+
+  # 3) Lokales Repo
+  if [[ -f ".deps/nginx-patches.conf" ]]; then
+    cp ".deps/nginx-patches.conf" "$target_file"
+    [[ -f ".deps/nginx-patches.conf.sha256" ]] && \
+      cp ".deps/nginx-patches.conf.sha256" "$PATCH_CONFIG_SHA256_FILE"
+
+    echo "==> nginx-patches.conf aus lokalem Repo kopiert"
+    fetch_patch_sha_if_missing
+    verify_patch_config_sha "$target_file"
+    return 0
+  fi
+
+  # 4) Download von URL (feste Quelle)
+  echo "==> Lade nginx-patches.conf von URL: $PATCH_CONFIG_URL"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "$PATCH_CONFIG_URL" -o "$target_file"
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || true
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$PATCH_CONFIG_URL" -O "$target_file"
+    wget -q "${PATCH_CONFIG_URL}.sha256" -O "$PATCH_CONFIG_SHA256_FILE" || true
+  else
+    echo "❌ Weder curl noch wget verfügbar (nginx-patches.conf Download unmöglich)" >&2
+    exit 1
+  fi
+
+  echo "==> nginx-patches.conf heruntergeladen"
+  # SHA nur prüfen, wenn wir sie haben
+  if [[ -f "$PATCH_CONFIG_SHA256_FILE" ]]; then
+    verify_patch_config_sha "$target_file"
+  else
+    echo "⚠️ Keine SHA-Datei für nginx-patches.conf – kein Integritätscheck möglich"
+  fi
+}
+
+load_patch_keys_from_config() {
+  ensure_patch_config
+
+  local cfg="$PATCH_CONFIG"
+  PATCH_KEYS=""
+
+  echo "==> Lade Patch-Keys aus Config: $cfg"
+
+  if [[ ! -f "$cfg" ]]; then
+    echo "⚠️ Patch-Config nicht gefunden: $cfg – es werden keine Nginx-Patches aus Config angewendet"
+    return 0
+  fi
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    # Whitespace trimmen
+    line="${line#"${line%%[![:space:]]*}"}"   # leading spaces
+    line="${line%"${line##*[![:space:]]}"}"   # trailing spaces
+
+    # Leere Zeilen überspringen
+    [[ -z "$line" ]] && continue
+    # Kommentare (# am Zeilenanfang) überspringen
+    [[ "${line:0:1}" == "#" ]] && continue
+
+    # Rest ist ein Patch-Key
+    if [[ -z "$PATCH_KEYS" ]]; then
+      PATCH_KEYS="$line"
+    else
+      PATCH_KEYS+=" $line"
+    fi
+  done < "$cfg"
+
+  echo "==> Patch-Keys aus Config: ${PATCH_KEYS:-<keine>}"
+}
+
 
 # ==========================================================
 # Step: Rust (prüfen -> apt -> fallback rustup)
@@ -315,18 +496,18 @@ step_luajit() {
   echo "==> LuaJIT2 bauen (deps.lock, außerhalb nginx)"
 
   local NAME="luajit2"
-  local LOCK="$DEPS_LOCK"
   local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
   local SRC_DIR="$SRC_BASE/$NAME"
 
-  if [[ ! -f "$LOCK" ]]; then
-    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
+  # deps.lock sollte durch ensure_deps_lock bereits da sein, aber wir prüfen trotzdem
+  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
+    echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
     exit 1
   fi
 
   local url sha
-  url="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
-  sha="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
+  url="$(deps_get "$NAME" url)"
+  sha="$(deps_get "$NAME" sha)"
 
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
@@ -364,19 +545,18 @@ step_modsecurity() {
   echo "==> ModSecurity (libmodsecurity) bauen (deps.lock, außerhalb nginx)"
 
   local NAME="ModSecurity"
-  local LOCK="$DEPS_LOCK"
   local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
   local SRC_DIR="$SRC_BASE/$NAME"
   local PREFIX_MODSEC="/usr/local/modsecurity"
 
-  if [[ ! -f "$LOCK" ]]; then
-    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
+  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
+    echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
     exit 1
   fi
 
   local url sha
-  url="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
-  sha="$(awk -F'\t' -v n="$NAME" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
+  url="$(deps_get "$NAME" url)"
+  sha="$(deps_get "$NAME" sha)"
 
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
@@ -423,7 +603,7 @@ step_modsecurity() {
 }
 
 # ==========================================================
-# 1) OpenResty + Patches (Patch-Ordnername bleibt nginx-1.27.2-patches)
+# 1) OpenResty + Patches (nutzt zentrales PATCH_DIR)
 # ==========================================================
 step_openresty_patches() {
   CURRENT_STEP="Patches"
@@ -432,25 +612,9 @@ step_openresty_patches() {
   local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
   mkdir -p "$SRC_BASE"
 
-  # 🔒 Patch-Ordnername bewusst unverändert lassen (wegen step_apply_patches)
-  local PATCH_DIR="$WORKDIR/nginx-1.27.2-patches"
+  # 🆕 Zentrales Patch-Verzeichnis benutzen, nicht lokal überschreiben
+  echo "==> Verwende PATCH_DIR: $PATCH_DIR"
   mkdir -p "$PATCH_DIR"
-
-  # --- helper: url+sha aus deps.lock lesen (wenn vorhanden) ---
-  deps_get() {
-    # usage: deps_get <name> <field>
-    # field: url|sha
-    local name="$1" field="$2"
-    if [[ ! -f "${DEPS_LOCK:-}" ]]; then
-      echo ""
-      return 0
-    fi
-    if [[ "$field" == "url" ]]; then
-      awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
-    else
-      awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
-    fi
-  }
 
   clone_pinned_or_fallback() {
     # usage: clone_pinned_or_fallback <name> <url_fallback> <destdir>
@@ -476,15 +640,14 @@ step_openresty_patches() {
   echo "==> Clone OpenResty und kopiere Patches"
   clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
 
-  # OpenResty Patch-Quelle (bei dir war vorher 1.29.2 fest verdrahtet)
-  # Wir lassen das so, aber machen es robuster:
+  # OpenResty Patch-Quelle
   local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
   local OR_PATCH_DIR=""
 
+  # bevorzugt 1.29.4, sonst höchster vorhandener Ordner
   if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
     OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
   else
-    # Fallback: höchsten verfügbaren Patch-Ordner verwenden
     OR_PATCH_DIR="$(ls -1d "$OR_PATCH_BASE"/* 2>/dev/null | sort -V | tail -n 1 || true)"
   fi
 
@@ -496,7 +659,7 @@ step_openresty_patches() {
   echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
   cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
 
-  # OpenSSL-Patch (wie bisher)
+  # OpenSSL-Patch (zusätzlich ins PATCH_DIR)
   if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" ]]; then
     cp "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
   fi
@@ -505,11 +668,9 @@ step_openresty_patches() {
   clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
 
   echo "==> Clone nginx (Ziel bleibt $WORKDIR/nginx)"
-  # Wenn du unbedingt release-1.29.4 willst, mach das als fallback so:
-  # clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
-  # und danach ggf. git checkout release-1.29.4 – aber pinned ist besser.
   clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
 }
+
 
 # ==========================================================
 # 2) Module & Dependencies clonen (alles aus deps.lock, PCRE2 aus git)
@@ -529,20 +690,14 @@ step_modules_deps() {
   mkdir -p objs/lib
   cd objs/lib
 
-  local LOCK="$DEPS_LOCK"
-  if [[ ! -f "$LOCK" ]]; then
-    echo "❌ deps.lock nicht gefunden: $LOCK" >&2
-    exit 1
-  fi
-
   # ---- Helper: clone pinned from deps.lock ----
   clone_pinned() {
     local name="$1"
     local dest="${2:-$name}"
 
     local url sha
-    url="$(awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$LOCK")"
-    sha="$(awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$LOCK")"
+    url="$(deps_get "$name" url)"
+    sha="$(deps_get "$name" sha)"
 
     if [[ -z "$url" || -z "$sha" ]]; then
       echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
@@ -557,6 +712,7 @@ step_modules_deps() {
     git -C "$dest" checkout -q "$sha"
     git -C "$dest" submodule update --init --recursive
   }
+
 
   # ---- Git-basierte Dependencies/Module (alles aus deps.lock) ----
   clone_pinned "nginx-otel"                      "nginx-otel"
@@ -646,7 +802,7 @@ step_modules_deps() {
   # ---- OpenSSL Patch anwenden ----
   echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
   cd openssl
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/openssl-3.5.4-sess_set_get_cb_yield.patch"
+  patch -p1 <"$PATCH_DIR/openssl-3.5.4-sess_set_get_cb_yield.patch"
 
   cd "$WORKDIR/nginx"
 }
@@ -659,53 +815,70 @@ step_apply_patches() {
   CURRENT_STEP="Patches_nginx"
   cd "$WORKDIR/nginx"
 
-  echo "==> Wende Nginx-Patches an"
+  echo "==> Wende Nginx-Patches an (Config-gesteuert, best effort)"
+  echo "   PATCH_DIR    : $PATCH_DIR"
+  echo "   PATCH_CONFIG : $PATCH_CONFIG"
 
-  patch -p1 <"$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-always_enable_cc_feature_tests.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-balancer_pool_max_retry.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-balancer_status_code.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-builtin_error_page_footer.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-cache_manager_exit.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-daemon_destroy_pool.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-delayed_posted_events.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-hash_overflow.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-init_cycle_pool_release.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-initialize_quic_transport_id_variable.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-intercept_error_log.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-larger_max_error_str.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-log_escape_non_ascii.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-pcre_conf_opt.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_thread_pool.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proc_exit_handler.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proxy_host_port_vars.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-quic_ssl_lua_yield.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-resolver_conf_parsing.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-reuseport_close_unused_fds.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-safe_resolver_ipv6_option.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-single_process_graceful_exit.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-socket_cloexec.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_cert_cb_yield.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_sess_cb_yield.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_balancer_export.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_get_next_upstream_tries.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_timeout_fields.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_ssl_preread_no_skip.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-upstream_pipelining.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-upstream_timeout_fields.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-no_Werror.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-no_error_pages.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-privileged_agent_process_connections.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-stream_proxy_protocol_v2.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-ssl_client_hello_cb_yield.patch" && \
-  patch -p1 <"$WORKDIR/nginx-1.27.2-patches/nginx-1.29.2-proxy_ssl_verify_cb_yield.patch"
+  # 1) TLS Dynamic Records Patch (optional, darf fehlschlagen)
+  if [[ -f "$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" ]]; then
+    echo "==> Wende TLS Dynamic Records Patch an"
+    if ! patch -p1 <"$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch"; then
+      echo "⚠️ TLS Dynamic Records Patch ist fehlgeschlagen, mache trotzdem weiter"
+    fi
+  else
+    echo "⚠️ TLS Dynamic Records Patch nicht gefunden, überspringe"
+  fi
 
-  # Optional deaktivierte Patches:
-  # patch -p1 <./nginx-1.27.2-patches/nginx-1.29.2-setting_args_invalidates_uri.patch
-  # patch -p1 <./nginx-1.27.2-patches/nginx-1.29.2-server_header.patch 
-  # patch -p1 <./nginx-1.27.2-patches/nginx-1.29.2-no_pool.patch
+  if [[ ! -d "$PATCH_DIR" ]]; then
+    echo "⚠️ Patch-Verzeichnis existiert nicht: $PATCH_DIR – keine weiteren Patches"
+    return 0
+  fi
+
+  # 🔁 Patch-Keys aus Config (mit ensure_patch_config)
+  if [[ -z "${PATCH_KEYS:-}" ]]; then
+    load_patch_keys_from_config
+  else
+    echo "==> PATCH_KEYS ist bereits per ENV gesetzt: $PATCH_KEYS"
+  fi
+
+  if [[ -z "${PATCH_KEYS:-}" ]]; then
+    echo "⚠️ Keine Patch-Keys definiert – es werden keine Nginx-Patches aus Config angewendet"
+    return 0
+  fi
+
+  local failed=()
+
+  for key in $PATCH_KEYS; do
+    echo "==> Suche Patch für Key: $key"
+
+    mapfile -t candidates < <(
+      find "$PATCH_DIR" -maxdepth 1 -type f -name "nginx-*-${key}.patch" 2>/dev/null | sort -V
+    )
+
+    if ((${#candidates[@]} == 0)); then
+      echo "⚠️ Kein Patch für Key '$key' gefunden (Pattern: nginx-*-${key}.patch)"
+      failed+=("$key (not found)")
+      continue
+    fi
+
+    local chosen="${candidates[-1]}"
+    echo "==> Wähle Patch: $(basename "$chosen")"
+
+    if ! patch -p1 <"$chosen"; then
+      echo "❌ Patch fehlgeschlagen: $(basename "$chosen") – fahre mit den anderen fort"
+      failed+=("$key (apply failed)")
+      continue
+    fi
+  done
+
+  if ((${#failed[@]} > 0)); then
+    echo "⚠️ Einige Patches konnten nicht angewendet werden:"
+    printf '   - %s\n' "${failed[@]}"
+  else
+    echo "✅ Alle aus Config gewünschten Patches wurden erfolgreich angewendet"
+  fi
 }
+
 
 # ==========================================================
 # 5) Environment & ./auto/configure
