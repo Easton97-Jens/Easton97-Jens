@@ -1,0 +1,64 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3af05da..bf77cc0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,6 +1,6 @@
+-cmake_minimum_required(VERSION 2.8.4)
++cmake_minimum_required(VERSION 3.5)
+
+ project(openappsec-attachment C CXX)
+
+-add_subdirectory(core)
+-add_subdirectory(attachments)
+-add_subdirectory(docker)
+-add_subdirectory(nodes)
+-add_subdirectory(shmem_ipc_2)
+-add_subdirectory(nano_attachment)
++add_subdirectory(core)
++add_subdirectory(attachments)
++# remove non-nginx attachment targets
++#add_subdirectory(docker)
++#add_subdirectory(nodes)
++#add_subdirectory(shmem_ipc_2)
++#add_subdirectory(nano_attachment)
+
+diff --git a/attachments/nginx/ngx_module/CMakeLists.txt b/attachments/nginx/ngx_module/CMakeLists.txt
+index 77df9cb..b28c5dc 100644
+--- a/attachments/nginx/ngx_module/CMakeLists.txt
++++ b/attachments/nginx/ngx_module/CMakeLists.txt
+@@ -1,14 +1,27 @@
+ project(nginx_attachment C)
+
+-CREATE_INCLUDE_LIST(NGX_INCLUDES)
+-READ_COMPILE_FLAGS(CC_FLAG_LIST)
++# use our own nginx source (symlink /src/nginx → WORKDIR/nginx)
++file(GLOB_RECURSE NGINX_DIRS LIST_DIRECTORIES true "/src/nginx/*")
++set(NGX_INCLUDES "/src/nginx")
++foreach(dir ${NGINX_DIRS})
++  if(IS_DIRECTORY ${dir})
++    list(APPEND NGX_INCLUDES ${dir})
++  endif()
++endforeach()
+
+ include_directories(
+         ${NGX_INCLUDES}
+ )
+
++message(STATUS "🔧 Using custom nginx source includes from /src/nginx")
++
+ add_library(nginx_attachment SHARED
+         ngx_attachment_module.c
+ )
++
++set_target_properties(nginx_attachment PROPERTIES OUTPUT_NAME "ngx_module")
++
++# install only our nginx dynamic lib
+ install(TARGETS nginx_attachment LIBRARY DESTINATION lib)
+
+diff --git a/attachments/nginx/ngx_module/nginx_version_configuration.sh b/attachments/nginx/ngx_module/nginx_version_configuration.sh
+deleted file mode 100755
+index e69de29..0000000
+--- a/attachments/nginx/ngx_module/nginx_version_configuration.sh
++++ /dev/null
+@@ -1 +0,0 @@
+-# removed - OpenAppSec version sync is not needed in custom-build mode
