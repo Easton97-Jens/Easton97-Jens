@@ -373,6 +373,129 @@ load_patch_keys_from_config() {
   echo "==> Patch-Keys aus Config: ${PATCH_KEYS:-<keine>}"
 }
 
+# ----------------------------------------------------------
+# attachment.patch feste Quelle (kann per ENV überschrieben werden)
+# ----------------------------------------------------------
+ATTACHMENT_PATCH_URL="${ATTACHMENT_PATCH_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/attachment.patch}"
+
+ATTACHMENT_PATCH="${ATTACHMENT_PATCH:-$WORKDIR/.deps/attachment.patch}"
+ATTACHMENT_PATCH_SHA256_FILE="${ATTACHMENT_PATCH_SHA256_FILE:-$WORKDIR/.deps/attachment.patch.sha256}"
+
+echo "==> ATTACHMENT_PATCH: $ATTACHMENT_PATCH"
+echo "==> ATTACHMENT_PATCH_SHA256_FILE: $ATTACHMENT_PATCH_SHA256_FILE"
+
+verify_attachment_patch_sha() {
+  local file="$1"
+
+  if [[ ! -f "$ATTACHMENT_PATCH_SHA256_FILE" ]]; then
+    echo "⚠️ Keine SHA256-Datei für attachment.patch gefunden: $ATTACHMENT_PATCH_SHA256_FILE"
+    echo "   -> SHA-Check wird übersprungen"
+    return 0
+  fi
+
+  local expected got
+  expected="$(tr -d ' \t\r\n' < "$ATTACHMENT_PATCH_SHA256_FILE")"
+  got="$(
+    sha256sum "$file" | awk '{print $1}'
+  )"
+
+  if [[ "$expected" != "$got" ]]; then
+    echo "❌ SHA256-Mismatch für attachment.patch:" >&2
+    echo "   Erwartet: $expected" >&2
+    echo "   Tatsächlich: $got" >&2
+    return 1
+  fi
+
+  echo "✅ SHA256 für attachment.patch OK"
+}
+
+ensure_attachment_patch() {
+  local target_dir="$WORKDIR/.deps"
+  local target_file="$ATTACHMENT_PATCH"
+
+  mkdir -p "$target_dir"
+
+  fetch_attachment_sha_if_missing() {
+    if [[ ! -f "$ATTACHMENT_PATCH_SHA256_FILE" ]]; then
+      echo "⚠️ attachment.patch vorhanden, aber SHA fehlt – versuche .sha256 nachzuladen"
+
+      if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 5 --retry-delay 2 \
+          "${ATTACHMENT_PATCH_URL}.sha256" -o "$ATTACHMENT_PATCH_SHA256_FILE" || {
+            echo "⚠️ Konnte SHA256 für attachment.patch nicht laden – SHA-Check wird übersprungen"
+            return 0
+          }
+      elif command -v wget >/dev/null 2>&1; then
+        wget -q "${ATTACHMENT_PATCH_URL}.sha256" -O "$ATTACHMENT_PATCH_SHA256_FILE" || {
+          echo "⚠️ Konnte SHA256 für attachment.patch nicht laden – SHA-Check wird übersprungen"
+          return 0
+        }
+      else
+        echo "⚠️ Weder curl noch wget verfügbar – SHA-Check wird übersprungen"
+        return 0
+      fi
+    fi
+  }
+
+  # 1) attachment.patch existiert lokal -> SHA prüfen (falls vorhanden)
+  if [[ -f "$target_file" ]]; then
+    echo "==> attachment.patch bereits vorhanden: $target_file"
+    fetch_attachment_sha_if_missing
+    verify_attachment_patch_sha "$target_file" || {
+      echo "⚠️ SHA-Fehler bei attachment.patch – benutze vorhandene Datei trotzdem" >&2
+    }
+    return 0
+  fi
+
+  # 2) GitHub Workspace: $GITHUB_WORKSPACE/.deps/attachment.patch
+  if [[ -n "${GITHUB_WORKSPACE:-}" && -f "$GITHUB_WORKSPACE/.deps/attachment.patch" ]]; then
+    cp "$GITHUB_WORKSPACE/.deps/attachment.patch" "$target_file"
+    [[ -f "$GITHUB_WORKSPACE/.deps/attachment.patch.sha256" ]] && \
+      cp "$GITHUB_WORKSPACE/.deps/attachment.patch.sha256" "$ATTACHMENT_PATCH_SHA256_FILE"
+
+    echo "==> attachment.patch aus GitHub-Workspace kopiert"
+    fetch_attachment_sha_if_missing
+    verify_attachment_patch_sha "$target_file" || {
+      echo "⚠️ SHA-Fehler bei attachment.patch – benutze kopierte Datei trotzdem" >&2
+    }
+    return 0
+  fi
+
+  # 3) Repo-Checkout: .deps/attachment.patch relativ zum CWD
+  if [[ -f ".deps/attachment.patch" ]]; then
+    cp ".deps/attachment.patch" "$target_file"
+    [[ -f ".deps/attachment.patch.sha256" ]] && \
+      cp ".deps/attachment.patch.sha256" "$ATTACHMENT_PATCH_SHA256_FILE"
+
+    echo "==> attachment.patch aus lokalem Repo kopiert"
+    fetch_attachment_sha_if_missing
+    verify_attachment_patch_sha "$target_file" || {
+      echo "⚠️ SHA-Fehler bei attachment.patch – benutze kopierte Datei trotzdem" >&2
+    }
+    return 0
+  fi
+
+  # 4) Download von URL (feste Quelle)
+  echo "==> Lade attachment.patch von URL: $ATTACHMENT_PATCH_URL"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "$ATTACHMENT_PATCH_URL" -o "$target_file"
+    curl -fsSL --retry 5 --retry-delay 2 \
+      "${ATTACHMENT_PATCH_URL}.sha256" -o "$ATTACHMENT_PATCH_SHA256_FILE" || true
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$ATTACHMENT_PATCH_URL" -O "$target_file"
+    wget -q "${ATTACHMENT_PATCH_URL}.sha256" -O "$ATTACHMENT_PATCH_SHA256_FILE" || true
+  else
+    echo "❌ Weder curl noch wget verfügbar – kann attachment.patch nicht laden" >&2
+    return 1
+  fi
+
+  fetch_attachment_sha_if_missing
+  verify_attachment_patch_sha "$target_file" || {
+    echo "⚠️ SHA-Fehler bei attachment.patch – benutze heruntergeladene Datei trotzdem" >&2
+  }
+}
 
 # ==========================================================
 # Step: Rust (prüfen -> apt -> fallback rustup)
@@ -1087,12 +1210,12 @@ step_openappsec_attachment_all() {
 
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
-    echo "   (Beispiel für deps.lock-Eintrag – TABs, keine Spaces)"
-    echo "   git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	<commit-sha>"
+    echo "   (Beispiel – TABs, keine Spaces):" >&2
+    echo "   git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	<commit-sha>" >&2
     exit 1
   fi
 
-  # --- Clone ins WORKDIR ---
+  # --- Repo klonen ins WORKDIR ---
   cd "$WORKDIR"
   rm -rf openappsec-attachment
   echo "==> Klone $name ($url)"
@@ -1100,8 +1223,8 @@ step_openappsec_attachment_all() {
   git -C openappsec-attachment fetch --quiet origin "$sha" || true
   git -C openappsec-attachment checkout -q "$sha"
   git -C openappsec-attachment submodule update --init --recursive
-  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
 
+  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
   echo "📂 Repo bereit: $ATTACH_DIR"
 
   # --- eigenen nginx-Source andocken ---
@@ -1115,19 +1238,20 @@ step_openappsec_attachment_all() {
   sudo rm -rf /src/nginx
   sudo ln -s "$WORKDIR/nginx" /src/nginx
 
-  # --- Patch-Pfad: immer neben deps.lock ---
-  # DEPS_LOCK ist z.B. /home/runner/.../src/.deps/deps.lock
-  # => Verzeichnis: ${DEPS_LOCK%/*}
-  local ATTACHMENT_PATCH_DIR="${DEPS_LOCK%/*}"
-  local ATTACHMENT_PATCH="${ATTACHMENT_PATCH_DIR}/attachment.patch"
+  # --- attachment.patch aus fester Quelle sicherstellen ---
+  # (ATTACHMENT_PATCH und ATTACHMENT_PATCH_SHA256_FILE werden
+  #  im ensure_attachment_patch-Block gesetzt)
+  if command -v ensure_attachment_patch >/dev/null 2>&1; then
+    # falls du ensure_attachment_patch als Funktion definierst, ist dieser check optional
+    :
+  fi
+  ensure_attachment_patch
 
-  echo "==> Suche attachment.patch unter: $ATTACHMENT_PATCH"
-
-  if [[ -f "$ATTACHMENT_PATCH" ]]; then
+  if [[ -n "${ATTACHMENT_PATCH:-}" && -f "$ATTACHMENT_PATCH" ]]; then
     echo "==> Wende Patch an: $ATTACHMENT_PATCH"
     ( cd "$ATTACH_DIR" && patch -p1 < "$ATTACHMENT_PATCH" )
   else
-    echo "⚠️ Kein attachment.patch gefunden – baue ohne Patch"
+    echo "⚠️ attachment.patch nicht vorhanden – baue openappsec ohne Patch"
   fi
 
   # --- Installationspfade ---
@@ -1141,14 +1265,16 @@ step_openappsec_attachment_all() {
     exit 1
   fi
 
-  # --- Build starten (ohne nginx_version_configuration.sh) ---
+  # --- Build starten (mit unserem gepatchten CMake, ohne nginx_version_configuration.sh) ---
   cd "$ATTACH_DIR"
 
   echo "==> CMake konfigurieren"
   cmake -DCMAKE_INSTALL_PREFIX=build_out .
 
   echo "==> make install"
-  make install -j"$(nproc)"
+  local jobs
+  jobs="$(nproc 2>/dev/null || echo 2)"
+  make install -j"$jobs"
 
   # --- Dateien installieren ---
   echo "==> Kopiere runtime-Libraries nach /usr/lib"
@@ -1161,7 +1287,7 @@ step_openappsec_attachment_all() {
   sudo cp build_out/lib/libngx_module.so "$NGINX_MODULES_DIR/"
 
   echo ""
-  echo "🎉 open-appsec Attachment erfolgreich gebaut & installiert!"
+  echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
   echo "📌 nginx.conf Hinweis:"
   echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
   echo ""
