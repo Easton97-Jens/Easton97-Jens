@@ -1115,13 +1115,19 @@ step_openappsec_attachment_all() {
   sudo rm -rf /src/nginx
   sudo ln -s "$WORKDIR/nginx" /src/nginx
 
-  # --- Patch anwenden ---
-  local ATTACHMENT_PATCH="$WORKDIR/.deps/attachment.patch"
+  # --- Patch-Pfad: immer neben deps.lock ---
+  # DEPS_LOCK ist z.B. /home/runner/.../src/.deps/deps.lock
+  # => Verzeichnis: ${DEPS_LOCK%/*}
+  local ATTACHMENT_PATCH_DIR="${DEPS_LOCK%/*}"
+  local ATTACHMENT_PATCH="${ATTACHMENT_PATCH_DIR}/attachment.patch"
+
+  echo "==> Suche attachment.patch unter: $ATTACHMENT_PATCH"
+
   if [[ -f "$ATTACHMENT_PATCH" ]]; then
     echo "==> Wende Patch an: $ATTACHMENT_PATCH"
     ( cd "$ATTACH_DIR" && patch -p1 < "$ATTACHMENT_PATCH" )
   else
-    echo "⚠️ Kein attachment.patch gefunden: $ATTACHMENT_PATCH – baue ohne Patch"
+    echo "⚠️ Kein attachment.patch gefunden – baue ohne Patch"
   fi
 
   # --- Installationspfade ---
@@ -1160,7 +1166,6 @@ step_openappsec_attachment_all() {
   echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
   echo ""
 }
-
 
 # ==========================================================
 # Command-Dispatcher
