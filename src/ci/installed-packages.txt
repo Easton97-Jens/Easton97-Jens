@@ -1,5 +1,5 @@
 ==== Installierte APT-Pakete nach Build-Dependency-Installation ====
-Datum (UTC): Thu Dec 18 08:56:18 UTC 2025
+Datum (UTC): Fri Dec 26 13:43:41 UTC 2025
 
 7zip	23.01+dfsg-11
 7zip-rar	23.01-4

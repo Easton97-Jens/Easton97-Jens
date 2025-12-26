@@ -5440,289 +5440,289 @@ checking for expect ... not found
 NJS configuration summary:
 
  + using CC: "clang"
- + using CFLAGS: " -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR"
+ + using CFLAGS: " -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR"
 
 
  njs build dir: build
  njs CLI: build/njs
 
 make[2]: Entering directory '/home/runner/work/Easton97-Jens/Easton97-Jens/src/nginx/objs/lib/njs'
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_dtoa.o \
 	-MMD -MF build/src/njs_dtoa.dep -MT build/src/njs_dtoa.o \
 	src/njs_dtoa.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_str.o \
 	-MMD -MF build/src/njs_str.dep -MT build/src/njs_str.o \
 	src/njs_str.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_murmur_hash.o \
 	-MMD -MF build/src/njs_murmur_hash.dep -MT build/src/njs_murmur_hash.o \
 	src/njs_murmur_hash.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_djb_hash.o \
 	-MMD -MF build/src/njs_djb_hash.dep -MT build/src/njs_djb_hash.o \
 	src/njs_djb_hash.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_utf8.o \
 	-MMD -MF build/src/njs_utf8.dep -MT build/src/njs_utf8.o \
 	src/njs_utf8.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_utf16.o \
 	-MMD -MF build/src/njs_utf16.dep -MT build/src/njs_utf16.o \
 	src/njs_utf16.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_arr.o \
 	-MMD -MF build/src/njs_arr.dep -MT build/src/njs_arr.o \
 	src/njs_arr.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_rbtree.o \
 	-MMD -MF build/src/njs_rbtree.dep -MT build/src/njs_rbtree.o \
 	src/njs_rbtree.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_flathsh.o \
 	-MMD -MF build/src/njs_flathsh.dep -MT build/src/njs_flathsh.o \
 	src/njs_flathsh.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_trace.o \
 	-MMD -MF build/src/njs_trace.dep -MT build/src/njs_trace.o \
 	src/njs_trace.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_random.o \
 	-MMD -MF build/src/njs_random.dep -MT build/src/njs_random.o \
 	src/njs_random.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_malloc.o \
 	-MMD -MF build/src/njs_malloc.dep -MT build/src/njs_malloc.o \
 	src/njs_malloc.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_mp.o \
 	-MMD -MF build/src/njs_mp.dep -MT build/src/njs_mp.o \
 	src/njs_mp.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_sprintf.o \
 	-MMD -MF build/src/njs_sprintf.dep -MT build/src/njs_sprintf.o \
 	src/njs_sprintf.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_utils.o \
 	-MMD -MF build/src/njs_utils.dep -MT build/src/njs_utils.o \
 	src/njs_utils.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_chb.o \
 	-MMD -MF build/src/njs_chb.dep -MT build/src/njs_chb.o \
 	src/njs_chb.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_value.o \
 	-MMD -MF build/src/njs_value.dep -MT build/src/njs_value.o \
 	src/njs_value.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_atom.o \
 	-MMD -MF build/src/njs_atom.dep -MT build/src/njs_atom.o \
 	src/njs_atom.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_vm.o \
 	-MMD -MF build/src/njs_vm.dep -MT build/src/njs_vm.o \
 	src/njs_vm.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_vmcode.o \
 	-MMD -MF build/src/njs_vmcode.dep -MT build/src/njs_vmcode.o \
 	src/njs_vmcode.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_lexer.o \
 	-MMD -MF build/src/njs_lexer.dep -MT build/src/njs_lexer.o \
 	src/njs_lexer.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_parser.o \
 	-MMD -MF build/src/njs_parser.dep -MT build/src/njs_parser.o \
 	src/njs_parser.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_variable.o \
 	-MMD -MF build/src/njs_variable.dep -MT build/src/njs_variable.o \
 	src/njs_variable.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_scope.o \
 	-MMD -MF build/src/njs_scope.dep -MT build/src/njs_scope.o \
 	src/njs_scope.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_generator.o \
 	-MMD -MF build/src/njs_generator.dep -MT build/src/njs_generator.o \
 	src/njs_generator.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_disassembler.o \
 	-MMD -MF build/src/njs_disassembler.dep -MT build/src/njs_disassembler.o \
 	src/njs_disassembler.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_module.o \
 	-MMD -MF build/src/njs_module.dep -MT build/src/njs_module.o \
 	src/njs_module.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_extern.o \
 	-MMD -MF build/src/njs_extern.dep -MT build/src/njs_extern.o \
 	src/njs_extern.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_boolean.o \
 	-MMD -MF build/src/njs_boolean.dep -MT build/src/njs_boolean.o \
 	src/njs_boolean.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_number.o \
 	-MMD -MF build/src/njs_number.dep -MT build/src/njs_number.o \
 	src/njs_number.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_symbol.o \
 	-MMD -MF build/src/njs_symbol.dep -MT build/src/njs_symbol.o \
 	src/njs_symbol.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_string.o \
 	-MMD -MF build/src/njs_string.dep -MT build/src/njs_string.o \
 	src/njs_string.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_object.o \
 	-MMD -MF build/src/njs_object.dep -MT build/src/njs_object.o \
 	src/njs_object.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_object_prop.o \
 	-MMD -MF build/src/njs_object_prop.dep -MT build/src/njs_object_prop.o \
 	src/njs_object_prop.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_array.o \
 	-MMD -MF build/src/njs_array.dep -MT build/src/njs_array.o \
 	src/njs_array.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_json.o \
 	-MMD -MF build/src/njs_json.dep -MT build/src/njs_json.o \
 	src/njs_json.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_function.o \
 	-MMD -MF build/src/njs_function.dep -MT build/src/njs_function.o \
 	src/njs_function.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_regexp.o \
 	-MMD -MF build/src/njs_regexp.dep -MT build/src/njs_regexp.o \
 	src/njs_regexp.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_date.o \
 	-MMD -MF build/src/njs_date.dep -MT build/src/njs_date.o \
 	src/njs_date.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_error.o \
 	-MMD -MF build/src/njs_error.dep -MT build/src/njs_error.o \
 	src/njs_error.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_math.o \
 	-MMD -MF build/src/njs_math.dep -MT build/src/njs_math.o \
 	src/njs_math.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_array_buffer.o \
 	-MMD -MF build/src/njs_array_buffer.dep -MT build/src/njs_array_buffer.o \
 	src/njs_array_buffer.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_typed_array.o \
 	-MMD -MF build/src/njs_typed_array.dep -MT build/src/njs_typed_array.o \
 	src/njs_typed_array.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_promise.o \
 	-MMD -MF build/src/njs_promise.dep -MT build/src/njs_promise.o \
 	src/njs_promise.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_encoding.o \
 	-MMD -MF build/src/njs_encoding.dep -MT build/src/njs_encoding.o \
 	src/njs_encoding.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_iterator.o \
 	-MMD -MF build/src/njs_iterator.dep -MT build/src/njs_iterator.o \
 	src/njs_iterator.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_async.o \
 	-MMD -MF build/src/njs_async.dep -MT build/src/njs_async.o \
 	src/njs_async.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_builtin.o \
 	-MMD -MF build/src/njs_builtin.dep -MT build/src/njs_builtin.o \
 	src/njs_builtin.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/src/njs_buffer.o \
 	-MMD -MF build/src/njs_buffer.dep -MT build/src/njs_buffer.o \
 	src/njs_buffer.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_crypto_module.o \
 	-MMD -MF build/external/njs_crypto_module.dep -MT build/external/njs_crypto_module.o \
 	external/njs_crypto_module.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_md5.o \
 	-MMD -MF build/external/njs_md5.dep -MT build/external/njs_md5.o \
 	external/njs_md5.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_sha1.o \
 	-MMD -MF build/external/njs_sha1.dep -MT build/external/njs_sha1.o \
 	external/njs_sha1.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_sha2.o \
 	-MMD -MF build/external/njs_sha2.dep -MT build/external/njs_sha2.o \
 	external/njs_sha2.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_fs_module.o \
 	-MMD -MF build/external/njs_fs_module.dep -MT build/external/njs_fs_module.o \
 	external/njs_fs_module.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/external/njs_query_string_module.o \
 	-MMD -MF build/external/njs_query_string_module.dep -MT build/external/njs_query_string_module.o \
 	external/njs_query_string_module.c
-clang -c -Isrc -Iexternal -Ibuild -pipe -fPIC -fvisibility=hidden -O -W -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -fstrict-aliasing -Wstrict-overflow=5 -Wmissing-prototypes -Werror -g -O -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
+clang -c -Isrc -Iexternal -Ibuild -fPIC -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR \
 	 \
 	-o build/build/njs_modules.o \
 	-MMD -MF build/build/njs_modules.dep -MT build/build/njs_modules.o \
@@ -5749,109 +5749,109 @@ cargo rustc \
     Updating crates.io index
  Downloading crates ...
   Downloaded cfg-if v1.0.4
-  Downloaded cexpr v0.6.0
-  Downloaded bitflags v2.10.0
-  Downloaded itoa v1.0.15
-  Downloaded want v0.3.1
-  Downloaded http-serde v2.1.1
-  Downloaded foreign-types-shared v0.1.1
-  Downloaded dunce v1.0.5
-  Downloaded try-lock v0.2.5
-  Downloaded siphasher v1.0.1
-  Downloaded pin-utils v0.1.0
+  Downloaded atomic-waker v1.1.2
   Downloaded constcat v0.6.1
-  Downloaded scopeguard v1.2.0
+  Downloaded dunce v1.0.5
+  Downloaded either v1.15.0
+  Downloaded want v0.3.1
+  Downloaded siphasher v1.0.1
+  Downloaded thiserror v2.0.17
+  Downloaded try-lock v0.2.5
   Downloaded zeroize v1.8.2
-  Downloaded find-msvc-tools v0.1.5
-  Downloaded unicode-ident v1.0.22
   Downloaded smallvec v1.15.1
-  Downloaded serde_derive v1.0.228
-  Downloaded prettyplease v0.2.37
-  Downloaded serde v1.0.228
-  Downloaded minimal-lexical v0.2.1
-  Downloaded serde_json v1.0.145
-  Downloaded nom v7.1.3
-  Downloaded regex v1.12.2
-  Downloaded aho-corasick v1.1.4
+  Downloaded serde_core v1.0.228
   Downloaded vcpkg v0.2.15
-  Downloaded bindgen v0.72.1
-  Downloaded itertools v0.13.0
+  Downloaded regex v1.12.2
+  Downloaded proc-macro2 v1.0.103
+  Downloaded prettyplease v0.2.37
   Downloaded unicode-width v0.2.2
+  Downloaded regex-syntax v0.8.8
+  Downloaded http v1.4.0
+  Downloaded minimal-lexical v0.2.1
   Downloaded iri-string v0.7.9
+  Downloaded bindgen v0.72.1
+  Downloaded openssl-sys v0.9.111
+  Downloaded nom v7.1.3
+  Downloaded memchr v2.7.6
   Downloaded syn v2.0.111
   Downloaded openssl v0.10.75
-  Downloaded http v1.4.0
   Downloaded hyper v1.8.1
-  Downloaded regex-syntax v0.8.8
-  Downloaded memchr v2.7.6
+  Downloaded async-task v4.7.1
+  Downloaded serde_derive v1.0.228
+  Downloaded lock_api v0.4.14
+  Downloaded libloading v0.8.9
+  Downloaded httparse v1.10.1
+  Downloaded unicode-ident v1.0.22
+  Downloaded thiserror-impl v2.0.17
+  Downloaded libc v0.2.178
+  Downloaded regex-automata v0.4.13
+  Downloaded serde_json v1.0.145
+  Downloaded serde v1.0.228
+  Downloaded ryu v1.0.20
+  Downloaded pin-utils v0.1.0
+  Downloaded nginx-sys v0.5.0
+  Downloaded itoa v1.0.15
+  Downloaded glob v0.3.3
+  Downloaded tokio v1.48.0
+  Downloaded futures-channel v0.3.31
+  Downloaded shlex v1.3.0
+  Downloaded ngx v0.5.0
+  Downloaded scopeguard v1.2.0
+  Downloaded quote v1.0.42
+  Downloaded pin-project-lite v0.2.16
+  Downloaded http-body v1.0.1
+  Downloaded itertools v0.13.0
+  Downloaded http-serde v2.1.1
+  Downloaded find-msvc-tools v0.1.5
+  Downloaded rustc-hash v2.1.1
+  Downloaded pkg-config v0.3.32
+  Downloaded openssl-macros v0.1.1
+  Downloaded http-body-util v0.1.3
+  Downloaded futures-core v0.3.31
+  Downloaded foreign-types-shared v0.1.1
+  Downloaded foreign-types v0.3.2
+  Downloaded errno v0.3.14
   Downloaded cc v1.2.49
   Downloaded bytes v1.11.0
   Downloaded base64 v0.22.1
   Downloaded allocator-api2 v0.3.1
-  Downloaded openssl-sys v0.9.111
-  Downloaded ngx v0.5.0
-  Downloaded log v0.4.29
-  Downloaded serde_core v1.0.228
-  Downloaded ryu v1.0.20
-  Downloaded proc-macro2 v1.0.103
+  Downloaded aho-corasick v1.1.4
   Downloaded once_cell v1.21.3
-  Downloaded nginx-sys v0.5.0
-  Downloaded regex-automata v0.4.13
-  Downloaded lock_api v0.4.14
-  Downloaded httparse v1.10.1
-  Downloaded libc v0.2.178
-  Downloaded either v1.15.0
+  Downloaded log v0.4.29
   Downloaded clang-sys v1.8.1
-  Downloaded async-task v4.7.1
-  Downloaded anstyle v1.0.13
+  Downloaded bitflags v2.10.0
   Downloaded annotate-snippets v0.11.5
-  Downloaded shlex v1.3.0
-  Downloaded quote v1.0.42
-  Downloaded pkg-config v0.3.32
-  Downloaded tokio v1.48.0
-  Downloaded glob v0.3.3
-  Downloaded futures-channel v0.3.31
-  Downloaded thiserror-impl v2.0.17
-  Downloaded thiserror v2.0.17
-  Downloaded rustc-hash v2.1.1
-  Downloaded pin-project-lite v0.2.16
-  Downloaded http-body-util v0.1.3
-  Downloaded libloading v0.8.9
-  Downloaded openssl-macros v0.1.1
-  Downloaded errno v0.3.14
-  Downloaded atomic-waker v1.1.2
-  Downloaded http-body v1.0.1
-  Downloaded futures-core v0.3.31
-  Downloaded foreign-types v0.3.2
+  Downloaded cexpr v0.6.0
+  Downloaded anstyle v1.0.13
    Compiling proc-macro2 v1.0.103
-   Compiling unicode-ident v1.0.22
    Compiling quote v1.0.42
+   Compiling unicode-ident v1.0.22
    Compiling memchr v2.7.6
    Compiling glob v0.3.3
-   Compiling clang-sys v1.8.1
    Compiling syn v2.0.111
+   Compiling clang-sys v1.8.1
    Compiling libc v0.2.178
    Compiling prettyplease v0.2.37
    Compiling aho-corasick v1.1.4
    Compiling regex-syntax v0.8.8
    Compiling cfg-if v1.0.4
    Compiling minimal-lexical v0.2.1
-   Compiling nom v7.1.3
    Compiling libloading v0.8.9
+   Compiling nom v7.1.3
    Compiling regex-automata v0.4.13
    Compiling unicode-width v0.2.2
    Compiling shlex v1.3.0
-   Compiling anstyle v1.0.13
    Compiling either v1.15.0
+   Compiling anstyle v1.0.13
    Compiling bindgen v0.72.1
-   Compiling itertools v0.13.0
    Compiling annotate-snippets v0.11.5
+   Compiling itertools v0.13.0
    Compiling regex v1.12.2
    Compiling cexpr v0.6.0
-   Compiling rustc-hash v2.1.1
+   Compiling log v0.4.29
    Compiling find-msvc-tools v0.1.5
    Compiling bitflags v2.10.0
-   Compiling log v0.4.29
+   Compiling rustc-hash v2.1.1
    Compiling cc v1.2.49
    Compiling serde_core v1.0.228
    Compiling vcpkg v0.2.15
@@ -5865,41 +5865,41 @@ cargo rustc \
    Compiling http v1.4.0
    Compiling serde_derive v1.0.228
    Compiling pin-project-lite v0.2.16
-   Compiling httparse v1.10.1
    Compiling futures-core v0.3.31
+   Compiling httparse v1.10.1
    Compiling http-body v1.0.1
    Compiling errno v0.3.14
    Compiling try-lock v0.2.5
-   Compiling ngx v0.5.0
+   Compiling foreign-types-shared v0.1.1
    Compiling scopeguard v1.2.0
+   Compiling ngx v0.5.0
+   Compiling serde_json v1.0.145
    Compiling openssl v0.10.75
    Compiling thiserror v2.0.17
-   Compiling foreign-types-shared v0.1.1
-   Compiling serde_json v1.0.145
-   Compiling foreign-types v0.3.2
    Compiling lock_api v0.4.14
+   Compiling foreign-types v0.3.2
    Compiling want v0.3.1
    Compiling futures-channel v0.3.31
    Compiling allocator-api2 v0.3.1
    Compiling tokio v1.48.0
    Compiling openssl-macros v0.1.1
    Compiling thiserror-impl v2.0.17
-   Compiling ryu v1.0.20
-   Compiling once_cell v1.21.3
-   Compiling atomic-waker v1.1.2
    Compiling async-task v4.7.1
+   Compiling ryu v1.0.20
+   Compiling atomic-waker v1.1.2
+   Compiling once_cell v1.21.3
    Compiling nginx-acme v0.3.1 (/home/runner/work/Easton97-Jens/Easton97-Jens/src/nginx/objs/lib/nginx-acme)
-   Compiling smallvec v1.15.1
    Compiling pin-utils v0.1.0
+   Compiling smallvec v1.15.1
    Compiling hyper v1.8.1
    Compiling http-body-util v0.1.3
    Compiling http-serde v2.1.1
+   Compiling siphasher v1.0.1
    Compiling zeroize v1.8.2
    Compiling base64 v0.22.1
    Compiling iri-string v0.7.9
    Compiling constcat v0.6.1
-   Compiling siphasher v1.0.1
-    Finished `ngx-debug` profile [unoptimized + debuginfo] target(s) in 1m 05s
+    Finished `ngx-debug` profile [unoptimized + debuginfo] target(s) in 54.45s
 clang -c -I/nginx_custom/luajit/include/luajit-2.1 -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -g  -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt -Wno-deprecated-declarations -DNDK_SET_VAR  -I src/core -I src/event -I src/event/modules -I src/event/quic -I src/os/unix -I objs/lib/nginx-rtmp-module -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I objs/lib/lua-nginx-module/src/api -I objs/lib/stream-lua-nginx-module/src/api -I objs/lib/pcre/src/ -I objs/lib/openssl/.openssl/include -I objs/lib/zlib -I /usr/include/libxml2 -I objs -I src/http -I src/http/modules -I src/http/v2 -I src/http/v3 -I /usr/local/modsecurity/include -I objs/lib/ngx_brotli/deps/brotli/c/include -I objs/lib/njs/nginx/../src -I objs/lib/njs/nginx/../build -I objs/lib/ngx_devel_kit/src -I objs/lib/ngx_devel_kit/src -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I /nginx_custom/luajit/include/luajit-2.1 -I -DZSTD_STATIC_LINKING_ONLY -I -DZSTD_STATIC_LINKING_ONLY -I src/mail -I src/stream -I objs/lib/njs/nginx/../src -I objs/lib/njs/nginx/../build -I /nginx_custom/luajit/include/luajit-2.1 \
 	-o objs/addon/src/ngx_http_modsecurity_module.o \
 	objs/lib/ModSecurity-nginx/src/ngx_http_modsecurity_module.c
