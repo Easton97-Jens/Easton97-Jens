@@ -1144,14 +1144,15 @@ step_openappsec_attachment_all() {
   if [[ -f "$NGX_CMAKE" ]]; then
     echo "==> Passe attachments/nginx/ngx_module/CMakeLists.txt an"
 
-    # CREATE_INCLUDE_LIST(...) → rekursives Einlesen von /src/nginx
-    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#file(GLOB_RECURSE NGINX_DIRS LIST_DIRECTORIES true "/src/nginx/*")\nset(NGX_INCLUDES "/src/nginx")\nforeach(dir ${NGINX_DIRS})\n  if(IS_DIRECTORY ${dir})\n    list(APPEND NGX_INCLUDES ${dir})\n  endif()\nendforeach()#g' "$NGX_CMAKE"
+    # Statt RIESIGEM GLOB nur ein kleiner, fester Satz Includes
+    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/http" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix")#g' "$NGX_CMAKE"
 
-    # READ_COMPILE_FLAGS(...) → leer lassen, wir brauchen die originalen Flags nicht
+    # READ_COMPILE_FLAGS(...) → wir ignorieren die aus nginx.ver kommenden Flags
     sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$NGX_CMAKE"
   else
     echo "⚠️ $NGX_CMAKE nicht gefunden – nginx-Modul-CMake wird nicht angepasst"
   fi
+
 
   # --- Installationspfade ---
   local NGINX_BIN="$PREFIX/nginx"
