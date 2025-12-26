@@ -1144,8 +1144,8 @@ step_openappsec_attachment_all() {
   if [[ -f "$NGX_CMAKE" ]]; then
     echo "==> Passe attachments/nginx/ngx_module/CMakeLists.txt an"
 
-    # Statt RIESIGEM GLOB nur ein kleiner, fester Satz Includes
-    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/http" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix")#g' "$NGX_CMAKE"
+    # Fester, schlanker Include-Satz inkl. generierter Header aus /src/nginx/objs
+    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/http" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix" "/src/nginx/objs")#g' "$NGX_CMAKE"
 
     # READ_COMPILE_FLAGS(...) → wir ignorieren die aus nginx.ver kommenden Flags
     sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$NGX_CMAKE"
