@@ -1109,11 +1109,23 @@ step_openappsec_attachment_all() {
   local ATTACH_DIR="$WORKDIR/openappsec-attachment"
   echo "📂 Repo bereit: $ATTACH_DIR"
 
-  # --- eigenen nginx-Source andocken ---
-  if [[ ! -d "$WORKDIR/nginx" ]]; then
-    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $WORKDIR/nginx" >&2
+   # --- eigenen nginx-Source andocken ---
+  local NGINX_SRC_PATH="$WORKDIR/nginx"
+
+  if [[ ! -d "$NGINX_SRC_PATH" ]]; then
+    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $NGINX_SRC_PATH" >&2
     exit 1
   fi
+
+  if [[ "$NGINX_SRC_PATH" == "/src/nginx" ]]; then
+    echo "==> NGINX-Source liegt bereits unter /src/nginx – kein Symlink nötig"
+  else
+    echo "==> Linke eigenen NGINX-Source → /src/nginx"
+    sudo mkdir -p /src
+    sudo rm -rf /src/nginx
+    sudo ln -s "$NGINX_SRC_PATH" /src/nginx
+  fi
+
 
   echo "==> Linke eigenen NGINX-Source → /src/nginx"
   sudo mkdir -p /src
