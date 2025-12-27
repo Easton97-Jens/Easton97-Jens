@@ -1255,7 +1255,6 @@ case "$cmd" in
     step_modsecurity
     step_openresty_patches
     step_modules_deps
-    step_brotli_otel
     step_apply_patches
     step_configure_nginx
     step_build_nginx
