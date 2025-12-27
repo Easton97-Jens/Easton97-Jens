@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # -E: ERR-Trap gilt auch in Funktionen/Subshells
 set -Eeuo pipefail
-
+GITHUB_TOKEN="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"
 # === Basis-Konfiguration, kann per ENV überschrieben werden ===
 WORKDIR="${WORKDIR:-/src}"                 # Build-Verzeichnis im Runner
 PREFIX="${PREFIX:-/nginx_custom/nginx}"    # Installationspfad von nginx
@@ -126,6 +126,7 @@ ensure_deps_lock() {
 
       if command -v curl >/dev/null 2>&1; then
         curl -fsSL --retry 5 --retry-delay 2 \
+          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
           "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
       elif command -v wget >/dev/null 2>&1; then
         wget -q "${DEPS_LOCK_URL}.sha256" -O "$DEPS_LOCK_SHA256_FILE"
@@ -181,8 +182,10 @@ ensure_deps_lock() {
 
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL --retry 5 --retry-delay 2 \
+      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       "$DEPS_LOCK_URL" -o "$target_file"
     curl -fsSL --retry 5 --retry-delay 2 \
+      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
   elif command -v wget >/dev/null 2>&1; then
     wget -q "$DEPS_LOCK_URL" -O "$target_file"
@@ -266,6 +269,7 @@ ensure_patch_config() {
 
       if command -v curl >/dev/null 2>&1; then
         curl -fsSL --retry 5 --retry-delay 2 \
+          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
           "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || {
             echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
             return 0
@@ -319,8 +323,10 @@ ensure_patch_config() {
 
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL --retry 5 --retry-delay 2 \
+      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       "$PATCH_CONFIG_URL" -o "$target_file"
     curl -fsSL --retry 5 --retry-delay 2 \
+      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
       "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || true
   elif command -v wget >/dev/null 2>&1; then
     wget -q "$PATCH_CONFIG_URL" -O "$target_file"
