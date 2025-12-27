@@ -216,7 +216,63 @@ jobs:
       - name: "open-appsec Attachment bauen & installieren"
         run: ./scripts/build-nginx.sh openappsec
 
-          
+      - name: Test openappsec attachment module
+        working-directory: src
+        run: |
+          set -euo pipefail
+
+          PREFIX="${PREFIX:-/nginx_custom/nginx}"
+          NGINX_BIN="$PREFIX/nginx"
+          NGINX_MODULE="$PREFIX/modules/libngx_module.so"
+          LUA_PATH_DIR="$PREFIX/lualib"
+
+          echo "==> TEST: openappsec Attachment + Lua Requirements"
+          echo "==> PREFIX:       $PREFIX"
+          echo "==> NGINX_BIN:    $NGINX_BIN"
+          echo "==> NGINX_MODULE: $NGINX_MODULE"
+          echo "==> LUA_PATH_DIR: $LUA_PATH_DIR"
+
+          # --- Existenzprüfung ---
+          [[ -x "$NGINX_BIN" ]] || { echo "❌ nginx binary fehlt"; exit 1; }
+          [[ -f "$NGINX_MODULE" ]] || { echo "❌ libngx_module.so fehlt"; exit 1; }
+          [[ -d "$LUA_PATH_DIR" ]] || { echo "❌ Lua runtime Dir fehlt: $LUA_PATH_DIR"; exit 1; }
+
+          echo "✅ Binary, Modul & Lua-Pfad existieren"
+
+          # --- Test-Config erstellen ---
+          TMP_CONF="$(mktemp /tmp/nginx-openappsec-test.XXXXXX.conf)"
+              cat > "$TMP_CONF" <<EOF
+          load_module $NGINX_MODULE;
+
+          events {
+              worker_connections 16;
+          }
+
+          http {
+              lua_package_path "$LUA_PATH_DIR/?.lua;;";
+
+              server {
+                  listen 8080;
+                  location / {
+                      return 200 "openappsec attachment ok\n";
+                  }
+              }
+          }
+          EOF
+
+              echo "==> Test-nginx.conf:"
+              cat "$TMP_CONF"
+
+          # --- nginx -t ausführen ---
+          echo "==> NGINX Config-Test…"
+          if ! "$NGINX_BIN" -t -c "$TMP_CONF" -p "$PREFIX"; then
+            echo "❌ NGINX KONFIGURATION FEHLER! (Modul oder Lua-Runtime nicht ladbar)" >&2
+            exit 1
+          fi
+
+          echo "🎉 TEST OK – Modul + Lua-Runtime funktionieren in NGINX"
+
+      
       - name: CI-Fehlerübersicht anzeigen
         if: always()
         run: |
