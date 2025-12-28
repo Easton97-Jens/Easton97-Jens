@@ -1126,12 +1126,6 @@ step_openappsec_attachment_all() {
     sudo ln -s "$NGINX_SRC_PATH" /src/nginx
   fi
 
-
-  echo "==> Linke eigenen NGINX-Source → /src/nginx"
-  sudo mkdir -p /src
-  sudo rm -rf /src/nginx
-  sudo ln -s "$WORKDIR/nginx" /src/nginx
-
   # ======================================================
   # CMake-Fixes direkt im Repo statt mit attachment.patch
   # ======================================================
