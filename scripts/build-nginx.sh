@@ -1189,9 +1189,14 @@ step_openappsec_attachment_all() {
 
   # --- Dateien installieren ---
   echo "==> Kopiere runtime-Libraries nach /usr/lib"
-  sudo cp build_out/lib/libshmem_ipc*.so /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libcompression_utils*.so /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libnginx_attachment_util*.so /usr/lib/ 2>/dev/null || true
+
+  sudo cp build_out/lib/libosrc_shmem_ipc*.so            /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libshmem_ipc_2*.so               /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libosrc_compression_utils*.so    /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libosrc_nginx_attachment_util*.so /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libnano_attachment*.so           /usr/lib/ 2>/dev/null || true
+  sudo cp build_out/lib/libnano_attachment_util*.so      /usr/lib/ 2>/dev/null || true
+
 
   echo "==> Kopiere Modul nach $NGINX_MODULES_DIR"
   sudo mkdir -p "$NGINX_MODULES_DIR"
