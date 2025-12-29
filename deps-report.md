@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-24 21:47:22 UTC_
+_Automatisch erzeugt: 2025-12-29 04:12:42 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -180,10 +180,10 @@ _Automatisch erzeugt: 2025-12-24 21:47:22 UTC_
 
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
-- 🔢 Local HEAD: `71fae383f6c4637d64b03a6d0ec76ae8c19d6821`
-- 🏷️ Local describe: `v2.1-20251030`
+- 🔢 Local HEAD: `87e2724a33bf524d0995626d404d0ea830a0c619`
+- 🏷️ Local describe: `v2.1-20251030-25-g87e2724a`
 - 🌿 Default branch: `v2.1-agentzh`
-- ☁️ Remote HEAD: `71fae383f6c4637d64b03a6d0ec76ae8c19d6821`
+- ☁️ Remote HEAD: `87e2724a33bf524d0995626d404d0ea830a0c619`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v2.1.0-beta3` (Commit `8271c643c21d1b2f344e339f559f2de6f3663191`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -291,15 +291,15 @@ _Automatisch erzeugt: 2025-12-24 21:47:22 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `d65ce1717d3c689e24c5d1bb95d52d5ca836b3f1`
-- 🏷️ Local describe: `v0.2.4-28-gd65ce17`
+- 🔢 Local HEAD: `b2a036ab6c1ffd5615f9ea57d6710287590735cd`
+- 🏷️ Local describe: `v0.2.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `d65ce1717d3c689e24c5d1bb95d52d5ca836b3f1`
+- ☁️ Remote HEAD: `b2a036ab6c1ffd5615f9ea57d6710287590735cd`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v0.2.4` (Commit `8027b3b2ecda33416ae14cb2d23bb3dfff3dcf65`)
-- 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v0.2.4` (2025-03-12T01:20:27Z)
-- 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.4>
+- 🏷️ Neuester Tag (Git): `v0.2.5` (Commit `b2a036ab6c1ffd5615f9ea57d6710287590735cd`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v0.2.5` (2025-12-28T11:09:22Z)
+- 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.5>
 - 📦 Release-Status: **Up to date**
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -518,7 +518,7 @@ _Automatisch erzeugt: 2025-12-24 21:47:22 UTC_
 - 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
 - 🏷️ Local describe: `openssl-3.5.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `a11b5ae0d2481d5ab4d6275dcef0ec08131360c6`
+- ☁️ Remote HEAD: `323e48b6fbfe5f7cf6c49aab20478ef95387bbf1`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**

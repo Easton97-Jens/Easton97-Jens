@@ -28,5 +28,4 @@ https://github.com/owasp-modsecurity/ModSecurity.git
 https://github.com/tokers/zstd-nginx-module.git
 https://github.com/vozlt/nginx-module-stream-sts.git
 https://github.com/vozlt/nginx-module-sts.git
-https://github.com/vozlt/nginx-module-vts.git
 https://github.com/zmartzone/lua-resty-openidc.git
