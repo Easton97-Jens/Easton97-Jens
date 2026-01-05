@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
+_Automatisch erzeugt: 2026-01-05 04:17:38 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -18,10 +18,10 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `cebcde3b9c4ee2620018955507943cb0023d103f`
-- 🏷️ Local describe: `v3.0.14-129-gcebcde3b`
+- 🔢 Local HEAD: `d6d9935cb2cb1a40efddb92ee4f3a568d7c060ae`
+- 🏷️ Local describe: `v3.0.14-132-gd6d9935c`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `cebcde3b9c4ee2620018955507943cb0023d103f`
+- ☁️ Remote HEAD: `d6d9935cb2cb1a40efddb92ee4f3a568d7c060ae`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v3.0.14` (Commit `a555e5a44573e50f04ad997b3b24c214c42f8e29`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -89,7 +89,7 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 - 🔢 Local HEAD: `a1ec138e98801400832fee6030120777bf9bb435`
 - 🏷️ Local describe: `v0.10.29`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `5202d2d816c0f3829cddcae642e58eaf62f44f7f`
+- ☁️ Remote HEAD: `abab54f85e03fa7899ea347fca94b051e28d4550`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.29rc3` (Commit `9d930a7c2bfafe34b14b6664cdb5b5eabfcd372d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -104,7 +104,7 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 - 🔢 Local HEAD: `768ce9631dd91f864ba454af9615a81847c3230c`
 - 🏷️ Local describe: `v0.1.32`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3ad8ab4b01758c0a03b534026c31cbfa9fc203a5`
+- ☁️ Remote HEAD: `77621ff674be0e8ddff180a1e479df5e813639d0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.32rc2` (Commit `5eb0d372693a13581731a0651d8ddeda32cb9bc5`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -181,7 +181,7 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
 - 🔢 Local HEAD: `87e2724a33bf524d0995626d404d0ea830a0c619`
-- 🏷️ Local describe: `v2.1-20251030-25-g87e2724a`
+- 🏷️ Local describe: `v2.1-20251229`
 - 🌿 Default branch: `v2.1-agentzh`
 - ☁️ Remote HEAD: `87e2724a33bf524d0995626d404d0ea830a0c619`
 - 🔄 Branch-Status: **Up to date**
@@ -291,13 +291,13 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `b2a036ab6c1ffd5615f9ea57d6710287590735cd`
-- 🏷️ Local describe: `v0.2.5`
+- 🔢 Local HEAD: `37d319fd39358d76e5ddbb86b6bb7aa09043011d`
+- 🏷️ Local describe: `v0.2.5-2-g37d319f`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `b2a036ab6c1ffd5615f9ea57d6710287590735cd`
+- ☁️ Remote HEAD: `37d319fd39358d76e5ddbb86b6bb7aa09043011d`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.5` (Commit `b2a036ab6c1ffd5615f9ea57d6710287590735cd`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `v0.2.5` (2025-12-28T11:09:22Z)
 - 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.5>
 - 📦 Release-Status: **Up to date**
@@ -499,13 +499,13 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `2ee8f8500710491ef8c0ebeb85b8d4e26930244e`
-- 🏷️ Local describe: `v1.27.1.2-43-g2ee8f85`
+- 🔢 Local HEAD: `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`
+- 🏷️ Local describe: `v1.29.2.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2ee8f8500710491ef8c0ebeb85b8d4e26930244e`
+- ☁️ Remote HEAD: `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v1.27.1.2` (Commit `177ba250ccc748a8b644fe300a14d4ece477010e`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 🏷️ Neuester Tag (Git): `v1.29.2.1` (Commit `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`)
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v1.27.1.2` (2025-10-08T02:41:57Z)
 - 🔗 Release-URL: <https://github.com/openresty/openresty/releases/tag/v1.27.1.2>
 - 📦 Release-Status: **Up to date**
@@ -518,7 +518,7 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 - 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
 - 🏷️ Local describe: `openssl-3.5.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `323e48b6fbfe5f7cf6c49aab20478ef95387bbf1`
+- ☁️ Remote HEAD: `cf8b11c18482c58b2d73dbc189654e18d4e336c5`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -537,7 +537,7 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a8ab3be45e89c183fd1217d9f1d1d9142a40e4f9`
+- ☁️ Remote HEAD: `4cf80c7f38a52a0cdefbc298860b32825e6bf0fe`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -550,10 +550,10 @@ _Automatisch erzeugt: 2025-12-29 04:22:49 UTC_
 
 - 🌐 URL: `https://github.com/openresty/stream-lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/stream-lua-nginx-module`
-- 🔢 Local HEAD: `196a55ffd0e8de908a3b00d881ece7b2e7cec1e7`
-- 🏷️ Local describe: `v0.0.17R4-2-g196a55f`
+- 🔢 Local HEAD: `c7b161f3780c9573ddfe24b7a578b1aa22e4562a`
+- 🏷️ Local describe: `v0.0.17R4-3-gc7b161f`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `196a55ffd0e8de908a3b00d881ece7b2e7cec1e7`
+- ☁️ Remote HEAD: `c7b161f3780c9573ddfe24b7a578b1aa22e4562a`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.0.17rc4` (Commit `05f1cbadaf48774f63b693fda89853fd0d92252f`)
 - 📌 Tag-Status: **UPDATE verfügbar**
