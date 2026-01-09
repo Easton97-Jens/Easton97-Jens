@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
+_Automatisch erzeugt: 2026-01-09 18:27:52 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -218,7 +218,7 @@ _Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `2614e3257ee72bbe389c240066414650f5cbac17`
+- ☁️ Remote HEAD: `a9b72a9aa62aff027c6433ca140eb30fc8c6743e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -371,10 +371,10 @@ _Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `abe858f344d51dd7d3be6ac6dd7ae0f8a3fdfdb2`
-- 🏷️ Local describe: `v1.2.0rc-12-gabe858f`
+- 🔢 Local HEAD: `9adcda605ed667de5114339b348450261d9f8acc`
+- 🏷️ Local describe: `v1.2.0rc-13-g9adcda6`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `abe858f344d51dd7d3be6ac6dd7ae0f8a3fdfdb2`
+- ☁️ Remote HEAD: `9adcda605ed667de5114339b348450261d9f8acc`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -468,10 +468,10 @@ _Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `5a2650f31e5f67984c4066861a94cc6460712f21`
-- 🏷️ Local describe: `0.9.4-30-g5a2650f3`
+- 🔢 Local HEAD: `75d6b61a3800f77ba7ba75db445876d780ed1c18`
+- 🏷️ Local describe: `0.9.4-31-g75d6b61a`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `5a2650f31e5f67984c4066861a94cc6460712f21`
+- ☁️ Remote HEAD: `75d6b61a3800f77ba7ba75db445876d780ed1c18`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.4` (Commit `927d38d8438e8b3b3db63af4d9f6324210fd5dab`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -518,7 +518,7 @@ _Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
 - 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
 - 🏷️ Local describe: `openssl-3.5.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `cf8b11c18482c58b2d73dbc189654e18d4e336c5`
+- ☁️ Remote HEAD: `cec5022d5cfc12fbbc1ad2173371ab6b30ce03f9`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -537,7 +537,7 @@ _Automatisch erzeugt: 2026-01-05 04:39:00 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `4cf80c7f38a52a0cdefbc298860b32825e6bf0fe`
+- ☁️ Remote HEAD: `30c9faa440a5f42192c7fd6bc10b6807a8196786`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**

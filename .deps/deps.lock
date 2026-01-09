@@ -23,13 +23,13 @@ git	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	com
 git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	6eb28d7452f6ce2e009cc25470aec091826503b3	# from:default-branch
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
 git	ngx-fancyindex	https://github.com/Zoey2936/ngx-fancyindex.git	commit	e4f9a969c944adae0abad76d74e458007b86b7f1	# from:default-branch
-git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	abe858f344d51dd7d3be6ac6dd7ae0f8a3fdfdb2	# from:default-branch
+git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	9adcda605ed667de5114339b348450261d9f8acc	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	aabb43ffd31ede1849d0a9657cc7767b4f76b71c	# from:default-branch
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561ce7c9b7e30fe5897a668bf0c744f803	# from:default-branch
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
-git	njs	https://github.com/nginx/njs.git	commit	5a2650f31e5f67984c4066861a94cc6460712f21	# from:default-branch
+git	njs	https://github.com/nginx/njs.git	commit	75d6b61a3800f77ba7ba75db445876d780ed1c18	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	7ce1fba437ca0a365970c61a7a9cba78aebf98d9	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	ad85d73f5bfa1a6ce0a83b4f947fefc638050a64	# from:default-branch
 git	openssl	https://github.com/openssl/openssl.git	commit	c1eeb9406b6142148f267594197d853403d10208	# from:tag:openssl-3.5.4
