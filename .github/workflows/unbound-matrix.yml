@@ -1,0 +1,48 @@
+name: Unbound matrix (deps.lock pinned) + DNSSEC
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unbound-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ssl_impl: [openssl, aws-lc]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make script executable
+        run: |
+          chmod +x scripts/build_test_unbound.sh
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git build-essential autoconf automake libtool pkg-config \
+            flex bison libexpat1-dev \
+            dnsutils ca-certificates \
+            perl zlib1g-dev \
+            cmake ninja-build
+
+      - name: Cache DNSSEC trust anchor (root.key)
+        uses: actions/cache@v6
+        with:
+          path: .ci-cache/root.key
+          key: dnssec-rootkey-${{ runner.os }}-v1
+          restore-keys: |
+            dnssec-rootkey-${{ runner.os }}-
+
+      - name: Build & test Unbound (deps.lock pinned)
+        env:
+          SSL_IMPL: ${{ matrix.ssl_impl }}
+          ENABLE_DNSSEC_TEST: "1"
+          ROOTKEY_PATH: "${{ github.workspace }}/.ci-cache/root.key"
+        run: |
+          mkdir -p .ci-cache
+          bash scripts/build_test_unbound.sh
