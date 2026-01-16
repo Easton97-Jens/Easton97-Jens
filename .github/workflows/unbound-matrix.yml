@@ -10,6 +10,11 @@ on:
     paths:
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
 jobs:
   unbound-matrix:
     runs-on: ubuntu-latest
