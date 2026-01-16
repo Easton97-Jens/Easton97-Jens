@@ -14,11 +14,24 @@ URLS="${URLS:-deps-updates-urls.txt}"
 SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
 BUILD_SCRIPT="${BUILD_SCRIPT:-$SCRIPT_DIR/build-nginx.sh}"
 
-# ✅ deps.lock liegt bei dir unter .deps/deps.lock (Repo-Root/.deps/deps.lock)
+# ✅ deps.conf liegt typischerweise im Repo-Root
+CONF="${CONF:-$SCRIPT_DIR/../deps.conf}"
+
+# (Optional) deps.lock weiterhin als Fallback
 LOCK="${LOCK:-$SCRIPT_DIR/../.deps/deps.lock}"
 
 # ✅ Klon-Cache unter Repo-Root/.deps/repos/<name>
 DEPS_DIR="${DEPS_DIR:-$SCRIPT_DIR/../.deps/repos}"
+
+# Speed/Optionen (Defaults: Ergebnis soll gleich bleiben)
+SKIP_SUBMODULES="${SKIP_SUBMODULES:-0}"   # 1 = skip submodule update
+SKIP_RELEASE="${SKIP_RELEASE:-0}"         # 1 = skip GitHub release API
+SKIP_OSV="${SKIP_OSV:-0}"                 # 1 = skip OSV API
+CURL_CONNECT_TIMEOUT="${CURL_CONNECT_TIMEOUT:-3}"
+CURL_MAX_TIME="${CURL_MAX_TIME:-8}"
+
+# Git fetch optimieren: blobs nicht laden (schneller, Ergebnis für Versionchecks gleich)
+GIT_FETCH_FILTER="${GIT_FETCH_FILTER:---filter=blob:none}"
 
 # ------------------------------------------------------------------------------
 # Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
@@ -48,22 +61,11 @@ ensure_cmd jq
 
 # ------------------------------------------------------------------------------
 # Security-kritische Dependencies
+# => ALLE Dependencies werden als security-kritisch behandelt
 # ------------------------------------------------------------------------------
-security_names=(
-  "nginx"
-  "openssl"
-  "ModSecurity"
-  "ModSecurity-nginx"
-  "ngx_waf"
-  "nginx-otel"
-  "lua-resty-openidc"
-)
-
 is_security() {
   local name="$1"
-  for s in "${security_names[@]}"; do
-    [[ "$name" == "$s" ]] && return 0
-  done
+  [[ -n "$name" ]] && return 0
   return 1
 }
 
@@ -87,8 +89,11 @@ osv_query_commit() {
   payload=$(jq -n --arg commit "$commit" '{commit: $commit}')
 
   local response
-  response=$(curl -s -X POST -H "Content-Type: application/json" \
-    -d "$payload" https://api.osv.dev/v1/query || true)
+  response=$(
+    curl -s --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" \
+      -X POST -H "Content-Type: application/json" \
+      -d "$payload" https://api.osv.dev/v1/query || true
+  )
 
   if [[ -z "$response" ]]; then
     osv_note="OSV-Abfrage fehlgeschlagen oder leere Antwort"
@@ -128,7 +133,7 @@ github_latest_release() {
   repo_path=$(echo "$repo_url" | sed -E 's#https://github.com/([^/]+/[^/.]+).*#\1#')
 
   local api_url="https://api.github.com/repos/$repo_path/releases/latest"
-  local curl_args=(-s)
+  local curl_args=(-s --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME")
 
   if [[ -n "${GITHUB_TOKEN:-}" ]]; then
     curl_args+=(-H "Authorization: Bearer $GITHUB_TOKEN")
@@ -218,6 +223,96 @@ EOF
 }
 
 # ------------------------------------------------------------------------------
+# deps.conf Parser
+# Format:
+#   name <ws> url <ws> [tag:v1.2.3 | branch:main | commit:<sha>]
+# ------------------------------------------------------------------------------
+parse_deps_conf_line() {
+  local line="$1"
+
+  # Kommentare entfernen
+  line="${line%%#*}"
+  # Whitespace trim (grob)
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line%"${line##*[![:space:]]}"}"
+
+  if [[ -z "${line//[[:space:]]/}" ]]; then
+    return 1
+  fi
+
+  # Split by whitespace in 3 Felder (Rest ignorieren)
+  # shellcheck disable=SC2162
+  read -r dep_name dep_url dep_refspec _rest <<<"$line"
+
+  if [[ -z "${dep_name:-}" || -z "${dep_url:-}" ]]; then
+    return 1
+  fi
+
+  local kind="none"
+  local value=""
+
+  if [[ -n "${dep_refspec:-}" ]]; then
+    case "$dep_refspec" in
+      tag:*)    kind="tag";    value="${dep_refspec#tag:}" ;;
+      branch:*) kind="branch"; value="${dep_refspec#branch:}" ;;
+      commit:*) kind="commit"; value="${dep_refspec#commit:}" ;;
+      *)        kind="none";   value="" ;;
+    esac
+  fi
+
+  # Ausgabe als globale Variablen
+  DEP_NAME="$dep_name"
+  DEP_URL="$dep_url"
+  DEP_REF_KIND="$kind"
+  DEP_REF_VALUE="$value"
+  return 0
+}
+
+# ------------------------------------------------------------------------------
+# Checkout exakt auf deps.conf Referenz
+# (beschleunigt: blobless fetch + submodules nur wenn vorhanden/gewünscht)
+# ------------------------------------------------------------------------------
+checkout_to_ref() {
+  local repo_dir="$1"
+  local kind="$2"
+  local value="$3"
+
+  # Tags/Refs holen (blobless = schneller, Ergebnis für Versionschecks identisch)
+  git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
+
+  case "$kind" in
+    commit)
+      git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$value" || true
+      git -C "$repo_dir" checkout -q "$value"
+      ;;
+    tag)
+      # Tag kann annotated / lightweight sein
+      git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
+      git -C "$repo_dir" checkout -q "tags/$value" 2>/dev/null \
+        || git -C "$repo_dir" checkout -q "$value"
+      ;;
+    branch)
+      git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$value" || true
+      git -C "$repo_dir" checkout -q -B "$value" "origin/$value" 2>/dev/null \
+        || git -C "$repo_dir" checkout -q "$value"
+      ;;
+    none)
+      local default_branch
+      default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
+      if [[ -n "${default_branch:-}" ]]; then
+        git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$default_branch" || true
+        git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch" 2>/dev/null || true
+      fi
+      ;;
+  esac
+
+  # Submodules: nur wenn vorhanden und nicht deaktiviert
+  if [[ "$SKIP_SUBMODULES" != "1" && -f "$repo_dir/.gitmodules" ]]; then
+    git -C "$repo_dir" submodule update --init --recursive || true
+  fi
+}
+
+# ------------------------------------------------------------------------------
 # Hauptverarbeitung
 # ------------------------------------------------------------------------------
 parse_build_script_clones
@@ -227,22 +322,25 @@ parse_build_script_clones
 
 mkdir -p "$DEPS_DIR"
 
-if [[ ! -f "$LOCK" ]]; then
-  echo "ERROR: deps.lock nicht gefunden: $LOCK" >&2
+INPUT_MODE=""
+if [[ -f "$CONF" ]]; then
+  INPUT_MODE="conf"
+elif [[ -f "$LOCK" ]]; then
+  INPUT_MODE="lock"
+else
+  echo "ERROR: Weder deps.conf gefunden ($CONF) noch deps.lock ($LOCK)" >&2
   exit 1
 fi
 
-# deps.lock Format (aus deinem Update-Script):
-# git <TAB> name <TAB> url <TAB> commit <TAB> <sha> [# from:...]
-while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
-  [[ -z "${type:-}" || "$type" =~ ^# ]] && continue
-  [[ "$type" != "git" ]] && continue
-
-  [[ -z "${name:-}" || -z "${url:-}" || -z "${ref_kind:-}" || -z "${ref_value:-}" ]] && continue
+process_repo() {
+  local name="$1"
+  local url="$2"
+  local ref_kind="$3"
+  local ref_value="$4"
 
   echo "==> Bearbeite $name ($url)" >&2
 
-  repo_dir="$DEPS_DIR/$name"
+  local repo_dir="$DEPS_DIR/$name"
 
   if [[ ! -d "$repo_dir/.git" ]]; then
     git clone --recurse-submodules "$url" "$repo_dir"
@@ -250,14 +348,13 @@ while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
     git -C "$repo_dir" remote set-url origin "$url" || true
   fi
 
-  git -C "$repo_dir" fetch --tags origin --quiet || true
+  checkout_to_ref "$repo_dir" "$ref_kind" "$ref_value"
 
-  # ✅ Commit pin aus deps.lock anwenden
-  if [[ "$ref_kind" == "commit" ]]; then
-    git -C "$repo_dir" fetch --quiet origin "$ref_value" || true
-    git -C "$repo_dir" checkout -q "$ref_value"
-    git -C "$repo_dir" submodule update --init --recursive
-  fi
+  local local_head local_desc default_branch
+  local update_branch update_tag update_release remote_head
+  local branch_status tag_status release_status
+  local remote_ref latest_tag tag_commit
+  local build_clone_opts default_clone_opts clone_diff
 
   local_head=$(git -C "$repo_dir" rev-parse HEAD)
   local_desc=$(git -C "$repo_dir" describe --tags --always 2>/dev/null || echo "$local_head")
@@ -272,7 +369,7 @@ while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
   # ---------------- Branch-Status ----------------
   if [[ -n "${default_branch:-}" ]]; then
     remote_ref="origin/$default_branch"
-    git -C "$repo_dir" fetch --quiet origin "$default_branch" || true
+    git -C "$repo_dir" fetch --quiet $GIT_FETCH_FILTER origin "$default_branch" || true
     if remote_head=$(git -C "$repo_dir" rev-parse "$remote_ref" 2>/dev/null); then
       if [[ "$local_head" != "$remote_head" ]]; then
         branch_status="UPDATE verfügbar"
@@ -305,101 +402,118 @@ while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
   fi
 
   # ---------------- Release-Status ---------------
-  github_latest_release "$url"
+  if [[ "$SKIP_RELEASE" == "1" ]]; then
+    have_release=0
+    gh_tag="(Release-Check deaktiviert)"
+    gh_date="-"
+    gh_html_url="-"
+    release_status="nicht bestimmbar"
+  else
+    github_latest_release "$url"
 
-  release_status="nicht bestimmbar"
-  if (( have_release )); then
-    if git -C "$repo_dir" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
-      if git -C "$repo_dir" merge-base --is-ancestor "$gh_tag" "$local_head"; then
-        release_status="Up to date"
+    release_status="nicht bestimmbar"
+    if (( have_release )); then
+      if git -C "$repo_dir" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
+        if git -C "$repo_dir" merge-base --is-ancestor "$gh_tag" "$local_head"; then
+          release_status="Up to date"
+        else
+          release_status="UPDATE verfügbar"
+          update_release=1
+        fi
       else
-        release_status="UPDATE verfügbar"
+        release_status="UPDATE verfügbar (Release-Tag nicht lokal)"
         update_release=1
       fi
-    else
-      release_status="UPDATE verfügbar (Release-Tag nicht lokal)"
-      update_release=1
     fi
   fi
 
-  # ---------------- Security / OSV ---------------
-  security_block=""
+  # ---------------- Security / OSV (für ALLE Repos) ---------------
+  local security_block=""
   if is_security "$name"; then
-    osv_query_commit "$local_head"
+    if [[ "$SKIP_OSV" == "1" ]]; then
+      if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
+        : > "$SEC_SUMMARY"
+      fi
+      echo "- \`$name\`: OSV-Check deaktiviert" >> "$SEC_SUMMARY"
+      security_block=$'\n'"- 🔐 Security (OSV.dev, aktueller Commit):"$'\n'"  - OSV-Check deaktiviert"
+    else
+      osv_query_commit "$local_head"
 
-    if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
-      : > "$SEC_SUMMARY"
-    fi
-
-    if (( osv_count > 0 )) && [[ -n "$osv_raw" ]]; then
-      crit=0; high=0; med=0; low=0; unk=0
-      while IFS='|' read -r vid vlabel vscore vsummary; do
-        case "$vlabel" in
-          CRITICAL) ((crit++)) ;;
-          HIGH)     ((high++)) ;;
-          MEDIUM)   ((med++)) ;;
-          LOW)      ((low++)) ;;
-          *)        ((unk++)) ;;
-        esac
-      done < <(
-        echo "$osv_raw" | jq -r '
-          def sev_label:
-            ( .severity[0].score // 0 ) as $s
-            | if $s >= 9 then "CRITICAL"
-              elif $s >= 7 then "HIGH"
-              elif $s >= 4 then "MEDIUM"
-              elif $s > 0 then "LOW"
-              else "UNKNOWN"
-              end;
-          .vulns[] | "\(.id)|" + (sev_label) + "|" +
-            ((.severity[0].score // 0 | tostring) // "0") + "|" +
-            (.summary // "Kein Summary")
-        '
-      )
-
-      parts=()
-      ((crit > 0)) && parts+=("🔴 ${crit}×CRITICAL")
-      ((high > 0)) && parts+=("🟠 ${high}×HIGH")
-      ((med  > 0)) && parts+=("🟡 ${med}×MEDIUM")
-      ((low  > 0)) && parts+=("🟢 ${low}×LOW")
-      ((unk  > 0)) && parts+=("⚪ ${unk}×UNKNOWN")
-
-      if ((${#parts[@]} > 0)); then
-        overview=$(IFS=", "; echo "${parts[*]}")
-      else
-        overview="Severity-Angaben fehlen"
+      if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
+        : > "$SEC_SUMMARY"
       fi
 
-      echo "- \`$name\`: ${osv_count} Vulnerabilities – ${overview} – IDs: ${osv_ids}" >> "$SEC_SUMMARY"
+      if (( osv_count > 0 )) && [[ -n "$osv_raw" ]]; then
+        local crit=0 high=0 med=0 low=0 unk=0
+        while IFS='|' read -r vid vlabel vscore vsummary; do
+          case "$vlabel" in
+            CRITICAL) ((crit++)) ;;
+            HIGH)     ((high++)) ;;
+            MEDIUM)   ((med++)) ;;
+            LOW)      ((low++)) ;;
+            *)        ((unk++)) ;;
+          esac
+        done < <(
+          echo "$osv_raw" | jq -r '
+            def sev_label:
+              ( .severity[0].score // 0 ) as $s
+              | if $s >= 9 then "CRITICAL"
+                elif $s >= 7 then "HIGH"
+                elif $s >= 4 then "MEDIUM"
+                elif $s > 0 then "LOW"
+                else "UNKNOWN"
+                end;
+            .vulns[] | "\(.id)|" + (sev_label) + "|" +
+              ((.severity[0].score // 0 | tostring) // "0") + "|" +
+              (.summary // "Kein Summary")
+          '
+        )
 
-      security_block=$'\n''- 🔐 Security (OSV.dev, aktueller Commit):'
-      while IFS='|' read -r vid vlabel vscore vsummary; do
-        emoji="⚪"
-        case "$vlabel" in
-          CRITICAL) emoji="🔴" ;;
-          HIGH)     emoji="🟠" ;;
-          MEDIUM)   emoji="🟡" ;;
-          LOW)      emoji="🟢" ;;
-        esac
-        security_block+=$'\n'"  - ${emoji} ${vlabel} (Score ${vscore}) – \`${vid}\`: ${vsummary}"
-      done < <(
-        echo "$osv_raw" | jq -r '
-          def sev_label:
-            ( .severity[0].score // 0 ) as $s
-            | if $s >= 9 then "CRITICAL"
-              elif $s >= 7 then "HIGH"
-              elif $s >= 4 then "MEDIUM"
-              elif $s > 0 then "LOW"
-              else "UNKNOWN"
-              end;
-          .vulns[] | "\(.id)|" + (sev_label) + "|" +
-            ((.severity[0].score // 0 | tostring) // "0") + "|" +
-            (.summary // "Kein Summary")
-        '
-      )
-    else
-      echo "- \`$name\`: $osv_note" >> "$SEC_SUMMARY"
-      security_block=$'\n'"- 🔐 Security (OSV.dev, aktueller Commit):"$'\n'"  - $osv_note"
+        local parts=()
+        ((crit > 0)) && parts+=("🔴 ${crit}×CRITICAL")
+        ((high > 0)) && parts+=("🟠 ${high}×HIGH")
+        ((med  > 0)) && parts+=("🟡 ${med}×MEDIUM")
+        ((low  > 0)) && parts+=("🟢 ${low}×LOW")
+        ((unk  > 0)) && parts+=("⚪ ${unk}×UNKNOWN")
+
+        local overview=""
+        if ((${#parts[@]} > 0)); then
+          overview=$(IFS=", "; echo "${parts[*]}")
+        else
+          overview="Severity-Angaben fehlen"
+        fi
+
+        echo "- \`$name\`: ${osv_count} Vulnerabilities – ${overview} – IDs: ${osv_ids}" >> "$SEC_SUMMARY"
+
+        security_block=$'\n''- 🔐 Security (OSV.dev, aktueller Commit):'
+        while IFS='|' read -r vid vlabel vscore vsummary; do
+          local emoji="⚪"
+          case "$vlabel" in
+            CRITICAL) emoji="🔴" ;;
+            HIGH)     emoji="🟠" ;;
+            MEDIUM)   emoji="🟡" ;;
+            LOW)      emoji="🟢" ;;
+          esac
+          security_block+=$'\n'"  - ${emoji} ${vlabel} (Score ${vscore}) – \`${vid}\`: ${vsummary}"
+        done < <(
+          echo "$osv_raw" | jq -r '
+            def sev_label:
+              ( .severity[0].score // 0 ) as $s
+              | if $s >= 9 then "CRITICAL"
+                elif $s >= 7 then "HIGH"
+                elif $s >= 4 then "MEDIUM"
+                elif $s > 0 then "LOW"
+                else "UNKNOWN"
+                end;
+            .vulns[] | "\(.id)|" + (sev_label) + "|" +
+              ((.severity[0].score // 0 | tostring) // "0") + "|" +
+              (.summary // "Kein Summary")
+          '
+        )
+      else
+        echo "- \`$name\`: $osv_note" >> "$SEC_SUMMARY"
+        security_block=$'\n'"- 🔐 Security (OSV.dev, aktueller Commit):"$'\n'"  - $osv_note"
+      fi
     fi
   fi
 
@@ -434,6 +548,12 @@ while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
       echo "- 📦 Release-Status: **$release_status**"
     fi
 
+    if [[ "$ref_kind" != "none" && -n "${ref_value:-}" ]]; then
+      echo "- 📌 Gewünschter Pin: \`${ref_kind}:${ref_value}\`"
+    else
+      echo "- 📌 Gewünschter Pin: _(keiner – Default-Branch)_"
+    fi
+
     if [[ -n "$build_clone_opts" ]]; then
       echo "- 🧩 Build-Script Clone: \`git clone $build_clone_opts $url\`"
       echo "- ⚠️ Clone-Config-Abweichung: **$clone_diff** (Standard: \`git clone --recurse-submodules $url \$name\`)"
@@ -441,19 +561,36 @@ while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
       echo "- 🧩 Build-Script Clone: _(kein Eintrag in \`$BUILD_SCRIPT\` gefunden)_"
     fi
 
-    if is_security "$name"; then
-      printf "%s\n" "$security_block"
-    fi
+    # Security-Block jetzt immer (für alle)
+    printf "%s\n" "$security_block"
     echo
   } >> "$REPORT_BODY"
 
   # ---------------- Update-Listen ----------------
   if [[ "$update_branch" -eq 1 || "$update_tag" -eq 1 || "$update_release" -eq 1 ]]; then
     echo "$url" >> "$URLS"
-    is_security "$name" && echo "$url" >> "$SEC_URLS"
+    # jetzt immer auch in SEC_URLS (weil alle security sind)
+    echo "$url" >> "$SEC_URLS"
   fi
+}
 
-done < "$LOCK"
+if [[ -f "$CONF" ]]; then
+  while IFS= read -r line; do
+    if ! parse_deps_conf_line "$line"; then
+      continue
+    fi
+    process_repo "$DEP_NAME" "$DEP_URL" "$DEP_REF_KIND" "$DEP_REF_VALUE"
+  done < "$CONF"
+else
+  # deps.lock Format:
+  # git <TAB> name <TAB> url <TAB> commit <TAB> <sha> [# from:...]
+  while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
+    [[ -z "${type:-}" || "$type" =~ ^# ]] && continue
+    [[ "$type" != "git" ]] && continue
+    [[ -z "${name:-}" || -z "${url:-}" || -z "${ref_kind:-}" || -z "${ref_value:-}" ]] && continue
+    process_repo "$name" "$url" "$ref_kind" "$ref_value"
+  done < "$LOCK"
+fi
 
 sort -u "$URLS" -o "$URLS"
 sort -u "$SEC_URLS" -o "$SEC_URLS"

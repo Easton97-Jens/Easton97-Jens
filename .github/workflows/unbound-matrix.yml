@@ -3,12 +3,13 @@ name: Unbound matrix (deps.lock pinned) + DNSSEC
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'scripts/build_test_unbound.sh'
+      - '.github/workflows/unbound-matrix.yml'
   pull_request:
-  workflow_dispatch: {}
-
-permissions:
-  contents: write
-
+    paths:
+      - 'scripts/build_test_unbound.sh'
+      - '.github/workflows/unbound-matrix.yml'
 jobs:
   unbound-matrix:
     runs-on: ubuntu-latest
@@ -48,6 +49,8 @@ jobs:
           SSL_IMPL: ${{ matrix.ssl_impl }}
           ENABLE_DNSSEC_TEST: "1"
           ROOTKEY_PATH: "${{ github.workspace }}/.ci-cache/root.key"
+          DEPS_LOCK_PATH: ".deps/deps.lock"
+          DEPS_LOCK_SHA256_PATH: ".deps/deps.lock.sha256"
         run: |
           mkdir -p .ci-cache
           bash scripts/build_test_unbound.sh

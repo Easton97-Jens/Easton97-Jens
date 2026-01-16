@@ -16,9 +16,12 @@ PREFIX_UNBOUND="${PREFIX_UNBOUND:-/opt/unbound-${SSL_IMPL}}"
 BUILD_DIR="${BUILD_DIR:-$PWD/_build_unbound}"
 PORT="${PORT:-5353}"
 
-ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}" # 0|1
+ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}"   # 0|1
 ROOTKEY_PATH="${ROOTKEY_PATH:-$PWD/.ci-cache/root.key}"
 
+# --------------------
+# Helpers
+# --------------------
 log() { echo "[$(date -u +'%Y-%m-%dT%H:%M:%SZ')] $*"; }
 need_cmd() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1" >&2; exit 1; }; }
 
@@ -30,9 +33,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --------------------
-# deps.lock helpers
-# --------------------
+# deps.lock format:
+# git <name> <url> commit <sha> <...>
 deps_lock_url() {
   local name="$1"
   awk -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK_PATH"
@@ -49,13 +51,30 @@ verify_deps_lock_checksum() {
   [[ -f "$DEPS_LOCK_PATH" ]] || { echo "Missing $DEPS_LOCK_PATH" >&2; exit 1; }
   [[ -f "$DEPS_LOCK_SHA256_PATH" ]] || { echo "Missing $DEPS_LOCK_SHA256_PATH" >&2; exit 1; }
 
-  log "Verifying checksum: $DEPS_LOCK_SHA256_PATH"
+  log "Verifying deps.lock checksum using $DEPS_LOCK_SHA256_PATH"
 
-  # deps.lock.sha256 enthält bei dir typischerweise die SHA256 für deps.lock
-  # wir laufen direkt im Ordner .deps (oder durch relative paths)
+  local deps_dir lock_file sha_file expected actual
+  deps_dir="$(dirname "$DEPS_LOCK_PATH")"
+  lock_file="$(basename "$DEPS_LOCK_PATH")"
+  sha_file="$(basename "$DEPS_LOCK_SHA256_PATH")"
+
   (
-    cd "$(dirname "$DEPS_LOCK_PATH")"
-    sha256sum -c "$(basename "$DEPS_LOCK_SHA256_PATH")"
+    cd "$deps_dir"
+
+    # Your format: sha file contains ONLY the hash
+    expected="$(tr -d '\r\n\t ' < "$sha_file" | head -c 64 | tr 'A-F' 'a-f')"
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR: invalid sha256 in $sha_file" >&2; exit 1; }
+
+    actual="$(sha256sum "$lock_file" | awk '{print $1}' | tr 'A-F' 'a-f')"
+
+    if [[ "$expected" != "$actual" ]]; then
+      echo "ERROR: deps.lock checksum mismatch" >&2
+      echo "  expected: $expected" >&2
+      echo "  actual:   $actual" >&2
+      exit 1
+    fi
+
+    echo "$lock_file: OK"
   )
 }
 
