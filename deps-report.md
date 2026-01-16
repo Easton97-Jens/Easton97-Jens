@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-16 18:29:09 UTC_
+_Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -770,17 +770,17 @@ _Automatisch erzeugt: 2026-01-16 18:29:09 UTC_
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `728811eecec794802c78105be6dbfe9d79870ac7`
-- 🏷️ Local describe: `v1.66.2`
+- 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
+- 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `75a3e8b85c6fe038ab2cc58ad37f1f97df0d1af6`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.66.2` (Commit `728811eecec794802c78105be6dbfe9d79870ac7`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `v1.66.2` (2026-01-06T21:43:28Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.66.2>
-- 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:v1.66.2`
+- 📦 Release-Status: **UPDATE verfügbar**
+- 📌 Gewünschter Pin: `tag:AWS-LC-FIPS-3.1.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
