@@ -2,7 +2,12 @@ name: Unbound matrix (deps.lock pinned) + DNSSEC
 
 on:
   push:
+    branches: [ main ]
   pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 jobs:
   unbound-matrix:
@@ -14,7 +19,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Make script executable
         run: |
@@ -31,7 +36,7 @@ jobs:
             cmake ninja-build
 
       - name: Cache DNSSEC trust anchor (root.key)
-        uses: actions/cache@v6
+        uses: actions/cache@v5
         with:
           path: .ci-cache/root.key
           key: dnssec-rootkey-${{ runner.os }}-v1
