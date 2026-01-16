@@ -34,11 +34,11 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y git curl jq
+          sudo apt-get install -y git curl jq tar
 
       # 1️⃣ deps.lock aus deps.conf erzeugen (ref leer => default-branch HEAD)
-      #    UND Backup/Retention (1 Jahr) über den Generator
-      - name: Generate deps.lock from deps.conf (default-branch + backups)
+      #    UND pack-backups + retention über den Generator
+      - name: Generate deps.lock from deps.conf (default-branch + pack backups)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEEP_DAYS: "365"
@@ -55,13 +55,14 @@ jobs:
           chmod +x scripts/deps-check-all.sh
           scripts/deps-check-all.sh
 
-      # 3️⃣ Commit (inkl. Backups, damit "1 Jahr aufheben" wirklich klappt)
+      # 3️⃣ Commit (inkl. Backups)
       - name: Commit dependency updates
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git add \
+            deps.conf \
             .deps/deps.lock \
             .deps/deps.lock.sha256 \
             .deps/backups \

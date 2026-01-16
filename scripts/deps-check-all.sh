@@ -1,58 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ------------------------------------------------------------------------------
-# Basisverzeichnis des Scripts (z.B. .../repo/scripts)
-# ------------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ------------------------------------------------------------------------------
-# Konfiguration (optional per ENV überschreibbar)
-# ------------------------------------------------------------------------------
 REPORT="${REPORT:-deps-report.md}"
 URLS="${URLS:-deps-updates-urls.txt}"
 SEC_URLS="${SEC_URLS:-deps-security-updates-urls.txt}"
 BUILD_SCRIPT="${BUILD_SCRIPT:-$SCRIPT_DIR/build-nginx.sh}"
 
-# ✅ deps.conf liegt typischerweise im Repo-Root
 CONF="${CONF:-$SCRIPT_DIR/../deps.conf}"
-
-# (Optional) deps.lock weiterhin als Fallback
 LOCK="${LOCK:-$SCRIPT_DIR/../.deps/deps.lock}"
-
-# ✅ Klon-Cache unter Repo-Root/.deps/repos/<name>
 DEPS_DIR="${DEPS_DIR:-$SCRIPT_DIR/../.deps/repos}"
 
-# Speed/Optionen (Defaults: Ergebnis soll gleich bleiben)
-SKIP_SUBMODULES="${SKIP_SUBMODULES:-0}"   # 1 = skip submodule update
-SKIP_RELEASE="${SKIP_RELEASE:-0}"         # 1 = skip GitHub release API
-SKIP_OSV="${SKIP_OSV:-0}"                 # 1 = skip OSV API
+SKIP_SUBMODULES="${SKIP_SUBMODULES:-0}"
+SKIP_RELEASE="${SKIP_RELEASE:-0}"
+SKIP_OSV="${SKIP_OSV:-0}"
 CURL_CONNECT_TIMEOUT="${CURL_CONNECT_TIMEOUT:-3}"
 CURL_MAX_TIME="${CURL_MAX_TIME:-8}"
 
-# Git fetch optimieren: blobs nicht laden (schneller, Ergebnis für Versionchecks gleich)
 GIT_FETCH_FILTER="${GIT_FETCH_FILTER:---filter=blob:none}"
 
-# ------------------------------------------------------------------------------
-# Sicherstellen, dass benötigte Tools auf ubuntu-latest existieren
-# ------------------------------------------------------------------------------
 ensure_cmd() {
   local cmd="$1"
-
-  if command -v "$cmd" >/dev/null 2>&1; then
-    return 0
-  fi
+  if command -v "$cmd" >/dev/null 2>&1; then return 0; fi
 
   echo "Kommando '$cmd' fehlt – installiere über apt-get ..." >&2
   export DEBIAN_FRONTEND=noninteractive
-
   sudo apt-get update -y
   sudo apt-get install -y "$cmd"
 
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "Fehler: '$cmd' konnte nicht installiert werden." >&2
-    exit 1
-  fi
+  command -v "$cmd" >/dev/null 2>&1 || { echo "Fehler: '$cmd' konnte nicht installiert werden." >&2; exit 1; }
 }
 
 ensure_cmd git
@@ -60,8 +37,7 @@ ensure_cmd curl
 ensure_cmd jq
 
 # ------------------------------------------------------------------------------
-# Security-kritische Dependencies
-# => ALLE Dependencies werden als security-kritisch behandelt
+# Security-kritische Dependencies => ALLE
 # ------------------------------------------------------------------------------
 is_security() {
   local name="$1"
@@ -164,7 +140,6 @@ github_latest_release() {
 
 # ------------------------------------------------------------------------------
 # Clone-Optionen aus build-nginx.sh parsen (optional)
-#   Map: URL -> Clone-Optionen (z.B. "--recurse-submodules --branch xyz")
 # ------------------------------------------------------------------------------
 declare -A BUILD_CLONE_OPTS
 
@@ -224,29 +199,19 @@ EOF
 
 # ------------------------------------------------------------------------------
 # deps.conf Parser
-# Format:
-#   name <ws> url <ws> [tag:v1.2.3 | branch:main | commit:<sha>]
 # ------------------------------------------------------------------------------
 parse_deps_conf_line() {
   local line="$1"
 
-  # Kommentare entfernen
   line="${line%%#*}"
-  # Whitespace trim (grob)
   line="${line#"${line%%[![:space:]]*}"}"
   line="${line%"${line##*[![:space:]]}"}"
 
-  if [[ -z "${line//[[:space:]]/}" ]]; then
-    return 1
-  fi
+  [[ -z "${line//[[:space:]]/}" ]] && return 1
 
-  # Split by whitespace in 3 Felder (Rest ignorieren)
-  # shellcheck disable=SC2162
   read -r dep_name dep_url dep_refspec _rest <<<"$line"
 
-  if [[ -z "${dep_name:-}" || -z "${dep_url:-}" ]]; then
-    return 1
-  fi
+  [[ -z "${dep_name:-}" || -z "${dep_url:-}" ]] && return 1
 
   local kind="none"
   local value=""
@@ -260,7 +225,6 @@ parse_deps_conf_line() {
     esac
   fi
 
-  # Ausgabe als globale Variablen
   DEP_NAME="$dep_name"
   DEP_URL="$dep_url"
   DEP_REF_KIND="$kind"
@@ -270,14 +234,12 @@ parse_deps_conf_line() {
 
 # ------------------------------------------------------------------------------
 # Checkout exakt auf deps.conf Referenz
-# (beschleunigt: blobless fetch + submodules nur wenn vorhanden/gewünscht)
 # ------------------------------------------------------------------------------
 checkout_to_ref() {
   local repo_dir="$1"
   local kind="$2"
   local value="$3"
 
-  # Tags/Refs holen (blobless = schneller, Ergebnis für Versionschecks identisch)
   git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
 
   case "$kind" in
@@ -286,15 +248,12 @@ checkout_to_ref() {
       git -C "$repo_dir" checkout -q "$value"
       ;;
     tag)
-      # Tag kann annotated / lightweight sein
       git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
-      git -C "$repo_dir" checkout -q "tags/$value" 2>/dev/null \
-        || git -C "$repo_dir" checkout -q "$value"
+      git -C "$repo_dir" checkout -q "tags/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
       ;;
     branch)
       git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$value" || true
-      git -C "$repo_dir" checkout -q -B "$value" "origin/$value" 2>/dev/null \
-        || git -C "$repo_dir" checkout -q "$value"
+      git -C "$repo_dir" checkout -q -B "$value" "origin/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
       ;;
     none)
       local default_branch
@@ -306,7 +265,6 @@ checkout_to_ref() {
       ;;
   esac
 
-  # Submodules: nur wenn vorhanden und nicht deaktiviert
   if [[ "$SKIP_SUBMODULES" != "1" && -f "$repo_dir/.gitmodules" ]]; then
     git -C "$repo_dir" submodule update --init --recursive || true
   fi
@@ -330,6 +288,14 @@ elif [[ -f "$LOCK" ]]; then
 else
   echo "ERROR: Weder deps.conf gefunden ($CONF) noch deps.lock ($LOCK)" >&2
   exit 1
+fi
+
+# Normalize deps.conf before reading (extra safety)
+if [[ "$INPUT_MODE" == "conf" ]]; then
+  sed -i 's/\r$//' "$CONF"
+  if [[ -n "$(tail -c1 "$CONF" 2>/dev/null || true)" ]]; then
+    printf '\n' >> "$CONF"
+  fi
 fi
 
 process_repo() {
@@ -366,7 +332,6 @@ process_repo() {
   update_release=0
   remote_head="-"
 
-  # ---------------- Branch-Status ----------------
   if [[ -n "${default_branch:-}" ]]; then
     remote_ref="origin/$default_branch"
     git -C "$repo_dir" fetch --quiet $GIT_FETCH_FILTER origin "$default_branch" || true
@@ -385,7 +350,6 @@ process_repo() {
     branch_status="nicht bestimmbar"
   fi
 
-  # ---------------- Tag-Status -------------------
   latest_tag=$(git -C "$repo_dir" tag --sort=-v:refname | head -n 1 || true)
   if [[ -n "$latest_tag" ]]; then
     tag_commit=$(git -C "$repo_dir" rev-list -n 1 "$latest_tag")
@@ -401,7 +365,6 @@ process_repo() {
     tag_status="nicht bestimmbar"
   fi
 
-  # ---------------- Release-Status ---------------
   if [[ "$SKIP_RELEASE" == "1" ]]; then
     have_release=0
     gh_tag="(Release-Check deaktiviert)"
@@ -427,7 +390,6 @@ process_repo() {
     fi
   fi
 
-  # ---------------- Security / OSV (für ALLE Repos) ---------------
   local security_block=""
   if is_security "$name"; then
     if [[ "$SKIP_OSV" == "1" ]]; then
@@ -517,7 +479,6 @@ process_repo() {
     fi
   fi
 
-  # ---------------- Clone-Optionen vergleichen ---------------
   build_clone_opts="${BUILD_CLONE_OPTS[$url]:-}"
   default_clone_opts="--recurse-submodules"
   clone_diff="nein"
@@ -526,7 +487,6 @@ process_repo() {
     clone_diff="JA"
   fi
 
-  # ---------------- Repo-Abschnitt ins BODY schreiben ---------------
   {
     echo "### \`$name\`"
     echo
@@ -561,29 +521,24 @@ process_repo() {
       echo "- 🧩 Build-Script Clone: _(kein Eintrag in \`$BUILD_SCRIPT\` gefunden)_"
     fi
 
-    # Security-Block jetzt immer (für alle)
     printf "%s\n" "$security_block"
     echo
   } >> "$REPORT_BODY"
 
-  # ---------------- Update-Listen ----------------
   if [[ "$update_branch" -eq 1 || "$update_tag" -eq 1 || "$update_release" -eq 1 ]]; then
     echo "$url" >> "$URLS"
-    # jetzt immer auch in SEC_URLS (weil alle security sind)
     echo "$url" >> "$SEC_URLS"
   fi
 }
 
-if [[ -f "$CONF" ]]; then
-  while IFS= read -r line; do
+if [[ "$INPUT_MODE" == "conf" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
     if ! parse_deps_conf_line "$line"; then
       continue
     fi
     process_repo "$DEP_NAME" "$DEP_URL" "$DEP_REF_KIND" "$DEP_REF_VALUE"
   done < "$CONF"
 else
-  # deps.lock Format:
-  # git <TAB> name <TAB> url <TAB> commit <TAB> <sha> [# from:...]
   while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
     [[ -z "${type:-}" || "$type" =~ ^# ]] && continue
     [[ "$type" != "git" ]] && continue
@@ -595,9 +550,6 @@ fi
 sort -u "$URLS" -o "$URLS"
 sort -u "$SEC_URLS" -o "$SEC_URLS"
 
-# ------------------------------------------------------------------------------
-# Finalen Report zusammenbauen
-# ------------------------------------------------------------------------------
 report_header > "$REPORT"
 
 echo "Fertig:"
