@@ -19,6 +19,77 @@ PORT="${PORT:-5353}"
 ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}"   # 0|1
 ROOTKEY_PATH="${ROOTKEY_PATH:-$PWD/.ci-cache/root.key}"
 
+# OpenSSL Configure options (space-separated)
+# You can override it via env: openssl_opt="..." ./build_test_unbound.sh
+# --- OpenSSL Options (clean & readable) ---
+openssl_enable="
+  enable-tls1_2
+  enable-tls1_3
+  enable-srtp
+  enable-fips
+  enable-ktls
+  enable-ec_nistp_64_gcc_128
+  enable-quic
+  enable-fips-securitychecks
+  enable-fips-post
+  enable-tfo
+  enable-zlib
+  enable-brotli
+  enable-fips-jitter
+  enable-zstd
+"
+openssl_disable="
+  no-deprecated
+  no-ssl3
+  no-ssl3-method
+  no-tls1
+  no-tls1-method
+  no-tls1_1
+  no-tls1_1-method
+  no-dtls1
+  no-dtls1-method
+  no-weak-ssl-ciphers
+  no-idea
+  no-md4
+  no-rc2
+  no-rc4
+  no-rmd160
+  no-md2
+  no-nextprotoneg
+  no-sctp
+  no-gost
+  no-legacy
+  no-srp
+  no-psk
+  no-sm2
+  no-sm2-precomp
+  no-sm3
+  no-sm4
+  no-cmp
+  no-cms
+  no-ts
+  no-rfc3779
+  no-whirlpool
+"
+
+# Build final config string (allow override from environment)
+openssl_opt="${openssl_opt:-$openssl_enable $openssl_disable}"
+
+
+# Hardening flags (override by env if you want)
+cc_opt="${cc_opt:- -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt}"
+ld_opt="${ld_opt:- -fuse-ld=lld -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--sort-common}"
+
+# AWS-LC knobs
+AWSLC_DISABLE_GO="${AWSLC_DISABLE_GO:-1}"            # 0|1
+AWSLC_BUILD_SHARED="${AWSLC_BUILD_SHARED:-1}"        # 0|1
+AWSLC_DISABLE_TESTS="${AWSLC_DISABLE_TESTS:-1}"      # 0|1
+AWSLC_DISABLE_TOOL="${AWSLC_DISABLE_TOOL:-1}"        # 0|1
+
+# "FIPS" note:
+# This does NOT enable a FIPS-validated module build. It only selects the FIPS entropy source if relevant.
+AWSLC_ENABLE_FIPS_ENTROPY_CPU_JITTER="${AWSLC_ENABLE_FIPS_ENTROPY_CPU_JITTER:-1}"  # 0|1
+
 # --------------------
 # Normalize paths (so later 'cd' won't break relative paths)
 # --------------------
@@ -80,7 +151,7 @@ verify_deps_lock_checksum() {
   (
     cd "$deps_dir"
 
-    # Your format: sha file contains ONLY the hash
+    # sha file contains ONLY the hash
     expected="$(tr -d '\r\n\t ' < "$sha_file" | head -c 64 | tr 'A-F' 'a-f')"
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR: invalid sha256 in $sha_file" >&2; exit 1; }
 
@@ -153,6 +224,8 @@ log "DEPS_LOCK_PATH=$DEPS_LOCK_PATH"
 log "DEPS_LOCK_SHA256_PATH=$DEPS_LOCK_SHA256_PATH"
 log "BUILD_DIR=$BUILD_DIR"
 log "ROOTKEY_PATH=$ROOTKEY_PATH"
+log "cc_opt=$cc_opt"
+log "ld_opt=$ld_opt"
 
 need_cmd git
 need_cmd make
@@ -174,11 +247,28 @@ case "$SSL_IMPL" in
     clone_checkout_pinned "openssl" "openssl-src"
 
     pushd openssl-src >/dev/null
+
+    # Split openssl_opt into an array (safe quoting)
+    openssl_opt_arr=()
+    if [[ -n "${openssl_opt:-}" ]]; then
+      read -r -a openssl_opt_arr <<< "${openssl_opt}"
+    fi
+
+    # Only for OpenSSL (NOT global)
+    CFLAGS="$cc_opt" \
+    CXXFLAGS="$cc_opt" \
+    LDFLAGS="$ld_opt" \
     ./Configure linux-x86_64 \
       --prefix="$PREFIX_OPENSSL" \
       --openssldir="$PREFIX_OPENSSL/ssl" \
-      no-shared no-tests
+      no-shared no-tests \
+      "${openssl_opt_arr[@]}"
+
+    CFLAGS="$cc_opt" \
+    CXXFLAGS="$cc_opt" \
+    LDFLAGS="$ld_opt" \
     make -j"$(nproc)"
+
     sudo make install_sw
     popd >/dev/null
 
@@ -195,7 +285,48 @@ case "$SSL_IMPL" in
     rm -rf aws-lc-src/build
     mkdir -p aws-lc-src/build
     pushd aws-lc-src/build >/dev/null
-    cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX_AWS_LC" ..
+
+    cmake_args=(
+      -GNinja
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_INSTALL_PREFIX="$PREFIX_AWS_LC"
+      -DENABLE_SOURCE_MODIFICATION=OFF
+      -DFIPS=1
+      -DDISABLE_GO=OFF
+      -DBUILD_SHARED_LIBS=ON
+      -DBUILD_TESTING=OFF
+      -DBUILD_TOOL=ON
+      -DENABLE_FIPS_ENTROPY_CPU_JITTER=ON
+      -DCMAKE_C_FLAGS="$cc_opt"
+      -DCMAKE_CXX_FLAGS="$cc_opt"
+      -DCMAKE_EXE_LINKER_FLAGS="$ld_opt"
+      -DCMAKE_SHARED_LINKER_FLAGS="$ld_opt"
+    )
+
+    if [[ "$AWSLC_DISABLE_GO" == "1" ]]; then
+      cmake_args+=(-DDISABLE_GO=ON)
+    fi
+
+    if [[ "$AWSLC_BUILD_SHARED" == "1" ]]; then
+      cmake_args+=(-DBUILD_SHARED_LIBS=ON)
+    else
+      cmake_args+=(-DBUILD_SHARED_LIBS=OFF)
+    fi
+
+    if [[ "$AWSLC_DISABLE_TESTS" == "1" ]]; then
+      cmake_args+=(-DBUILD_TESTING=OFF)
+    fi
+
+    if [[ "$AWSLC_DISABLE_TOOL" == "1" ]]; then
+      cmake_args+=(-DBUILD_TOOL=OFF)
+    fi
+
+    if [[ "$AWSLC_ENABLE_FIPS_ENTROPY_CPU_JITTER" == "1" ]]; then
+      cmake_args+=(-DENABLE_FIPS_ENTROPY_CPU_JITTER=ON)
+    fi
+
+    log "AWS-LC CMake args: ${cmake_args[*]}"
+    cmake "${cmake_args[@]}" ..
     ninja
     sudo ninja install
     popd >/dev/null
@@ -212,15 +343,43 @@ esac
 log "Building Unbound from deps.lock pin"
 clone_checkout_pinned "unbound" "unbound-src"
 
+# Ensure Unbound links to the chosen SSL_PREFIX (esp. when /opt is used)
+export CPPFLAGS="-I${SSL_PREFIX}/include"
+export LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}"
+export CFLAGS="${cc_opt}"
+export CXXFLAGS="${cc_opt}"
+
+log "Building Unbound from deps.lock pin"
+clone_checkout_pinned "unbound" "unbound-src"
+
 pushd unbound-src >/dev/null
-./autogen.sh
+
+CPPFLAGS="-I${SSL_PREFIX}/include" \
+LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
+CFLAGS="${cc_opt}" \
+CXXFLAGS="${cc_opt}" \
 ./configure --prefix="$PREFIX_UNBOUND" --with-ssl="$SSL_PREFIX"
+
+CPPFLAGS="-I${SSL_PREFIX}/include" \
+LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
+CFLAGS="${cc_opt}" \
+CXXFLAGS="${cc_opt}" \
 make -j"$(nproc)"
+
+CPPFLAGS="-I${SSL_PREFIX}/include" \
+LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
+CFLAGS="${cc_opt}" \
+CXXFLAGS="${cc_opt}" \
 sudo make install
+
 popd >/dev/null
+
 
 log "Unbound version info:"
 "$PREFIX_UNBOUND/sbin/unbound" -V || true
+
+log "Verify linked crypto/ssl libs:"
+ldd "$PREFIX_UNBOUND/sbin/unbound" | egrep 'ssl|crypto' || true
 
 # ---- DNSSEC root.key ----
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
