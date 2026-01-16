@@ -6,8 +6,25 @@ set -euo pipefail
 # --------------------
 SSL_IMPL="${SSL_IMPL:-openssl}"  # openssl | aws-lc
 
-DEPS_LOCK_PATH="${DEPS_LOCK_PATH:-.deps/deps.lock}"
-DEPS_LOCK_SHA256_PATH="${DEPS_LOCK_SHA256_PATH:-.deps/deps.lock.sha256}"
+# Resolve paths to absolute (so 'cd' doesn't break them)
+REPO_ROOT="${GITHUB_WORKSPACE:-$PWD}"
+DEPS_LOCK_PATH="${DEPS_LOCK_PATH/#.\/ /}"   # no-op if not needed (safe)
+DEPS_LOCK_SHA256_PATH="${DEPS_LOCK_SHA256_PATH/#.\/ /}"
+
+# If paths are relative, make them relative to repo root
+if [[ "$DEPS_LOCK_PATH" != /* ]]; then
+  DEPS_LOCK_PATH="$REPO_ROOT/$DEPS_LOCK_PATH"
+fi
+if [[ "$DEPS_LOCK_SHA256_PATH" != /* ]]; then
+  DEPS_LOCK_SHA256_PATH="$REPO_ROOT/$DEPS_LOCK_SHA256_PATH"
+fi
+if [[ "$ROOTKEY_PATH" != /* ]]; then
+  ROOTKEY_PATH="$REPO_ROOT/$ROOTKEY_PATH"
+fi
+if [[ "$BUILD_DIR" != /* ]]; then
+  BUILD_DIR="$REPO_ROOT/$BUILD_DIR"
+fi
+
 
 PREFIX_OPENSSL="${PREFIX_OPENSSL:-/opt/openssl-git}"
 PREFIX_AWS_LC="${PREFIX_AWS_LC:-/opt/aws-lc}"
