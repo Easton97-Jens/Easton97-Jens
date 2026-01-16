@@ -39,7 +39,7 @@ jobs:
             flex bison libexpat1-dev \
             dnsutils ca-certificates \
             perl zlib1g-dev \
-            cmake ninja-build
+            cmake ninja-build golang-go
 
       - name: Cache DNSSEC trust anchor (root.key)
         uses: actions/cache@v5
