@@ -6,25 +6,8 @@ set -euo pipefail
 # --------------------
 SSL_IMPL="${SSL_IMPL:-openssl}"  # openssl | aws-lc
 
-# Resolve paths to absolute (so 'cd' doesn't break them)
-REPO_ROOT="${GITHUB_WORKSPACE:-$PWD}"
-DEPS_LOCK_PATH="${DEPS_LOCK_PATH/#.\/ /}"   # no-op if not needed (safe)
-DEPS_LOCK_SHA256_PATH="${DEPS_LOCK_SHA256_PATH/#.\/ /}"
-
-# If paths are relative, make them relative to repo root
-if [[ "$DEPS_LOCK_PATH" != /* ]]; then
-  DEPS_LOCK_PATH="$REPO_ROOT/$DEPS_LOCK_PATH"
-fi
-if [[ "$DEPS_LOCK_SHA256_PATH" != /* ]]; then
-  DEPS_LOCK_SHA256_PATH="$REPO_ROOT/$DEPS_LOCK_SHA256_PATH"
-fi
-if [[ "$ROOTKEY_PATH" != /* ]]; then
-  ROOTKEY_PATH="$REPO_ROOT/$ROOTKEY_PATH"
-fi
-if [[ "$BUILD_DIR" != /* ]]; then
-  BUILD_DIR="$REPO_ROOT/$BUILD_DIR"
-fi
-
+DEPS_LOCK_PATH="${DEPS_LOCK_PATH:-.deps/deps.lock}"
+DEPS_LOCK_SHA256_PATH="${DEPS_LOCK_SHA256_PATH:-.deps/deps.lock.sha256}"
 
 PREFIX_OPENSSL="${PREFIX_OPENSSL:-/opt/openssl-git}"
 PREFIX_AWS_LC="${PREFIX_AWS_LC:-/opt/aws-lc}"
@@ -35,6 +18,25 @@ PORT="${PORT:-5353}"
 
 ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}"   # 0|1
 ROOTKEY_PATH="${ROOTKEY_PATH:-$PWD/.ci-cache/root.key}"
+
+# --------------------
+# Normalize paths (so later 'cd' won't break relative paths)
+# --------------------
+REPO_ROOT="${GITHUB_WORKSPACE:-$PWD}"
+
+to_abs() {
+  local p="$1"
+  if [[ "$p" == /* ]]; then
+    echo "$p"
+  else
+    echo "$REPO_ROOT/$p"
+  fi
+}
+
+DEPS_LOCK_PATH="$(to_abs "$DEPS_LOCK_PATH")"
+DEPS_LOCK_SHA256_PATH="$(to_abs "$DEPS_LOCK_SHA256_PATH")"
+ROOTKEY_PATH="$(to_abs "$ROOTKEY_PATH")"
+BUILD_DIR="$(to_abs "$BUILD_DIR")"
 
 # --------------------
 # Helpers
