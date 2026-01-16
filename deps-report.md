@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-16 17:44:43 UTC_
+_Automatisch erzeugt: 2026-01-16 18:29:09 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -41,6 +41,7 @@ _Automatisch erzeugt: 2026-01-16 17:44:43 UTC_
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `openappsec-attachment`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ## 📁 Git-Repositories
 
@@ -760,6 +761,26 @@ _Automatisch erzeugt: 2026-01-16 17:44:43 UTC_
 - 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.24.2>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: `tag:release-1.24.2`
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `aws-lc`
+
+- 🌐 URL: `https://github.com/aws/aws-lc.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
+- 🔢 Local HEAD: `728811eecec794802c78105be6dbfe9d79870ac7`
+- 🏷️ Local describe: `v1.66.2`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `75a3e8b85c6fe038ab2cc58ad37f1f97df0d1af6`
+- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🏷️ Neuester Tag (Git): `v1.66.2` (Commit `728811eecec794802c78105be6dbfe9d79870ac7`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v1.66.2` (2026-01-06T21:43:28Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.66.2>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v1.66.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
