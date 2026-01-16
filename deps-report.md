@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-16 16:43:36 UTC_
+_Automatisch erzeugt: 2026-01-16 16:53:59 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
