@@ -362,22 +362,26 @@ esac
 log "Building Unbound from deps.lock pin"
 clone_checkout_pinned "unbound" "unbound-src"
 
-# Ensure Unbound links to the chosen SSL_PREFIX (esp. when /opt is used)
-export CPPFLAGS="-I${SSL_PREFIX}/include"
-export LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}"
-export CFLAGS="${cc_opt}"
-export CXXFLAGS="${cc_opt}"
-
-log "Building Unbound from deps.lock pin"
-clone_checkout_pinned "unbound" "unbound-src"
-
 pushd unbound-src >/dev/null
+
+# Configure-Args robust aufbauen
+unbound_conf_args=(
+  "--prefix=$PREFIX_UNBOUND"
+  "--with-ssl=$SSL_PREFIX"
+)
+
+# AWS-LC ist nicht "OpenSSL 1.0.0" -> GOST MUSS aus, sonst configure error
+if [[ "$SSL_IMPL" == "aws-lc" ]]; then
+  unbound_conf_args+=(--disable-gost)
+fi
+
+log "Unbound configure args: ${unbound_conf_args[*]}"
 
 CPPFLAGS="-I${SSL_PREFIX}/include" \
 LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
 CFLAGS="${cc_opt}" \
 CXXFLAGS="${cc_opt}" \
-./configure --prefix="$PREFIX_UNBOUND" --with-ssl="$SSL_PREFIX"
+./configure "${unbound_conf_args[@]}"
 
 CPPFLAGS="-I${SSL_PREFIX}/include" \
 LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
@@ -392,6 +396,7 @@ CXXFLAGS="${cc_opt}" \
 sudo make install
 
 popd >/dev/null
+
 
 
 log "Unbound version info:"
@@ -415,45 +420,144 @@ if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
   test -s "$ROOTKEY_PATH"
 fi
 
-# ---- Runtime tests ----
+# ---- Runtime tests (robust) ----
+UNBOUND_CONF="$BUILD_DIR/unbound.conf"
+UNBOUND_LOG="$BUILD_DIR/unbound.log"
+UNBOUND_PIDFILE="$BUILD_DIR/unbound.pid"
+
 log "Writing unbound.conf"
-cat > unbound.conf <<EOF
+cat > "$UNBOUND_CONF" <<EOF
 server:
   interface: 127.0.0.1
   port: ${PORT}
   access-control: 127.0.0.0/8 allow
-  verbosity: 1
+  verbosity: 2
   do-ip6: no
   username: ""
   directory: "${BUILD_DIR}"
+  use-syslog: no
+  logfile: "${UNBOUND_LOG}"
+  pidfile: "${UNBOUND_PIDFILE}"
 EOF
 
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
-  cat >> unbound.conf <<EOF
+  cat >> "$UNBOUND_CONF" <<EOF
   auto-trust-anchor-file: "${ROOTKEY_PATH}"
   harden-dnssec-stripped: yes
 EOF
 fi
 
+# Optional aber praktisch: wenn SSL libs nicht systemweit sind, zur Laufzeit finden lassen
+export LD_LIBRARY_PATH="${SSL_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
+
+# Falls alte Logs/PIDs existieren, weg damit
+rm -f "$UNBOUND_LOG" "$UNBOUND_PIDFILE"
+
 log "Starting Unbound on 127.0.0.1:${PORT}"
-sudo "$PREFIX_UNBOUND/sbin/unbound" -d -c "$BUILD_DIR/unbound.conf" &
+# -d: foreground (wir backgrounden selbst), -c: config
+sudo "$PREFIX_UNBOUND/sbin/unbound" -d -c "$UNBOUND_CONF" &
 UNBOUND_PID=$!
 
-sleep 2
+cleanup_unbound() {
+  log "Stopping unbound (pid=${UNBOUND_PID})"
+  sudo kill "$UNBOUND_PID" 2>/dev/null || true
+  sleep 0.5
+  sudo kill -9 "$UNBOUND_PID" 2>/dev/null || true
 
+  # wenn pidfile gesetzt wurde, auch darüber versuchen
+  if [[ -f "$UNBOUND_PIDFILE" ]]; then
+    local pfpid
+    pfpid="$(cat "$UNBOUND_PIDFILE" 2>/dev/null || true)"
+    if [[ -n "$pfpid" ]]; then
+      sudo kill "$pfpid" 2>/dev/null || true
+      sleep 0.5
+      sudo kill -9 "$pfpid" 2>/dev/null || true
+    fi
+  fi
+}
+trap cleanup_unbound EXIT
+
+# Warte bis zu ~10s, bis Unbound wirklich lauscht ODER Prozess tot ist
+log "Waiting for Unbound to listen..."
+for i in {1..40}; do
+  # Prozess noch da?
+  if ! kill -0 "$UNBOUND_PID" 2>/dev/null; then
+    log "ERROR: Unbound exited early."
+    break
+  fi
+
+  # lauscht er?
+  if ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
+    log "Unbound is listening on 127.0.0.1:${PORT}"
+    break
+  fi
+
+  sleep 0.25
+done
+
+# Wenn er nicht lauscht: Logs ausgeben und hart fehlschlagen
+if ! ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
+  log "ERROR: Unbound is NOT listening on 127.0.0.1:${PORT}"
+  log "Process status:"
+  ps -p "$UNBOUND_PID" -o pid,ppid,cmd || true
+
+  if [[ -f "$UNBOUND_LOG" ]]; then
+    echo "----- unbound.log -----"
+    cat "$UNBOUND_LOG"
+    echo "-----------------------"
+  else
+    log "No unbound.log found at ${UNBOUND_LOG}"
+  fi
+
+  # Hilft bei fehlenden Shared Libraries:
+  log "ldd on unbound (for missing libs):"
+  ldd "$PREFIX_UNBOUND/sbin/unbound" || true
+
+  exit 1
+fi
+
+# Basic query test mit Retry (kurzer DNS warmup)
 log "Query test: example.com A"
+OK=0
+for i in {1..5}; do
+  if dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 >/dev/null 2>&1; then
+    OK=1
+    break
+  fi
+  sleep 0.5
+done
+if [[ "$OK" != "1" ]]; then
+  log "ERROR: basic query failed"
+  dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 || true
+  [[ -f "$UNBOUND_LOG" ]] && { echo "----- unbound.log -----"; cat "$UNBOUND_LOG"; echo "-----------------------"; }
+  exit 1
+fi
 dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1
 
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
+  # Rootkey robust: wenn nicht existiert, per unbound-anchor erstellen (mit Retries)
+  if [[ ! -s "$ROOTKEY_PATH" ]]; then
+    log "No cached root.key -> generating with retries"
+    for t in {1..6}; do
+      log "Running unbound-anchor (try $t/6)"
+      if sudo "$PREFIX_UNBOUND/sbin/unbound-anchor" -a "$ROOTKEY_PATH"; then
+        break
+      fi
+      sleep $((t * 2))
+    done
+    [[ -s "$ROOTKEY_PATH" ]] || { log "ERROR: root.key could not be generated"; exit 1; }
+  fi
+
   log "DNSSEC positive test: ietf.org A (expect NOERROR)"
   POS_OUT="$(dig @127.0.0.1 -p "$PORT" ietf.org A +dnssec +time=2 +tries=1)"
-  echo "$POS_OUT" | grep -q "status: NOERROR" || { echo "$POS_OUT"; exit 1; }
+  echo "$POS_OUT" | grep -q "status: NOERROR" || { echo "$POS_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
 
   log "DNSSEC negative test: dnssec-failed.org A (expect SERVFAIL)"
   NEG_OUT="$(dig @127.0.0.1 -p "$PORT" dnssec-failed.org A +dnssec +time=2 +tries=1 || true)"
-  echo "$NEG_OUT" | grep -q "status: SERVFAIL" || { echo "$NEG_OUT"; exit 1; }
+  echo "$NEG_OUT" | grep -q "status: SERVFAIL" || { echo "$NEG_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
 
   log "DNSSEC tests passed ✅"
 fi
 
 log "All done ✅"
+
