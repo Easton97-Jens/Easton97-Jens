@@ -293,6 +293,8 @@ case "$SSL_IMPL" in
 
     # FIPS braucht Go+Perl. Robust: selbst wenn irgendwo defaultmäßig AWSLC_DISABLE_GO=1 ist,
     # erzwingen wir für FIPS: Go NICHT deaktivieren.
+    AWSLC_ENABLE_DILITHIUM="${AWSLC_ENABLE_DILITHIUM:-0}"
+
     AWSLC_DISABLE_GO="${AWSLC_DISABLE_GO:-0}"
     if [[ "$AWSLC_DISABLE_GO" == "1" ]]; then
       log "NOTE: AWSLC_DISABLE_GO=1 ist mit FIPS unvereinbar -> erzwinge AWSLC_DISABLE_GO=0"
