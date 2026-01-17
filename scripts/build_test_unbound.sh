@@ -77,7 +77,7 @@ openssl_opt="${openssl_opt:-$openssl_enable $openssl_disable}"
 
 
 # Hardening flags (override by env if you want)
-cc_opt="${cc_opt:- -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt}"
+cc_opt="${cc_opt:- -O2 -fstack-protector-strong -fstack-clash-protection -fPIC -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt}"
 ld_opt="${ld_opt:- -fuse-ld=lld -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--sort-common}"
 
 # AWS-LC knobs
