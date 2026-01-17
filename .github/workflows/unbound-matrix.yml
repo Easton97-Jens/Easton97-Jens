@@ -55,6 +55,15 @@ jobs:
             g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev \
             flex bison libsodium23 libsodium-dev clang lld
 
+      - name: Install system unbound-anchor (only for AWS-LC)
+        if: ${{ matrix.ssl_impl == 'aws-lc' }}
+        run: |
+          sudo apt-get update
+          # Je nach Ubuntu-Version ist unbound-anchor separat oder im unbound Paket enthalten.
+          sudo apt-get install -y unbound-anchor || sudo apt-get install -y unbound
+          command -v unbound-anchor
+          unbound-anchor -h | head -n 2 || true
+
       - name: Cache DNSSEC trust anchor (root.key)
         uses: actions/cache@v5
         with:

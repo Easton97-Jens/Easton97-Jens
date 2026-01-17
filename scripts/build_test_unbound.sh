@@ -303,7 +303,6 @@ case "$SSL_IMPL" in
       -GNinja
       -DCMAKE_BUILD_TYPE=Release
       -DCMAKE_INSTALL_PREFIX="$PREFIX_AWS_LC"
-      -DENABLE_SOURCE_MODIFICATION=OFF
       -DFIPS=1
       -DCMAKE_C_FLAGS="$cc_opt"
       -DCMAKE_CXX_FLAGS="$cc_opt"
@@ -332,9 +331,15 @@ case "$SSL_IMPL" in
     fi
 
     if [[ "$AWSLC_DISABLE_TOOL" == "1" ]]; then
-      cmake_args+=(-DBUILD_TOOL=OFF)
-    else
       cmake_args+=(-DBUILD_TOOL=ON)
+    else
+      cmake_args+=(-DBUILD_TOOL=OFF)
+    fi
+
+    if [[ "$AWSLC_ENABLE_DILITHIUM" == "1" ]]; then
+      cmake_args+=(-DENABLE_DILITHIUM=ON)
+    else
+      cmake_args+=(-DENABLE_DILITHIUM=OFF)
     fi
 
     if [[ "$AWSLC_ENABLE_FIPS_ENTROPY_CPU_JITTER" == "1" ]]; then
@@ -362,15 +367,73 @@ esac
 log "Building Unbound from deps.lock pin"
 clone_checkout_pinned "unbound" "unbound-src"
 
+# ----------------------------
+# Helper: DNSSEC root.key bootstrap (2 Wege)
+# ----------------------------
+anchor_with_retries() {
+  local tries="${1:-6}"
+  local base_sleep="${2:-4}"
+  local anchor_bin=""
+
+  if [[ -z "${ROOTKEY_PATH:-}" ]]; then
+    echo "ERROR: ROOTKEY_PATH is not set" >&2
+    return 1
+  fi
+  mkdir -p "$(dirname "$ROOTKEY_PATH")"
+
+  # AWS-LC: system unbound-anchor (OpenSSL-basiert), weil AWS-LC PKCS7_verify fehlt
+  if [[ "${SSL_IMPL:-}" == "aws-lc" ]]; then
+    anchor_bin="$(command -v unbound-anchor || true)"
+    if [[ -z "$anchor_bin" ]]; then
+      echo "ERROR: unbound-anchor not found in PATH (needed for aws-lc DNSSEC bootstrap)" >&2
+      return 1
+    fi
+  else
+    # OpenSSL: bevorzugt das im Prefix installierte Tool
+    if [[ -x "${PREFIX_UNBOUND:-}/sbin/unbound-anchor" ]]; then
+      anchor_bin="${PREFIX_UNBOUND}/sbin/unbound-anchor"
+    else
+      anchor_bin="$(command -v unbound-anchor || true)"
+      if [[ -z "$anchor_bin" ]]; then
+        echo "ERROR: unbound-anchor not found (needed for DNSSEC bootstrap)" >&2
+        return 1
+      fi
+    fi
+  fi
+
+  log "anchor_with_retries using: $anchor_bin"
+
+  local t
+  for t in $(seq 1 "$tries"); do
+    log "Running unbound-anchor (try ${t}/${tries})"
+    if sudo "$anchor_bin" -a "$ROOTKEY_PATH"; then
+      break
+    fi
+    local sleep_s=$((base_sleep * t))
+    log "unbound-anchor failed; sleeping ${sleep_s}s"
+    sleep "$sleep_s"
+  done
+
+  sudo chown "$(id -u):$(id -g)" "$ROOTKEY_PATH" 2>/dev/null || true
+
+  if [[ ! -s "$ROOTKEY_PATH" ]]; then
+    log "ERROR: root.key was not created at $ROOTKEY_PATH"
+    return 1
+  fi
+  return 0
+}
+
+# ----------------------------
+# Build Unbound
+# ----------------------------
 pushd unbound-src >/dev/null
 
-# Configure-Args robust aufbauen
 unbound_conf_args=(
   "--prefix=$PREFIX_UNBOUND"
   "--with-ssl=$SSL_PREFIX"
 )
 
-# AWS-LC ist nicht "OpenSSL 1.0.0" -> GOST MUSS aus, sonst configure error
+# AWS-LC -> GOST aus, sonst configure error (OpenSSL 1.0.0 needed)
 if [[ "$SSL_IMPL" == "aws-lc" ]]; then
   unbound_conf_args+=(--disable-gost)
 fi
@@ -397,15 +460,23 @@ sudo make install
 
 popd >/dev/null
 
-
-
 log "Unbound version info:"
 "$PREFIX_UNBOUND/sbin/unbound" -V || true
 
 log "Verify linked crypto/ssl libs:"
 ldd "$PREFIX_UNBOUND/sbin/unbound" | egrep 'ssl|crypto' || true
 
-# ---- DNSSEC root.key ----
+# ----------------------------
+# Root hints (recommended, SSL-independent)
+# ----------------------------
+ROOT_HINTS_PATH="${ROOT_HINTS_PATH:-/var/lib/unbound/root.hints}"
+log "Updating root hints: $ROOT_HINTS_PATH"
+sudo mkdir -p "$(dirname "$ROOT_HINTS_PATH")"
+wget -qO- https://www.internic.net/domain/named.root | sudo tee "$ROOT_HINTS_PATH" >/dev/null || true
+
+# ----------------------------
+# DNSSEC root.key (2 Wege)
+# ----------------------------
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
   log "DNSSEC enabled. root.key path: $ROOTKEY_PATH"
 
@@ -415,15 +486,19 @@ if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
     log "No cached root.key -> generating with retries"
     anchor_with_retries 6 4
   fi
-
-  sudo chown "$(id -u):$(id -g)" "$ROOTKEY_PATH" || true
-  test -s "$ROOTKEY_PATH"
 fi
 
-# ---- Runtime tests (robust) ----
+# ----------------------------
+# Runtime tests (robust)
+# ----------------------------
+mkdir -p "$BUILD_DIR"
+BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
+
 UNBOUND_CONF="$BUILD_DIR/unbound.conf"
 UNBOUND_LOG="$BUILD_DIR/unbound.log"
 UNBOUND_PIDFILE="$BUILD_DIR/unbound.pid"
+
+rm -f "$UNBOUND_LOG" "$UNBOUND_PIDFILE"
 
 log "Writing unbound.conf"
 cat > "$UNBOUND_CONF" <<EOF
@@ -438,6 +513,7 @@ server:
   use-syslog: no
   logfile: "${UNBOUND_LOG}"
   pidfile: "${UNBOUND_PIDFILE}"
+  root-hints: "${ROOT_HINTS_PATH}"
 EOF
 
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
@@ -447,24 +523,15 @@ if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
 EOF
 fi
 
-# Optional aber praktisch: wenn SSL libs nicht systemweit sind, zur Laufzeit finden lassen
 export LD_LIBRARY_PATH="${SSL_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
 
-# Falls alte Logs/PIDs existieren, weg damit
-rm -f "$UNBOUND_LOG" "$UNBOUND_PIDFILE"
-
-log "Starting Unbound on 127.0.0.1:${PORT}"
-# -d: foreground (wir backgrounden selbst), -c: config
-sudo "$PREFIX_UNBOUND/sbin/unbound" -d -c "$UNBOUND_CONF" &
-UNBOUND_PID=$!
-
 cleanup_unbound() {
-  log "Stopping unbound (pid=${UNBOUND_PID})"
-  sudo kill "$UNBOUND_PID" 2>/dev/null || true
-  sleep 0.5
-  sudo kill -9 "$UNBOUND_PID" 2>/dev/null || true
-
-  # wenn pidfile gesetzt wurde, auch darüber versuchen
+  if [[ -n "${UNBOUND_PID:-}" ]]; then
+    log "Stopping unbound (pid=${UNBOUND_PID})"
+    sudo kill "$UNBOUND_PID" 2>/dev/null || true
+    sleep 0.5
+    sudo kill -9 "$UNBOUND_PID" 2>/dev/null || true
+  fi
   if [[ -f "$UNBOUND_PIDFILE" ]]; then
     local pfpid
     pfpid="$(cat "$UNBOUND_PIDFILE" 2>/dev/null || true)"
@@ -477,30 +544,26 @@ cleanup_unbound() {
 }
 trap cleanup_unbound EXIT
 
-# Warte bis zu ~10s, bis Unbound wirklich lauscht ODER Prozess tot ist
+log "Starting Unbound on 127.0.0.1:${PORT}"
+sudo "$PREFIX_UNBOUND/sbin/unbound" -d -c "$UNBOUND_CONF" &
+UNBOUND_PID=$!
+
 log "Waiting for Unbound to listen..."
 for i in {1..40}; do
-  # Prozess noch da?
   if ! kill -0 "$UNBOUND_PID" 2>/dev/null; then
     log "ERROR: Unbound exited early."
     break
   fi
-
-  # lauscht er?
   if ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
     log "Unbound is listening on 127.0.0.1:${PORT}"
     break
   fi
-
   sleep 0.25
 done
 
-# Wenn er nicht lauscht: Logs ausgeben und hart fehlschlagen
 if ! ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
   log "ERROR: Unbound is NOT listening on 127.0.0.1:${PORT}"
-  log "Process status:"
   ps -p "$UNBOUND_PID" -o pid,ppid,cmd || true
-
   if [[ -f "$UNBOUND_LOG" ]]; then
     echo "----- unbound.log -----"
     cat "$UNBOUND_LOG"
@@ -508,15 +571,12 @@ if ! ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
   else
     log "No unbound.log found at ${UNBOUND_LOG}"
   fi
-
-  # Hilft bei fehlenden Shared Libraries:
-  log "ldd on unbound (for missing libs):"
+  log "ldd on unbound:"
   ldd "$PREFIX_UNBOUND/sbin/unbound" || true
-
   exit 1
 fi
 
-# Basic query test mit Retry (kurzer DNS warmup)
+# Basic query test with retry
 log "Query test: example.com A"
 OK=0
 for i in {1..5}; do
@@ -535,19 +595,6 @@ fi
 dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1
 
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
-  # Rootkey robust: wenn nicht existiert, per unbound-anchor erstellen (mit Retries)
-  if [[ ! -s "$ROOTKEY_PATH" ]]; then
-    log "No cached root.key -> generating with retries"
-    for t in {1..6}; do
-      log "Running unbound-anchor (try $t/6)"
-      if sudo "$PREFIX_UNBOUND/sbin/unbound-anchor" -a "$ROOTKEY_PATH"; then
-        break
-      fi
-      sleep $((t * 2))
-    done
-    [[ -s "$ROOTKEY_PATH" ]] || { log "ERROR: root.key could not be generated"; exit 1; }
-  fi
-
   log "DNSSEC positive test: ietf.org A (expect NOERROR)"
   POS_OUT="$(dig @127.0.0.1 -p "$PORT" ietf.org A +dnssec +time=2 +tries=1)"
   echo "$POS_OUT" | grep -q "status: NOERROR" || { echo "$POS_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
@@ -560,4 +607,3 @@ if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
 fi
 
 log "All done ✅"
-
