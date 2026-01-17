@@ -448,17 +448,31 @@ CFLAGS="${cc_opt}" \
 CXXFLAGS="${cc_opt}" \
 ./configure "${unbound_conf_args[@]}"
 
-CPPFLAGS="-I${SSL_PREFIX}/include" \
-LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
-CFLAGS="${cc_opt}" \
-CXXFLAGS="${cc_opt}" \
-make -j"$(nproc)"
+if [[ "$SSL_IMPL" == "aws-lc" ]]; then
+  log "AWS-LC: skipping unbound-anchor build (PKCS7_verify missing in AWS-LC)"
 
-CPPFLAGS="-I${SSL_PREFIX}/include" \
-LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
-CFLAGS="${cc_opt}" \
-CXXFLAGS="${cc_opt}" \
-sudo make install
+  CPPFLAGS="-I${SSL_PREFIX}/include" \
+  LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
+  CFLAGS="${cc_opt}" \
+  CXXFLAGS="${cc_opt}" \
+  make -j"$(nproc)" unbound unbound-control unbound-checkconf
+
+  # Install nur die Executables/Libraries (vermeidet, dass install wieder anchor zieht)
+  if make -n install-exec >/dev/null 2>&1; then
+    sudo make install-exec
+  else
+    # Fallback: install, falls install-exec nicht existiert (sollte meist gehen, nachdem anchor nicht gebaut wurde)
+    sudo make install
+  fi
+else
+  CPPFLAGS="-I${SSL_PREFIX}/include" \
+  LDFLAGS="-L${SSL_PREFIX}/lib -Wl,-rpath,${SSL_PREFIX}/lib ${ld_opt}" \
+  CFLAGS="${cc_opt}" \
+  CXXFLAGS="${cc_opt}" \
+  make -j"$(nproc)"
+
+  sudo make install
+fi
 
 popd >/dev/null
 
@@ -467,6 +481,7 @@ log "Unbound version info:"
 
 log "Verify linked crypto/ssl libs:"
 ldd "$PREFIX_UNBOUND/sbin/unbound" | egrep 'ssl|crypto' || true
+
 
 # ----------------------------
 # Root hints (recommended, SSL-independent)
