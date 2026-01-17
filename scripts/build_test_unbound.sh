@@ -278,6 +278,11 @@ case "$SSL_IMPL" in
   aws-lc)
     need_cmd cmake
     need_cmd ninja
+    need_cmd perl
+    need_cmd go
+
+    log "Go found: $(command -v go)"
+    go version || true
 
     log "Building AWS-LC from deps.lock pin"
     clone_checkout_pinned "aws-lc" "aws-lc-src"
@@ -286,27 +291,34 @@ case "$SSL_IMPL" in
     mkdir -p aws-lc-src/build
     pushd aws-lc-src/build >/dev/null
 
+    # FIPS braucht Go+Perl. Robust: selbst wenn irgendwo defaultmäßig AWSLC_DISABLE_GO=1 ist,
+    # erzwingen wir für FIPS: Go NICHT deaktivieren.
+    AWSLC_DISABLE_GO="${AWSLC_DISABLE_GO:-0}"
+    if [[ "$AWSLC_DISABLE_GO" == "1" ]]; then
+      log "NOTE: AWSLC_DISABLE_GO=1 ist mit FIPS unvereinbar -> erzwinge AWSLC_DISABLE_GO=0"
+      AWSLC_DISABLE_GO="0"
+    fi
+
     cmake_args=(
       -GNinja
       -DCMAKE_BUILD_TYPE=Release
       -DCMAKE_INSTALL_PREFIX="$PREFIX_AWS_LC"
       -DENABLE_SOURCE_MODIFICATION=OFF
       -DFIPS=1
-      -DDISABLE_GO=OFF
-      -DBUILD_SHARED_LIBS=ON
-      -DBUILD_TESTING=OFF
-      -DBUILD_TOOL=ON
-      -DENABLE_FIPS_ENTROPY_CPU_JITTER=ON
       -DCMAKE_C_FLAGS="$cc_opt"
       -DCMAKE_CXX_FLAGS="$cc_opt"
       -DCMAKE_EXE_LINKER_FLAGS="$ld_opt"
       -DCMAKE_SHARED_LINKER_FLAGS="$ld_opt"
     )
 
+    # DISABLE_GO exakt einmal setzen (keine widersprüchlichen Flags mehr)
     if [[ "$AWSLC_DISABLE_GO" == "1" ]]; then
       cmake_args+=(-DDISABLE_GO=ON)
+    else
+      cmake_args+=(-DDISABLE_GO=OFF)
     fi
 
+    # Shared/Tests/Tool/Entropy sauber aus Variablen ableiten (jeweils genau einmal)
     if [[ "$AWSLC_BUILD_SHARED" == "1" ]]; then
       cmake_args+=(-DBUILD_SHARED_LIBS=ON)
     else
@@ -315,14 +327,20 @@ case "$SSL_IMPL" in
 
     if [[ "$AWSLC_DISABLE_TESTS" == "1" ]]; then
       cmake_args+=(-DBUILD_TESTING=OFF)
+    else
+      cmake_args+=(-DBUILD_TESTING=ON)
     fi
 
     if [[ "$AWSLC_DISABLE_TOOL" == "1" ]]; then
       cmake_args+=(-DBUILD_TOOL=OFF)
+    else
+      cmake_args+=(-DBUILD_TOOL=ON)
     fi
 
     if [[ "$AWSLC_ENABLE_FIPS_ENTROPY_CPU_JITTER" == "1" ]]; then
       cmake_args+=(-DENABLE_FIPS_ENTROPY_CPU_JITTER=ON)
+    else
+      cmake_args+=(-DENABLE_FIPS_ENTROPY_CPU_JITTER=OFF)
     fi
 
     log "AWS-LC CMake args: ${cmake_args[*]}"
@@ -333,6 +351,7 @@ case "$SSL_IMPL" in
 
     SSL_PREFIX="$PREFIX_AWS_LC"
     ;;
+
 
   *)
     echo "Unknown SSL_IMPL: $SSL_IMPL (expected openssl|aws-lc)" >&2

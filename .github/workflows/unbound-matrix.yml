@@ -13,7 +13,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   unbound-matrix:
@@ -28,18 +28,32 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Make script executable
+        run: chmod +x scripts/build_test_unbound.sh
+
+      # Go nur für AWS-LC (FIPS) – das ist robuster als "apt install golang-go"
+      - name: Setup Go (needed for AWS-LC FIPS)
+        if: ${{ matrix.ssl_impl == 'aws-lc' }}
+        uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+
+      - name: Show Go version
+        if: ${{ matrix.ssl_impl == 'aws-lc' }}
         run: |
-          chmod +x scripts/build_test_unbound.sh
+          which go
+          go version
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt install -y \
-            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
-            libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
-            liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev  \
-            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld golang-go 
-
+          sudo apt-get install -y \
+            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash \
+            libldap2-dev libsasl2-dev libzstd-dev libatomic-ops-dev zlib1g-dev \
+            libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev \
+            libcurl4-openssl-dev liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev \
+            libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup \
+            g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev \
+            flex bison libsodium23 libsodium-dev clang lld
 
       - name: Cache DNSSEC trust anchor (root.key)
         uses: actions/cache@v5
@@ -52,6 +66,8 @@ jobs:
       - name: Build & test Unbound (deps.lock pinned)
         env:
           SSL_IMPL: ${{ matrix.ssl_impl }}
+          # Wichtig: aws-lc FIPS braucht Go -> niemals deaktivieren
+          AWSLC_DISABLE_GO: ${{ matrix.ssl_impl == 'aws-lc' && '0' || '1' }}
           ENABLE_DNSSEC_TEST: "1"
           ROOTKEY_PATH: "${{ github.workspace }}/.ci-cache/root.key"
           DEPS_LOCK_PATH: ".deps/deps.lock"
