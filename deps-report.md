@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
+_Automatisch erzeugt: 2026-01-19 04:14:40 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 - 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
 - 🏷️ Local describe: `openssl-3.5.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `09c2bc5f6c107ce97c396f2b7cc9118646085a0f`
+- ☁️ Remote HEAD: `68424f565dcbb2223c832453e15d0119401be868`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -309,7 +309,7 @@ _Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 - 🔢 Local HEAD: `a1ec138e98801400832fee6030120777bf9bb435`
 - 🏷️ Local describe: `v0.10.29`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ec950f8e2de7ec62bcf98ea302370abe6c8d45dd`
+- ☁️ Remote HEAD: `e0dff56b2f7993dd4259c4b1fe8048ab05a63066`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.29rc3` (Commit `9d930a7c2bfafe34b14b6664cdb5b5eabfcd372d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -347,7 +347,7 @@ _Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 - 🔢 Local HEAD: `768ce9631dd91f864ba454af9615a81847c3230c`
 - 🏷️ Local describe: `v0.1.32`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3a2022783478d647893706217c18afd2f2b4a2f7`
+- ☁️ Remote HEAD: `856d4068c8752ecbd6164e2afa86084ba03ba95d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.32rc2` (Commit `5eb0d372693a13581731a0651d8ddeda32cb9bc5`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -498,10 +498,10 @@ _Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 
 - 🌐 URL: `https://github.com/openresty/stream-lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/stream-lua-nginx-module`
-- 🔢 Local HEAD: `9d8cea5dba4ea88708926e0c78e470c7e3a8eb76`
-- 🏷️ Local describe: `v0.0.17R4-6-g9d8cea5`
+- 🔢 Local HEAD: `4fbaf9c929f850172257dab2c168306c06b305e5`
+- 🏷️ Local describe: `v0.0.17R4-10-g4fbaf9c`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `9d8cea5dba4ea88708926e0c78e470c7e3a8eb76`
+- ☁️ Remote HEAD: `4fbaf9c929f850172257dab2c168306c06b305e5`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.0.17rc4` (Commit `05f1cbadaf48774f63b693fda89853fd0d92252f`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -672,10 +672,10 @@ _Automatisch erzeugt: 2026-01-16 22:17:10 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-cjson.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-cjson`
-- 🔢 Local HEAD: `35bac3c9741af54d121a8ef4e04ff20755943444`
-- 🏷️ Local describe: `2.1.0.15-1-g35bac3c`
+- 🔢 Local HEAD: `ea05d06f5a56d94d423fc697561a33ca3b8bf085`
+- 🏷️ Local describe: `2.1.0.16-2-gea05d06`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `35bac3c9741af54d121a8ef4e04ff20755943444`
+- ☁️ Remote HEAD: `ea05d06f5a56d94d423fc697561a33ca3b8bf085`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `empty` (Commit `a336401403ed55ca1956c627a5413e456b1f87e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
