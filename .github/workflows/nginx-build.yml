@@ -42,7 +42,7 @@ jobs:
             ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
             libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
             liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev  \
-            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld 
+            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld curl
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
           mkdir -p "$WORKDIR/ci"
@@ -212,6 +212,32 @@ jobs:
           EOF
 
           /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+
+      - name: Konfiguration ausgeben (nginx -T)
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORKDIR/ci"
+          /nginx_custom/nginx/nginx -T -c /tmp/nginx-ci.conf -p /nginx_custom/nginx > "$WORKDIR/ci/nginx-T.txt"
+
+      - name: Runtime-Smoketest (Start + HTTP-Check)
+        run: |
+          set -euo pipefail
+          echo "==> Starte nginx mit /tmp/nginx-ci.conf"
+          /nginx_custom/nginx/nginx -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
+
+          echo "==> HTTP-Check"
+          for i in {1..10}; do
+            if curl -fsS http://127.0.0.1:8080/ >/tmp/nginx-ci.response; then
+              break
+            fi
+            sleep 1
+          done
+
+          echo "==> Response:"
+          cat /tmp/nginx-ci.response
+
+          echo "==> Stoppe nginx"
+          /nginx_custom/nginx/nginx -s stop -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
           
       - name: "open-appsec Attachment bauen & installieren"
         run: ./scripts/build-nginx.sh openappsec
