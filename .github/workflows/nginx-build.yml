@@ -28,11 +28,40 @@ jobs:
       WORKDIR: ${{ github.workspace }}/src
       PREFIX: /nginx_custom/nginx
       EXTRA_ADD_MODULES: "${{ github.event.inputs.extra_add_modules || '' }}"
+      DEPS_DIR: ${{ github.workspace }}/.deps
+      DEPS_LOCK_FILE: ${{ github.workspace }}/.deps/deps.lock
+      PATCHES_CONF_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf
+      DEPS_LOCK_SHA256_FILE: ${{ github.workspace }}/.deps/deps.lock.sha256
+      PATCHES_CONF_SHA256_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf.sha256
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Verify .deps files exist
+        run: |
+          set -euo pipefail
+          pwd
+          ls -la .deps || true
+
+          if [ ! -f ".deps/deps.lock" ]; then
+            echo "::error::.deps/deps.lock fehlt im Repo-Checkout"
+            exit 1
+          fi
+
+          if [ ! -f ".deps/nginx-patches.conf" ]; then
+            echo "::error::.deps/nginx-patches.conf fehlt im Repo-Checkout"
+            exit 1
+          fi
+
+          if [ ! -f ".deps/deps.lock.sha256" ]; then
+            echo "::warning::.deps/deps.lock.sha256 fehlt im Repo-Checkout"
+          fi
+
+          if [ ! -f ".deps/nginx-patches.conf.sha256" ]; then
+            echo "::warning::.deps/nginx-patches.conf.sha256 fehlt im Repo-Checkout"
+          fi
 
       - name: Build-Dependencies installieren
         run: |
