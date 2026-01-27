@@ -6,10 +6,9 @@ on:
       - main
     paths:
       - nginx-patches.conf
-      - .deps/*.conf
+      - .deps/**
     paths-ignore:
       - '**/*.sha256'
-      - hash.lock
   workflow_dispatch:
 
 permissions:
@@ -20,12 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FILES: "nginx-patches.conf"
-      GLOBS: ".deps/*.conf"
+      GLOBS: ""
       HASH_ALGO: "sha256"
       HASH_SUFFIX: ".sha256"
       DRY_RUN: "false"
-      FAIL_ON_MISMATCH: "true"
-      LOCK_FILE: "hash.lock"
+      AUTO_UPDATE: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -79,7 +77,6 @@ jobs:
 
           mapfile -t files_sorted < <(printf '%s\n' "${files[@]}" | sort -u)
 
-          lock_lines=()
           for file in "${files_sorted[@]}"; do
             if [[ ! -f "${file}" ]]; then
               echo "Missing file: ${file}" >&2
@@ -94,27 +91,19 @@ jobs:
               existing_hash="$(awk '{print $1}' "${hash_file}")"
               if [[ "${existing_hash}" != "${hash}" ]]; then
                 echo "Hash mismatch for ${file}"
-                if [[ "${FAIL_ON_MISMATCH}" == "true" ]]; then
+                if [[ "${AUTO_UPDATE}" != "true" ]]; then
                   exit 1
                 fi
-                if [[ "${DRY_RUN}" != "true" ]]; then
-                  printf '%s\n' "${line}" > "${hash_file}"
-                fi
-              fi
-            else
-              if [[ "${DRY_RUN}" != "true" ]]; then
-                printf '%s\n' "${line}" > "${hash_file}"
               fi
             fi
+            printf '%s\n' "${line}" > "${hash_file}"
 
             echo "${line}"
-            lock_lines+=("${line}")
           done
 
-          if [[ -n "${LOCK_FILE}" ]]; then
-            if [[ "${DRY_RUN}" != "true" ]]; then
-              printf '%s\n' "${lock_lines[@]}" > "${LOCK_FILE}"
-            fi
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            git diff
+            exit 0
           fi
 
       - name: Commit and push updates
