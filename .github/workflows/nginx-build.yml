@@ -28,6 +28,8 @@ jobs:
       WORKDIR: ${{ github.workspace }}/src
       PREFIX: /nginx_custom/nginx
       EXTRA_ADD_MODULES: "${{ github.event.inputs.extra_add_modules || '' }}"
+      DEPS_LOCK_FILE: ${{ github.workspace }}/.deps/deps.lock
+      PATCHES_CONF_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
