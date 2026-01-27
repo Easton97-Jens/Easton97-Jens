@@ -1,0 +1,124 @@
+name: Hash Lock
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - nginx-patches.conf
+      - .deps/**
+    paths-ignore:
+      - '**/*.sha256'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  hash-lock:
+    runs-on: ubuntu-latest
+    env:
+      FILES: "nginx-patches.conf"
+      GLOBS: ""
+      HASH_ALGO: "sha256"
+      HASH_SUFFIX: ".sha256"
+      DRY_RUN: "false"
+      AUTO_UPDATE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Generate and validate hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          HASH_CMD="${HASH_ALGO}sum"
+          if ! command -v "${HASH_CMD}" >/dev/null 2>&1; then
+            echo "Hash command not found: ${HASH_CMD}" >&2
+            exit 1
+          fi
+
+          declare -A seen
+          files=()
+
+          if [[ -n "${FILES}" ]]; then
+            read -r -a file_list <<<"${FILES}"
+            for file in "${file_list[@]}"; do
+              if [[ -n "${file}" ]]; then
+                if [[ -z "${seen[$file]:-}" ]]; then
+                  files+=("${file}")
+                  seen["${file}"]=1
+                fi
+              fi
+            done
+          fi
+
+          if [[ -n "${GLOBS}" ]]; then
+            read -r -a glob_list <<<"${GLOBS}"
+            for glob in "${glob_list[@]}"; do
+              for match in ${glob}; do
+                if [[ -z "${seen[$match]:-}" ]]; then
+                  files+=("${match}")
+                  seen["${match}"]=1
+                fi
+              done
+            done
+          fi
+
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No files matched FILES or GLOBS." >&2
+            exit 0
+          fi
+
+          mapfile -t files_sorted < <(printf '%s\n' "${files[@]}" | sort -u)
+
+          for file in "${files_sorted[@]}"; do
+            if [[ ! -f "${file}" ]]; then
+              echo "Missing file: ${file}" >&2
+              exit 1
+            fi
+
+            hash="$(${HASH_CMD} "${file}" | awk '{print $1}')"
+            hash_file="${file}${HASH_SUFFIX}"
+            line="${hash}  ${file}"
+
+            if [[ -f "${hash_file}" ]]; then
+              existing_hash="$(awk '{print $1}' "${hash_file}")"
+              if [[ "${existing_hash}" != "${hash}" ]]; then
+                echo "Hash mismatch for ${file}"
+                if [[ "${AUTO_UPDATE}" != "true" ]]; then
+                  exit 1
+                fi
+              fi
+            fi
+            printf '%s\n' "${line}" > "${hash_file}"
+
+            echo "${line}"
+          done
+
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            git diff
+            exit 0
+          fi
+
+      - name: Commit and push updates
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: update hash files [skip ci]"
+          git push
