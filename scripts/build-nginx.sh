@@ -203,31 +203,58 @@ write_repo_versions() {
   echo "Build-Info-Datei: $REPO_LOG"
 }
 
-verify_sha256() {
-  local sha_file="$1"
-  local workdir="$2"
-  local label="$3"
+verify_checksum() {
+  local label="$1"
+  local target_file="$2"
+  local sha_file="$3"
+  local workdir="$4"
 
   if [[ ! -f "$sha_file" ]]; then
     echo "::warning::SHA256-Datei fehlt, Skip: $sha_file"
     return 0
   fi
 
-  echo "==> Prüfe SHA256 von $label"
-  pushd "$workdir" >/dev/null
-  if ! sha256sum -c "$sha_file"; then
-    popd >/dev/null
-    echo "::error::SHA256 mismatch für $label (sha_file=$sha_file, workdir=$workdir)" >&2
-    exit 1
+  local first_line
+  first_line="$(grep -m 1 -E '\S' "$sha_file" || true)"
+
+  if [[ -z "$first_line" ]]; then
+    echo "::warning::SHA256-Datei leer, Skip: $sha_file"
+    return 0
   fi
-  popd >/dev/null
-  echo "==> SHA256 OK"
+
+  echo "==> Prüfe SHA256 von $label"
+  if [[ "$first_line" =~ ^[0-9a-fA-F]{64}[[:space:]]+ ]]; then
+    pushd "$workdir" >/dev/null
+    if ! sha256sum -c "$sha_file"; then
+      popd >/dev/null
+      echo "::error::SHA256 mismatch für $label" >&2
+      exit 1
+    fi
+    popd >/dev/null
+    echo "==> SHA256 OK"
+    return 0
+  fi
+
+  if [[ "$first_line" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    local expected actual
+    expected="$first_line"
+    actual="$(sha256sum "$target_file" | awk '{print $1}')"
+    if [[ "$expected" != "$actual" ]]; then
+      echo "::error::SHA256 mismatch für $label" >&2
+      exit 1
+    fi
+    echo "==> SHA256 OK"
+    return 0
+  fi
+
+  echo "::error::SHA256-Datei hat unbekanntes Format: $sha_file" >&2
+  exit 1
 }
 
 verify_patches_conf_sha() {
   local file="$1"
 
-  verify_sha256 "$PATCHES_CONF_SHA256_FILE" "$REPO_ROOT" "nginx-patches.conf"
+  verify_checksum "nginx-patches.conf" "$file" "$PATCHES_CONF_SHA256_FILE" "$REPO_ROOT"
 }
 
 resolve_deps_file() {
@@ -304,7 +331,7 @@ ensure_deps_lock() {
   fi
 
   echo "==> deps.lock SHA256-Datei: $deps_lock_sha_file"
-  verify_sha256 "$deps_lock_sha_file" "$REPO_ROOT" "deps.lock"
+  verify_checksum "deps.lock" "$DEPS_LOCK" "$deps_lock_sha_file" "$REPO_ROOT"
 }
 
 ensure_patches_conf() {
