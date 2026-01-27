@@ -21,6 +21,7 @@ jobs:
       HASH_SUFFIX: ".sha256"
       DRY_RUN: "false"
       AUTO_UPDATE: "true"
+      SKIP_HASH_LOCK: "false"
 
     steps:
       - name: Checkout
@@ -29,9 +30,6 @@ jobs:
           persist-credentials: true
           fetch-depth: 0
 
-      # ─────────────────────────────────────────────
-      # Skip job if ONLY *.sha256 files were changed
-      # ─────────────────────────────────────────────
       - name: Skip if only .sha256 files changed
         shell: bash
         run: |
@@ -53,7 +51,7 @@ jobs:
           mapfile -t changed < <(git diff --name-only "${BEFORE}" "${AFTER}")
 
           if [[ ${#changed[@]} -eq 0 ]]; then
-            echo "No file changes detected."
+            echo "No changed files detected; continuing."
             exit 0
           fi
 
@@ -67,17 +65,17 @@ jobs:
             echo "SKIP_HASH_LOCK=true" >> "$GITHUB_ENV"
           fi
 
-      # ─────────────────────────────────────────────
-      # Generate .sha256 file
-      # ─────────────────────────────────────────────
       - name: Generate hash file
-        if: env.SKIP_HASH_LOCK != 'true'
+        if: ${{ env.SKIP_HASH_LOCK != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
 
           HASH_CMD="${HASH_ALGO}sum"
-          command -v "${HASH_CMD}" >/dev/null
+          if ! command -v "${HASH_CMD}" >/dev/null 2>&1; then
+            echo "Hash command not found: ${HASH_CMD}" >&2
+            exit 1
+          fi
 
           for file in ${FILES}; do
             if [[ ! -f "${file}" ]]; then
@@ -87,28 +85,42 @@ jobs:
 
             hash="$(${HASH_CMD} "${file}" | awk '{print $1}')"
             hash_file="${file}${HASH_SUFFIX}"
-
             printf '%s  %s\n' "${hash}" "${file}" > "${hash_file}"
             echo "Wrote: ${hash_file}"
           done
 
-      # ─────────────────────────────────────────────
-      # Commit only if something actually changed
-      # ─────────────────────────────────────────────
-      - name: Commit and push updates
-        if: env.DRY_RUN != 'true' && env.SKIP_HASH_LOCK != 'true'
+      - name: Debug (files + git)
+        if: ${{ env.SKIP_HASH_LOCK != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
-
+          echo "=== ls -la .deps ==="
+          ls -la .deps || true
+          echo
+          echo "=== git status --porcelain ==="
           git status --porcelain
+          echo
+          echo "=== git diff (name-only) ==="
+          git diff --name-only || true
+          echo
+          echo "=== check-ignore for hash file ==="
+          git check-ignore -v .deps/nginx-patches.conf.sha256 || echo "not ignored"
+          echo
+          echo "=== show generated hash file ==="
+          sed -n '1,5p' .deps/nginx-patches.conf.sha256 || true
+
+      - name: Commit and push updates
+        if: ${{ env.DRY_RUN != 'true' && env.SKIP_HASH_LOCK != 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
 
           if git diff --quiet; then
             echo "No changes to commit."
             exit 0
           fi
 
-          git config user.name  "github-actions[bot]"
+          git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git add .deps/*.sha256
