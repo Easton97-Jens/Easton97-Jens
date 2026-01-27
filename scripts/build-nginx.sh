@@ -203,52 +203,31 @@ write_repo_versions() {
   echo "Build-Info-Datei: $REPO_LOG"
 }
 
-verify_deps_lock_sha() {
-  local file="$1"
-  local sha_file="$2"
+verify_sha256() {
+  local sha_file="$1"
+  local workdir="$2"
+  local label="$3"
 
   if [[ ! -f "$sha_file" ]]; then
-    echo "⚠️ SHA256-Datei fehlt: $sha_file (Skip)"
+    echo "::warning::SHA256-Datei fehlt, Skip: $sha_file"
     return 0
   fi
 
-  local expected got
-  expected="$(tr -d ' \t\r\n' < "$sha_file")"
-  got="$(sha256sum "$file" | awk '{print $1}')"
-
-  echo "==> Prüfe SHA256 von deps.lock"
-  if [[ "$got" != "$expected" ]]; then
-    echo "❌ deps.lock SHA256 mismatch!" >&2
-    echo "   erwartet: $expected" >&2
-    echo "   bekommen: $got" >&2
+  echo "==> Prüfe SHA256 von $label"
+  pushd "$workdir" >/dev/null
+  if ! sha256sum -c "$sha_file"; then
+    popd >/dev/null
+    echo "::error::SHA256 mismatch für $label (sha_file=$sha_file, workdir=$workdir)" >&2
     exit 1
   fi
-
+  popd >/dev/null
   echo "==> SHA256 OK"
 }
 
 verify_patches_conf_sha() {
   local file="$1"
 
-  if [[ ! -f "$PATCHES_CONF_SHA256_FILE" ]]; then
-    echo "⚠️ Keine SHA256-Datei für nginx-patches.conf gefunden: $PATCHES_CONF_SHA256_FILE"
-    echo "   -> SHA-Check wird übersprungen"
-    return 0
-  fi
-
-  local expected got
-  expected="$(tr -d ' \t\r\n' < "$PATCHES_CONF_SHA256_FILE")"
-  got="$(sha256sum "$file" | awk '{print $1}')"
-
-  echo "==> Prüfe SHA256 von nginx-patches.conf"
-  if [[ "$got" != "$expected" ]]; then
-    echo "❌ nginx-patches.conf SHA256 mismatch!" >&2
-    echo "   erwartet: $expected" >&2
-    echo "   bekommen: $got" >&2
-    exit 1
-  fi
-
-  echo "==> SHA256 OK (nginx-patches.conf)"
+  verify_sha256 "$PATCHES_CONF_SHA256_FILE" "$REPO_ROOT" "nginx-patches.conf"
 }
 
 resolve_deps_file() {
@@ -325,7 +304,7 @@ ensure_deps_lock() {
   fi
 
   echo "==> deps.lock SHA256-Datei: $deps_lock_sha_file"
-  verify_deps_lock_sha "$DEPS_LOCK" "$deps_lock_sha_file"
+  verify_sha256 "$deps_lock_sha_file" "$REPO_ROOT" "deps.lock"
 }
 
 ensure_patches_conf() {
