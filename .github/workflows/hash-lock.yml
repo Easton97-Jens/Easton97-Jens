@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - nginx-patches.conf
+      - .deps/nginx-patches.conf
       - .deps/**
     paths-ignore:
       - '**/*.sha256'
