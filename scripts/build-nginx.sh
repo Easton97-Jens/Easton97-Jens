@@ -24,6 +24,7 @@ DEPS_LOCK_FILE="${DEPS_LOCK_FILE:-$DEPS_DIR/deps.lock}"
 PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$DEPS_DIR/nginx-patches.conf}"
 
 DEPS_LOCK_URL="${DEPS_LOCK_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/deps.lock}"
+DEPS_LOCK_SHA256_URL="${DEPS_LOCK_SHA256_URL:-${DEPS_LOCK_URL}.sha256}"
 PATCHES_CONF_URL="${PATCHES_CONF_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/nginx-patches.conf}"
 
 DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$DEPS_DIR/deps.lock.sha256}"
@@ -117,6 +118,34 @@ http_get() {
   fi
 
   echo "❌ Weder curl noch wget verfügbar" >&2
+  return 1
+}
+
+http_get_optional() {
+  local url="$1"
+  local dest="$2"
+  local token="${3:-}"
+  local timeout="${HTTP_TIMEOUT:-30}"
+  local retries="${HTTP_RETRIES:-3}"
+
+  if command -v curl >/dev/null 2>&1; then
+    local args=("-fsSL" "--retry" "$retries" "--retry-delay" "2" "--connect-timeout" "$timeout" "--max-time" "$((timeout * 5))" "-o" "$dest" "$url")
+    if [[ -n "$token" ]]; then
+      args+=("-H" "Authorization: Bearer $token")
+    fi
+    curl "${args[@]}" || return 1
+    return 0
+  fi
+
+  if command -v wget >/dev/null 2>&1; then
+    local args=("-q" "--tries=$retries" "--timeout=$timeout" "-O" "$dest" "$url")
+    if [[ -n "$token" ]]; then
+      args+=("--header=Authorization: Bearer $token")
+    fi
+    wget "${args[@]}" || return 1
+    return 0
+  fi
+
   return 1
 }
 
@@ -250,13 +279,46 @@ resolve_deps_file() {
 }
 
 ensure_deps_lock() {
-  resolve_deps_file "$DEPS_LOCK_FILE" "$DEPS_LOCK_URL" "deps.lock" DEPS_LOCK
+  local use_remote="false"
+
+  if [[ "${REMOTE_DEPS:-0}" == "1" || ! -f "$DEPS_LOCK_FILE" ]]; then
+    use_remote="true"
+  fi
+
+  if [[ "$use_remote" == "true" ]]; then
+    ensure_token_if_needed
+    local token
+    token="$(get_token)"
+
+    local target_dir="$WORKDIR/.deps"
+    local target_file="$target_dir/deps.lock"
+    local target_sha="$target_dir/deps.lock.sha256"
+    mkdir -p "$target_dir"
+
+    echo "==> deps.lock Quelle: remote ($DEPS_LOCK_URL)"
+    http_get "$DEPS_LOCK_URL" "$target_file" "$token"
+
+    echo "==> Versuche deps.lock.sha256 zu laden: $DEPS_LOCK_SHA256_URL"
+    if http_get_optional "$DEPS_LOCK_SHA256_URL" "$target_sha" "$token"; then
+      DEPS_LOCK_SHA256_FILE="$target_sha"
+      echo "==> Verwende remote SHA256-Datei: $DEPS_LOCK_SHA256_FILE"
+    else
+      echo "::warning::Remote SHA256 nicht verfügbar, Skip verification (${DEPS_LOCK_SHA256_URL})"
+      DEPS_LOCK_SHA256_FILE="$target_sha"
+    fi
+
+    DEPS_LOCK="$target_file"
+  else
+    echo "==> deps.lock Quelle: lokal ($DEPS_LOCK_FILE)"
+    DEPS_LOCK="$DEPS_LOCK_FILE"
+  fi
 
   if [[ ! -f "$DEPS_LOCK" ]]; then
     echo "❌ deps.lock nicht gefunden: $DEPS_LOCK" >&2
     exit 1
   fi
 
+  echo "==> deps.lock SHA256-Datei: $DEPS_LOCK_SHA256_FILE"
   verify_deps_lock_sha "$DEPS_LOCK"
 }
 
