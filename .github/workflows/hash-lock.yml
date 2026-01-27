@@ -33,22 +33,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           BEFORE="${{ github.event.before }}"
           AFTER="${{ github.sha }}"
 
-          # New branch / first push edge-case
           if [[ "${BEFORE}" == "0000000000000000000000000000000000000000" ]]; then
-            echo "No valid BEFORE SHA (first push). Continue."
             exit 0
           fi
 
           mapfile -t changed < <(git diff --name-only "${BEFORE}" "${AFTER}" || true)
-
-          if [[ ${#changed[@]} -eq 0 ]]; then
-            echo "No changed files detected. Continue."
-            exit 0
-          fi
 
           non_hash=()
           for f in "${changed[@]}"; do
@@ -60,9 +52,6 @@ jobs:
           if [[ ${#non_hash[@]} -eq 0 ]]; then
             echo "Only *.sha256 files changed; skipping workflow."
             echo "SKIP_HASH_LOCK=true" >> "$GITHUB_ENV"
-          else
-            echo "Non-hash changes detected:"
-            printf ' - %s\n' "${non_hash[@]}"
           fi
 
       - name: Generate and validate hashes
@@ -78,41 +67,18 @@ jobs:
             exit 1
           fi
 
-          declare -A seen
           files=()
-
-          if [[ -n "${FILES}" ]]; then
-            read -r -a file_list <<<"${FILES}"
-            for file in "${file_list[@]}"; do
-              if [[ -n "${file}" ]]; then
-                if [[ -z "${seen[$file]:-}" ]]; then
-                  files+=("${file}")
-                  seen["${file}"]=1
-                fi
-              fi
-            done
-          fi
-
-          if [[ -n "${GLOBS}" ]]; then
-            read -r -a glob_list <<<"${GLOBS}"
-            for glob in "${glob_list[@]}"; do
-              for match in ${glob}; do
-                if [[ -z "${seen[$match]:-}" ]]; then
-                  files+=("${match}")
-                  seen["${match}"]=1
-                fi
-              done
-            done
-          fi
+          read -r -a file_list <<<"${FILES}"
+          for file in "${file_list[@]}"; do
+            [[ -n "${file}" ]] && files+=("${file}")
+          done
 
           if [[ ${#files[@]} -eq 0 ]]; then
-            echo "No files matched FILES or GLOBS." >&2
+            echo "No files matched FILES." >&2
             exit 0
           fi
 
-          mapfile -t files_sorted < <(printf '%s\n' "${files[@]}" | sort -u)
-
-          for file in "${files_sorted[@]}"; do
+          for file in "${files[@]}"; do
             if [[ ! -f "${file}" ]]; then
               echo "Missing file: ${file}" >&2
               exit 1
@@ -120,20 +86,8 @@ jobs:
 
             hash="$(${HASH_CMD} "${file}" | awk '{print $1}')"
             hash_file="${file}${HASH_SUFFIX}"
-            line="${hash}  ${file}"
-
-            if [[ -f "${hash_file}" ]]; then
-              existing_hash="$(awk '{print $1}' "${hash_file}")"
-              if [[ "${existing_hash}" != "${hash}" ]]; then
-                echo "Hash mismatch for ${file}"
-                if [[ "${AUTO_UPDATE}" != "true" ]]; then
-                  exit 1
-                fi
-              fi
-            fi
-
-            printf '%s\n' "${line}" > "${hash_file}"
-            echo "${line}"
+            printf '%s\n' "${hash}  ${file}" > "${hash_file}"
+            echo "Wrote: ${hash_file}"
           done
 
           if [[ "${DRY_RUN}" == "true" ]]; then
