@@ -1,18 +1,184 @@
 #!/usr/bin/env bash
 # -E: ERR-Trap gilt auch in Funktionen/Subshells
 set -Eeuo pipefail
-GITHUB_TOKEN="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"
+
+# ==========================================================
+# V2: Robuster Build für Nginx/OpenResty + Module/Deps
+# ==========================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # === Basis-Konfiguration, kann per ENV überschrieben werden ===
 WORKDIR="${WORKDIR:-/src}"                 # Build-Verzeichnis im Runner
 PREFIX="${PREFIX:-/nginx_custom/nginx}"    # Installationspfad von nginx
 EXTRA_ADD_MODULES="${EXTRA_ADD_MODULES:-}" # Zusätzliche --add-module=. Flags
+RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-stable}"
 
 # Zentrales Patch-Verzeichnis (per ENV überschreibbar)
 PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
 export PATCH_DIR
 
+# Lokale deps bevorzugen (Default), per ENV überschreibbar
+DEPS_LOCK_FILE="${DEPS_LOCK_FILE:-$SCRIPT_DIR/.deps/deps.lock}"
+PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$SCRIPT_DIR/.deps/nginx-patches.conf}"
+
+# Remote URLs (Fallback, nur bei Bedarf)
+DEPS_LOCK_URL="${DEPS_LOCK_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/deps.lock}"
+PATCHES_CONF_URL="${PATCHES_CONF_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/nginx-patches.conf}"
+
+# Ziele im WORKDIR für Remote-Dateien
+DEPS_LOCK="${DEPS_LOCK:-$WORKDIR/.deps/deps.lock}"
+DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$WORKDIR/.deps/deps.lock.sha256}"
+PATCH_CONFIG="${PATCH_CONFIG:-$WORKDIR/.deps/nginx-patches.conf}"
+PATCH_CONFIG_SHA256_FILE="${PATCH_CONFIG_SHA256_FILE:-$WORKDIR/.deps/nginx-patches.conf.sha256}"
+
+# Token-Reihenfolge: DEPS_TOKEN > GITHUB_TOKEN
+DEPS_TOKEN="${DEPS_TOKEN:-}"  # optional
+GITHUB_TOKEN="${GITHUB_TOKEN:-}"  # optional
+
+# === CI-Ordner für alle Logs / Infos ===
+CI_DIR="${CI_DIR:-$WORKDIR/ci}"
+RUST_READY_FILE="$CI_DIR/.rust_ready"
+
+# Wir benutzen den CI-Ordner auch als Build-Info-Verzeichnis
+BUILD_INFO_DIR="$CI_DIR"
+REPO_LOG="$BUILD_INFO_DIR/repos-versions.txt"
+
+CURRENT_STEP="startup"
+
+log_error() {
+  local exit_code=$?
+  local line=${BASH_LINENO[0]}
+  {
+    echo "========================================"
+    echo "FEHLER IM STEP: $CURRENT_STEP"
+    echo "Exit Code: $exit_code"
+    echo "Zeit (UTC): $(date -u)"
+    echo "Arbeitsverzeichnis: $(pwd)"
+    echo "Letzter Befehl: ${BASH_COMMAND:-<unbekannt>}"
+    echo "Zeile: $line"
+    echo "========================================"
+  } >> "$CI_DIR/error-$CURRENT_STEP.log"
+}
+
+trap log_error ERR
+
+# ----------------------------------------------------------
+# Helper-Funktionen
+# ----------------------------------------------------------
+
+is_interactive() {
+  [[ -t 0 && -t 1 ]]
+}
+
+get_token() {
+  if [[ -n "$DEPS_TOKEN" ]]; then
+    printf '%s' "$DEPS_TOKEN"
+    return 0
+  fi
+  if [[ -n "$GITHUB_TOKEN" ]]; then
+    printf '%s' "$GITHUB_TOKEN"
+    return 0
+  fi
+
+  if is_interactive && [[ -z "${CI:-}" ]]; then
+    local token
+    read -r -s -p "Token für Remote-Download (DEPS_TOKEN/GITHUB_TOKEN) eingeben: " token
+    echo
+    printf '%s' "$token"
+    return 0
+  fi
+
+  printf ''
+}
+
+ensure_token_if_needed() {
+  local reason="$1"
+  local token
+  token="$(get_token)"
+  if [[ -z "$token" ]]; then
+    echo "❌ Remote-Download erforderlich, aber kein Token gesetzt. ($reason)" >&2
+    if ! is_interactive || [[ -n "${CI:-}" ]]; then
+      echo "   Hinweis: In CI wird kein Prompt angezeigt. Setze DEPS_TOKEN oder GITHUB_TOKEN." >&2
+    fi
+    exit 1
+  fi
+}
+
+http_get() {
+  # usage: http_get <url> <dest>
+  local url="$1" dest="$2"
+  local token
+  token="$(get_token)"
+
+  local curl_opts=(--fail --location --silent --show-error --retry 5 --retry-delay 2 --connect-timeout 10 --max-time 300)
+  local wget_opts=(--quiet --tries=5 --timeout=20)
+
+  if command -v curl >/dev/null 2>&1; then
+    if [[ -n "$token" ]]; then
+      curl "${curl_opts[@]}" -H "Authorization: Bearer $token" "$url" -o "$dest"
+    else
+      curl "${curl_opts[@]}" "$url" -o "$dest"
+    fi
+    return 0
+  fi
+
+  if command -v wget >/dev/null 2>&1; then
+    if [[ -n "$token" ]]; then
+      wget "${wget_opts[@]}" --header="Authorization: Bearer $token" "$url" -O "$dest"
+    else
+      wget "${wget_opts[@]}" "$url" -O "$dest"
+    fi
+    return 0
+  fi
+
+  echo "❌ Weder curl noch wget verfügbar" >&2
+  exit 1
+}
+
+apply_patch_file() {
+  # usage: apply_patch_file <patch_file> <required|optional> [dry-run]
+  local patch_file="$1" requirement="$2" dry_run="${3:-}"
+
+  if [[ ! -f "$patch_file" ]]; then
+    if [[ "$requirement" == "required" ]]; then
+      echo "❌ Patch-Datei fehlt: $patch_file" >&2
+      exit 1
+    fi
+    echo "⚠️ Patch-Datei fehlt (optional): $patch_file"
+    return 1
+  fi
+
+  local cmd=(patch -p1)
+  if [[ "$dry_run" == "dry-run" ]]; then
+    cmd+=(--dry-run)
+  fi
+
+  if ! "${cmd[@]}" <"$patch_file"; then
+    if [[ "$requirement" == "required" ]]; then
+      echo "❌ Patch fehlgeschlagen: $patch_file" >&2
+      exit 1
+    fi
+    echo "⚠️ Patch fehlgeschlagen (optional): $patch_file"
+    return 1
+  fi
+}
+
+# ----------------------------------------------------------
+# Setup & Verzeichnisse
+# ----------------------------------------------------------
+
 echo "==> WORKDIR: $WORKDIR"
 echo "==> PREFIX : $PREFIX"
+
+echo "==> DEPS_LOCK_FILE (lokal): $DEPS_LOCK_FILE"
+echo "==> PATCHES_CONF_FILE (lokal): $PATCHES_CONF_FILE"
+
+echo "==> DEPS_LOCK (workdir): $DEPS_LOCK"
+echo "==> DEPS_LOCK_SHA256_FILE: $DEPS_LOCK_SHA256_FILE"
+
+echo "==> PATCH_CONFIG (workdir): $PATCH_CONFIG"
+echo "==> PATCH_CONFIG_SHA256_FILE: $PATCH_CONFIG_SHA256_FILE"
 
 sudo mkdir -p "$WORKDIR"
 sudo chown "$(id -u)":"$(id -g)" "$WORKDIR"
@@ -22,33 +188,7 @@ cd "$WORKDIR"
 sudo mkdir -p "$(dirname "$PREFIX")"
 sudo chown "$(id -u)":"$(id -g)" "$(dirname "$PREFIX")"
 
-# === CI-Ordner für alle Logs / Infos ===
-CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 mkdir -p "$CI_DIR"
-RUST_READY_FILE="$CI_DIR/.rust_ready"
-
-# Wir benutzen den CI-Ordner auch als Build-Info-Verzeichnis
-BUILD_INFO_DIR="$CI_DIR"
-REPO_LOG="$BUILD_INFO_DIR/repos-versions.txt"
-
-# === Fehler-Logging pro Step ===
-CURRENT_STEP="startup"
-
-log_error() {
-  local exit_code=$?
-  {
-    echo "========================================"
-    echo "FEHLER IM STEP: $CURRENT_STEP"
-    echo "Exit Code: $exit_code"
-    echo "Zeit (UTC): $(date -u)"
-    echo "Arbeitsverzeichnis: $(pwd)"
-    echo "Letzter Befehl: $BASH_COMMAND"
-    echo "========================================"
-  } >> "$CI_DIR/error-$CURRENT_STEP.log"
-}
-
-# Bei jedem Fehler log_error ausführen
-trap log_error ERR
 
 # === Tarball-Logger (z.B. pcre2/zlib Versionen) ===
 # log_tarball NAME SOURCE VERSION
@@ -80,16 +220,10 @@ write_repo_versions() {
 
   echo "Build-Info-Datei: $REPO_LOG"
 }
-# ----------------------------------------------------------
-# deps.lock feste Quelle (kann per ENV überschrieben werden)
-# ----------------------------------------------------------
-DEPS_LOCK_URL="${DEPS_LOCK_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/deps.lock}"
 
-DEPS_LOCK="${DEPS_LOCK:-$WORKDIR/.deps/deps.lock}"
-DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$WORKDIR/.deps/deps.lock.sha256}"
-
-echo "==> DEPS_LOCK: $DEPS_LOCK"
-echo "==> DEPS_LOCK_SHA256_FILE: $DEPS_LOCK_SHA256_FILE"
+# ----------------------------------------------------------
+# deps.lock & nginx-patches.conf (lokal bevorzugt, remote fallback)
+# ----------------------------------------------------------
 
 verify_deps_lock_sha() {
   local file="$1"
@@ -105,9 +239,9 @@ verify_deps_lock_sha() {
 
   echo "==> Prüfe SHA256 von deps.lock"
   if [[ "$got" != "$expected" ]]; then
-    echo "❌ deps.lock SHA256 mismatch!"
-    echo "   erwartet: $expected"
-    echo "   bekommen: $got"
+    echo "❌ deps.lock SHA256 mismatch!" >&2
+    echo "   erwartet: $expected" >&2
+    echo "   bekommen: $got" >&2
     exit 1
   fi
 
@@ -117,121 +251,29 @@ verify_deps_lock_sha() {
 ensure_deps_lock() {
   local target_dir="$WORKDIR/.deps"
   local target_file="$DEPS_LOCK"
-
   mkdir -p "$target_dir"
 
-  fetch_sha_if_missing() {
-    if [[ ! -f "$DEPS_LOCK_SHA256_FILE" ]]; then
-      echo "⚠️  deps.lock vorhanden, aber SHA fehlt – lade .sha256 nach"
+  local use_remote="${REMOTE_DEPS:-0}"
 
-      if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --retry 5 --retry-delay 2 \
-          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-          "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
-      elif command -v wget >/dev/null 2>&1; then
-        wget -q "${DEPS_LOCK_URL}.sha256" -O "$DEPS_LOCK_SHA256_FILE"
-      else
-        echo "❌ Weder curl noch wget verfügbar (SHA Download unmöglich)" >&2
-        exit 1
-      fi
+  # 1) Lokale Datei bevorzugen, wenn vorhanden und kein REMOTE_DEPS=1
+  if [[ "$use_remote" != "1" && -f "$DEPS_LOCK_FILE" ]]; then
+    cp "$DEPS_LOCK_FILE" "$target_file"
+    if [[ -f "${DEPS_LOCK_FILE}.sha256" ]]; then
+      cp "${DEPS_LOCK_FILE}.sha256" "$DEPS_LOCK_SHA256_FILE"
     fi
-  }
-
-  # --------------------------------------------------
-  # 1) deps.lock existiert bereits
-  # --------------------------------------------------
-  if [[ -f "$target_file" ]]; then
-    echo "==> deps.lock bereits vorhanden: $target_file"
-    fetch_sha_if_missing
-    verify_deps_lock_sha "$target_file"
+    echo "==> deps.lock aus lokaler Quelle kopiert: $DEPS_LOCK_FILE"
+    [[ -f "$DEPS_LOCK_SHA256_FILE" ]] && verify_deps_lock_sha "$target_file"
     return 0
   fi
 
-  # --------------------------------------------------
-  # 2) GitHub Workspace
-  # --------------------------------------------------
-  if [[ -n "${GITHUB_WORKSPACE:-}" && -f "$GITHUB_WORKSPACE/.deps/deps.lock" ]]; then
-    cp "$GITHUB_WORKSPACE/.deps/deps.lock" "$target_file"
-    [[ -f "$GITHUB_WORKSPACE/.deps/deps.lock.sha256" ]] && \
-      cp "$GITHUB_WORKSPACE/.deps/deps.lock.sha256" "$DEPS_LOCK_SHA256_FILE"
-
-    echo "==> deps.lock aus GITHUB_WORKSPACE kopiert"
-    fetch_sha_if_missing
-    verify_deps_lock_sha "$target_file"
-    return 0
-  fi
-
-  # --------------------------------------------------
-  # 3) Lokales Repo
-  # --------------------------------------------------
-  if [[ -f ".deps/deps.lock" ]]; then
-    cp ".deps/deps.lock" "$target_file"
-    [[ -f ".deps/deps.lock.sha256" ]] && \
-      cp ".deps/deps.lock.sha256" "$DEPS_LOCK_SHA256_FILE"
-
-    echo "==> deps.lock aus lokalem Repo kopiert"
-    fetch_sha_if_missing
-    verify_deps_lock_sha "$target_file"
-    return 0
-  fi
-
-  # --------------------------------------------------
-  # 4) Download von URL
-  # --------------------------------------------------
+  # 2) Remote-Download (Fallback)
   echo "==> Lade deps.lock von URL: $DEPS_LOCK_URL"
-
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 5 --retry-delay 2 \
-      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-      "$DEPS_LOCK_URL" -o "$target_file"
-    curl -fsSL --retry 5 --retry-delay 2 \
-      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-      "${DEPS_LOCK_URL}.sha256" -o "$DEPS_LOCK_SHA256_FILE"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q "$DEPS_LOCK_URL" -O "$target_file"
-    wget -q "${DEPS_LOCK_URL}.sha256" -O "$DEPS_LOCK_SHA256_FILE"
-  else
-    echo "❌ Weder curl noch wget verfügbar" >&2
-    exit 1
-  fi
-
+  ensure_token_if_needed "deps.lock remote"
+  http_get "$DEPS_LOCK_URL" "$target_file"
+  http_get "${DEPS_LOCK_URL}.sha256" "$DEPS_LOCK_SHA256_FILE"
   echo "==> deps.lock heruntergeladen"
   verify_deps_lock_sha "$target_file"
 }
-
-# --- helper: url+sha aus deps.lock lesen (global) ---
-deps_get() {
-  # usage: deps_get <name> <field>
-  # field: url|sha
-  local name="$1" field="$2"
-
-  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
-    echo ""
-    return 0
-  fi
-
-  if [[ "$field" == "url" ]]; then
-    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
-  else
-    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
-  fi
-}
-
-# ----------------------------------------------------------
-# nginx-patches.conf feste Quelle (kann per ENV überschrieben werden)
-#   - Liste von Patch-Keys (Suffix ohne nginx-Version)
-#   - Format:
-#       # Kommentar
-#       always_enable_cc_feature_tests
-#       balancer_pool_max_retry
-# ----------------------------------------------------------
-PATCH_CONFIG_URL="${PATCH_CONFIG_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/nginx-patches.conf}"
-
-PATCH_CONFIG="${PATCH_CONFIG:-$WORKDIR/.deps/nginx-patches.conf}"
-PATCH_CONFIG_SHA256_FILE="${PATCH_CONFIG_SHA256_FILE:-$WORKDIR/.deps/nginx-patches.conf.sha256}"
-
-echo "==> PATCH_CONFIG: $PATCH_CONFIG"
-echo "==> PATCH_CONFIG_SHA256_FILE: $PATCH_CONFIG_SHA256_FILE"
 
 verify_patch_config_sha() {
   local file="$1"
@@ -248,9 +290,9 @@ verify_patch_config_sha() {
 
   echo "==> Prüfe SHA256 von nginx-patches.conf"
   if [[ "$got" != "$expected" ]]; then
-    echo "❌ nginx-patches.conf SHA256 mismatch!"
-    echo "   erwartet: $expected"
-    echo "   bekommen: $got"
+    echo "❌ nginx-patches.conf SHA256 mismatch!" >&2
+    echo "   erwartet: $expected" >&2
+    echo "   bekommen: $got" >&2
     exit 1
   fi
 
@@ -260,89 +302,31 @@ verify_patch_config_sha() {
 ensure_patch_config() {
   local target_dir="$WORKDIR/.deps"
   local target_file="$PATCH_CONFIG"
-
   mkdir -p "$target_dir"
 
-  fetch_patch_sha_if_missing() {
-    if [[ ! -f "$PATCH_CONFIG_SHA256_FILE" ]]; then
-      echo "⚠️ nginx-patches.conf vorhanden, aber SHA fehlt – versuche .sha256 nachzuladen"
+  local use_remote="${REMOTE_DEPS:-0}"
 
-      if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --retry 5 --retry-delay 2 \
-          -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-          "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || {
-            echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
-            return 0
-          }
-      elif command -v wget >/dev/null 2>&1; then
-        wget -q "${PATCH_CONFIG_URL}.sha256" -O "$PATCH_CONFIG_SHA256_FILE" || {
-          echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
-          return 0
-        }
-      else
-        echo "⚠️ Weder curl noch wget verfügbar – SHA-Download für nginx-patches.conf nicht möglich"
-        return 0
-      fi
+  # 1) Lokale Datei bevorzugen, wenn vorhanden und kein REMOTE_DEPS=1
+  if [[ "$use_remote" != "1" && -f "$PATCHES_CONF_FILE" ]]; then
+    cp "$PATCHES_CONF_FILE" "$target_file"
+    if [[ -f "${PATCHES_CONF_FILE}.sha256" ]]; then
+      cp "${PATCHES_CONF_FILE}.sha256" "$PATCH_CONFIG_SHA256_FILE"
     fi
-  }
-
-  # 1) Config existiert bereits -> SHA prüfen (falls vorhanden)
-  if [[ -f "$target_file" ]]; then
-    echo "==> nginx-patches.conf bereits vorhanden: $target_file"
-    fetch_patch_sha_if_missing
+    echo "==> nginx-patches.conf aus lokaler Quelle kopiert: $PATCHES_CONF_FILE"
     verify_patch_config_sha "$target_file"
     return 0
   fi
 
-  # 2) GitHub Workspace
-  if [[ -n "${GITHUB_WORKSPACE:-}" && -f "$GITHUB_WORKSPACE/.deps/nginx-patches.conf" ]]; then
-    cp "$GITHUB_WORKSPACE/.deps/nginx-patches.conf" "$target_file"
-    [[ -f "$GITHUB_WORKSPACE/.deps/nginx-patches.conf.sha256" ]] && \
-      cp "$GITHUB_WORKSPACE/.deps/nginx-patches.conf.sha256" "$PATCH_CONFIG_SHA256_FILE"
-
-    echo "==> nginx-patches.conf aus GITHUB_WORKSPACE kopiert"
-    fetch_patch_sha_if_missing
-    verify_patch_config_sha "$target_file"
+  # 2) Remote-Download (Fallback)
+  echo "==> Lade nginx-patches.conf von URL: $PATCHES_CONF_URL"
+  ensure_token_if_needed "nginx-patches.conf remote"
+  http_get "$PATCHES_CONF_URL" "$target_file"
+  if ! http_get "${PATCHES_CONF_URL}.sha256" "$PATCH_CONFIG_SHA256_FILE"; then
+    echo "⚠️ Konnte SHA256 für nginx-patches.conf nicht laden – SHA-Check wird übersprungen"
     return 0
   fi
-
-  # 3) Lokales Repo
-  if [[ -f ".deps/nginx-patches.conf" ]]; then
-    cp ".deps/nginx-patches.conf" "$target_file"
-    [[ -f ".deps/nginx-patches.conf.sha256" ]] && \
-      cp ".deps/nginx-patches.conf.sha256" "$PATCH_CONFIG_SHA256_FILE"
-
-    echo "==> nginx-patches.conf aus lokalem Repo kopiert"
-    fetch_patch_sha_if_missing
-    verify_patch_config_sha "$target_file"
-    return 0
-  fi
-
-  # 4) Download von URL (feste Quelle)
-  echo "==> Lade nginx-patches.conf von URL: $PATCH_CONFIG_URL"
-
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 5 --retry-delay 2 \
-      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-      "$PATCH_CONFIG_URL" -o "$target_file"
-    curl -fsSL --retry 5 --retry-delay 2 \
-      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-      "${PATCH_CONFIG_URL}.sha256" -o "$PATCH_CONFIG_SHA256_FILE" || true
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q "$PATCH_CONFIG_URL" -O "$target_file"
-    wget -q "${PATCH_CONFIG_URL}.sha256" -O "$PATCH_CONFIG_SHA256_FILE" || true
-  else
-    echo "❌ Weder curl noch wget verfügbar (nginx-patches.conf Download unmöglich)" >&2
-    exit 1
-  fi
-
   echo "==> nginx-patches.conf heruntergeladen"
-  # SHA nur prüfen, wenn wir sie haben
-  if [[ -f "$PATCH_CONFIG_SHA256_FILE" ]]; then
-    verify_patch_config_sha "$target_file"
-  else
-    echo "⚠️ Keine SHA-Datei für nginx-patches.conf – kein Integritätscheck möglich"
-  fi
+  verify_patch_config_sha "$target_file"
 }
 
 load_patch_keys_from_config() {
@@ -379,6 +363,24 @@ load_patch_keys_from_config() {
   echo "==> Patch-Keys aus Config: ${PATCH_KEYS:-<keine>}"
 }
 
+# --- helper: url+sha aus deps.lock lesen (global) ---
+deps_get() {
+  # usage: deps_get <name> <field>
+  # field: url|sha
+  local name="$1" field="$2"
+
+  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
+    echo ""
+    return 0
+  fi
+
+  if [[ "$field" == "url" ]]; then
+    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
+  else
+    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
+  fi
+}
+
 # ==========================================================
 # Step: Rust (prüfen -> apt -> fallback rustup)
 # ==========================================================
@@ -398,43 +400,41 @@ step_rust() {
     # 2) apt installieren (nur wenn verfügbar)
     if command -v apt-get >/dev/null 2>&1; then
       sudo apt-get update -y
-
-      # rustc + cargo gibt es praktisch immer
       sudo apt-get install -y rustc cargo || true
-
-      # rustup ist je nach Ubuntu-Version/Repo nicht immer vorhanden
       sudo apt-get install -y rustup || true
     fi
 
-    # PATH nochmal (falls apt nichts gebracht hat, aber rustup-script später)
     export PATH="$HOME/.cargo/bin:$PATH"
 
-    # 3) Wenn rustup immer noch fehlt: fallback rustup-script
+    # 3) Wenn rustup immer noch fehlt: fallback rustup-init (kein curl|sh)
     if ! command -v rustup >/dev/null 2>&1; then
-      echo "==> [Rust] rustup nicht via apt verfügbar – nutze rustup installer script"
-      if ! command -v curl >/dev/null 2>&1; then
-        echo "==> [Rust] curl fehlt – installiere curl via apt"
-        sudo apt-get update -y
-        sudo apt-get install -y curl
-      fi
-      curl -fsSL https://sh.rustup.rs | sh -s -- -y
+      echo "==> [Rust] rustup nicht via apt verfügbar – lade rustup-init"
+      local tmpdir
+      tmpdir="$(mktemp -d)"
+      local rustup_init="$tmpdir/rustup-init"
+      local rustup_url
+      rustup_url="https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
+      http_get "$rustup_url" "$rustup_init"
+      chmod +x "$rustup_init"
+      "$rustup_init" -y
+      rm -rf "$tmpdir"
       export PATH="$HOME/.cargo/bin:$PATH"
     fi
 
     # 4) Wenn cargo fehlt, aber rustup da ist: per rustup nachziehen
     if command -v rustup >/dev/null 2>&1 && ! command -v cargo >/dev/null 2>&1; then
       echo "==> [Rust] cargo fehlt trotz rustup – installiere Toolchain"
-      rustup toolchain install stable
-      rustup default stable
+      rustup toolchain install "$RUST_TOOLCHAIN"
+      rustup default "$RUST_TOOLCHAIN"
       export PATH="$HOME/.cargo/bin:$PATH"
     fi
   fi
 
   # Toolchain sicherstellen (auch wenn cargo/rustc via apt kamen ist das ok)
   if command -v rustup >/dev/null 2>&1; then
-    echo "==> [Rust] Stelle Toolchain 'stable' sicher"
-    rustup toolchain install stable || true
-    rustup default stable || true
+    echo "==> [Rust] Stelle Toolchain '$RUST_TOOLCHAIN' sicher"
+    rustup toolchain install "$RUST_TOOLCHAIN" || true
+    rustup default "$RUST_TOOLCHAIN" || true
   fi
 
   echo "==> [Rust] Versionen:"
@@ -445,7 +445,6 @@ step_rust() {
   echo "✅ [Rust] Rust Setup abgeschlossen"
 }
 
-
 # ==========================================================
 # Funktion: Rust-Umgebung prüfen
 # ==========================================================
@@ -454,7 +453,6 @@ require_rust() {
   echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User)"
   echo "=================================================="
 
-  # rustup/cargo liegen meist hier
   export PATH="$HOME/.cargo/bin:$PATH"
 
   echo "==> [Rust-Check][DEBUG] Benutzer:"
@@ -504,7 +502,6 @@ step_luajit() {
   local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
   local SRC_DIR="$SRC_BASE/$NAME"
 
-  # deps.lock sollte durch ensure_deps_lock bereits da sein, aber wir prüfen trotzdem
   if [[ ! -f "${DEPS_LOCK:-}" ]]; then
     echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
     exit 1
@@ -617,7 +614,6 @@ step_openresty_patches() {
   local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
   mkdir -p "$SRC_BASE"
 
-  # 🆕 Zentrales Patch-Verzeichnis benutzen, nicht lokal überschreiben
   echo "==> Verwende PATCH_DIR: $PATCH_DIR"
   mkdir -p "$PATCH_DIR"
 
@@ -645,11 +641,9 @@ step_openresty_patches() {
   echo "==> Clone OpenResty und kopiere Patches"
   clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
 
-  # OpenResty Patch-Quelle
   local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
   local OR_PATCH_DIR=""
 
-  # bevorzugt 1.29.4, sonst höchster vorhandener Ordner
   if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
     OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
   else
@@ -664,7 +658,6 @@ step_openresty_patches() {
   echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
   cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
 
-  # OpenSSL-Patch (zusätzlich ins PATCH_DIR)
   if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" ]]; then
     cp "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
   fi
@@ -676,16 +669,8 @@ step_openresty_patches() {
   clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
 }
 
-
 # ==========================================================
 # 2) Module & Dependencies clonen (alles aus deps.lock, PCRE2 aus git)
-# Erwartet deps.lock Format (TSV):
-#   git <TAB> <name> <TAB> <url> <TAB> commit <TAB> <sha> <TAB> ...
-#
-# WICHTIG:
-# - Diese Funktion klont alles nach: $WORKDIR/nginx/objs/lib/<name>
-# - PCRE2 wird aus git geholt (name: "pcre2") und in ./pcre "install-like" gespiegelt
-# - Zlib bleibt als Tarball (wie bisher), kann aber auch in deps.lock wenn du willst
 # ==========================================================
 step_modules_deps() {
   CURRENT_STEP="Module"
@@ -695,7 +680,6 @@ step_modules_deps() {
   mkdir -p objs/lib
   cd objs/lib
 
-  # ---- Helper: clone pinned from deps.lock ----
   clone_pinned() {
     local name="$1"
     local dest="${2:-$name}"
@@ -718,8 +702,6 @@ step_modules_deps() {
     git -C "$dest" submodule update --init --recursive
   }
 
-
-  # ---- Git-basierte Dependencies/Module (alles aus deps.lock) ----
   clone_pinned "nginx-otel"                      "nginx-otel"
   clone_pinned "openssl"                         "openssl"
   clone_pinned "njs"                             "njs"
@@ -750,52 +732,48 @@ step_modules_deps() {
   clone_pinned "lua-resty-string"                "lua-resty-string"
   clone_pinned "lua-resty-openidc"               "lua-resty-openidc"
 
-  # ---- PCRE2 aus git (deps.lock) -> in ./pcre bereitstellen ----
   clone_pinned "pcre2" "pcre2-src"
   echo "==> Stelle PCRE2 unter ./pcre bereit (Source-Layout wie bisher)"
   rm -rf pcre
   mkdir -p pcre
-  # PCRE2 Repo enthält den Quellbaum bereits "rooted", wir spiegeln ihn 1:1
   cp -a pcre2-src/. pcre/
 
-  # ---- Zlib als Tarball (mit curl->wget Fallback) ----
   echo "==> Hole zlib Tarball"
   rm -f zlib-1.3.1.tar.gz
 
   ZLIB_URL="https://zlib.net/zlib-1.3.1.tar.gz"
+  http_get "$ZLIB_URL" zlib-1.3.1.tar.gz
 
-  if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 5 --retry-delay 2 "$ZLIB_URL" -o zlib-1.3.1.tar.gz
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q "$ZLIB_URL" -O zlib-1.3.1.tar.gz
-  else
-    echo "❌ Weder curl noch wget verfügbar (kann zlib nicht laden)" >&2
-    exit 1
+  if [[ -n "${ZLIB_SHA256:-}" ]]; then
+    local got
+    got="$(sha256sum zlib-1.3.1.tar.gz | awk '{print $1}')"
+    if [[ "$got" != "$ZLIB_SHA256" ]]; then
+      echo "❌ zlib SHA256 mismatch!" >&2
+      echo "   erwartet: $ZLIB_SHA256" >&2
+      echo "   bekommen: $got" >&2
+      exit 1
+    fi
+    echo "==> zlib SHA256 OK"
   fi
 
   log_tarball "zlib" "https://zlib.net" "1.3.1"
   echo "==> Entpacke zlib"
 
-  # Sicherheitschecks
   if [[ ! -f zlib-1.3.1.tar.gz ]]; then
     echo "❌ zlib-1.3.1.tar.gz nicht gefunden – Abbruch" >&2
     exit 1
   fi
 
-  # Archiv testen (bricht bei defektem Tarball ab)
   if ! tar -tzf zlib-1.3.1.tar.gz >/dev/null 2>&1; then
     echo "❌ zlib-1.3.1.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
     exit 1
   fi
 
-  # Zielverzeichnis sauber vorbereiten
   rm -rf zlib
   mkdir -p zlib
 
-  # Entpacken (strip root directory)
   tar --strip-components=1 -xzf zlib-1.3.1.tar.gz -C zlib
 
-  # Finaler Check
   if [[ ! -f zlib/configure ]]; then
     echo "❌ zlib Entpacken fehlgeschlagen (configure nicht gefunden)" >&2
     exit 1
@@ -803,15 +781,12 @@ step_modules_deps() {
 
   echo "✅ zlib erfolgreich entpackt nach: $(pwd)/zlib"
 
-
-  # ---- OpenSSL Patch anwenden ----
   echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
   cd openssl
-  patch -p1 <"$PATCH_DIR/openssl-3.5.4-sess_set_get_cb_yield.patch"
+  apply_patch_file "$PATCH_DIR/openssl-3.5.4-sess_set_get_cb_yield.patch" required
 
   cd "$WORKDIR/nginx"
 }
-
 
 # ==========================================================
 # 4) Patches anwenden
@@ -824,12 +799,9 @@ step_apply_patches() {
   echo "   PATCH_DIR    : $PATCH_DIR"
   echo "   PATCH_CONFIG : $PATCH_CONFIG"
 
-  # 1) TLS Dynamic Records Patch (optional, darf fehlschlagen)
   if [[ -f "$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" ]]; then
     echo "==> Wende TLS Dynamic Records Patch an"
-    if ! patch -p1 <"$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch"; then
-      echo "⚠️ TLS Dynamic Records Patch ist fehlgeschlagen, mache trotzdem weiter"
-    fi
+    apply_patch_file "$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" optional
   else
     echo "⚠️ TLS Dynamic Records Patch nicht gefunden, überspringe"
   fi
@@ -839,7 +811,6 @@ step_apply_patches() {
     return 0
   fi
 
-  # 🔁 Patch-Keys aus Config (mit ensure_patch_config)
   if [[ -z "${PATCH_KEYS:-}" ]]; then
     load_patch_keys_from_config
   else
@@ -869,10 +840,8 @@ step_apply_patches() {
     local chosen="${candidates[-1]}"
     echo "==> Wähle Patch: $(basename "$chosen")"
 
-    if ! patch -p1 <"$chosen"; then
-      echo "❌ Patch fehlgeschlagen: $(basename "$chosen") – fahre mit den anderen fort"
+    if ! apply_patch_file "$chosen" optional; then
       failed+=("$key (apply failed)")
-      continue
     fi
   done
 
@@ -883,7 +852,6 @@ step_apply_patches() {
     echo "✅ Alle aus Config gewünschten Patches wurden erfolgreich angewendet"
   fi
 }
-
 
 # ==========================================================
 # 5) Environment & ./auto/configure
@@ -930,7 +898,7 @@ step_configure_nginx() {
     --with-file-aio \
     --with-zlib=objs/lib/zlib \
     --with-openssl=objs/lib/openssl \
-    --with-openssl-opt="no-shared enable-tls1_2 enable-tls1_3 enable-cmp enable-cms enable-ts enable-rfc3779 enable-sm2 enable-sm3 enable-sm4 enable-srtp enable-srp enable-psk enable-fips enable-ktls enable-ec_nistp_64_gcc_128 enable-quic enable-fips-securitychecks enable-fips-post enable-tfo enable-zlib" \
+    --with-openssl-opt="no-shared enable-tls1_2 enable-tls1_3 enable-cmp enable-cms enable-ts enable-rfc3779 enable-sm2 enable-sm3 enable-sm4 enable-srtp enable-srp enable-psk enable-fips enable-ktls enable-quic enable-fips-securitychecks enable-fips-post enable-tfo enable-zlib" \
     --with-pcre-jit \
     --with-stream \
     --with-stream_ssl_module \
@@ -989,9 +957,6 @@ step_configure_nginx() {
     # --add-dynamic-module=objs/lib/nginx-otel \
     # --with-http_perl_module \
 
-  # ==========================================================
-  # 🔍 LINKER-DIAGNOSE (nur Logging, kein Abbruch)
-  # ==========================================================
   echo "=================================================="
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
   echo "==> (Aus objs/Makefile extrahiert)"
@@ -1039,17 +1004,14 @@ step_build_nginx() {
   echo "  LUAJIT_INC = $LUAJIT_INC"
   echo "  LIB_MODSECURITY = $LIB_MODSECURITY"
   ls -R "$LUAJIT_PREFIX" || echo "WARNUNG: LuaJIT-Prefix-Verzeichnis nicht gefunden"
-  
+
   echo "==> Baue Nginx (verbose, damit Linker-Zeile sichtbar ist)"
   echo "==> Befehl: make -j$(nproc) V=1"
 
-  # V=1 -> alle Compile- und Link-Kommandos werden ausgegeben
-  # Wir loggen zusätzlich in eine Datei für spätere Analyse
-  make  V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
+  make V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
 
   echo "==> Build-Log (mit Linker-Zeile) gespeichert in: $BUILD_INFO_DIR/nginx-make-V1.log"
 }
-
 
 # ==========================================================
 # Step: Nginx installieren
@@ -1086,18 +1048,16 @@ step_openappsec_attachment_all() {
   local name="openappsec-attachment"
   local url sha
 
-  # --- deps.lock auslesen ---
   url="$(deps_get "$name" url)"
   sha="$(deps_get "$name" sha)"
 
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
     echo "   (Beispiel – TABs, keine Spaces):" >&2
-    echo "   git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	<commit-sha>" >&2
+    echo "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>" >&2
     exit 1
   fi
 
-  # --- Repo klonen ins WORKDIR ---
   cd "$WORKDIR"
   rm -rf openappsec-attachment
   echo "==> Klone $name ($url)"
@@ -1109,7 +1069,6 @@ step_openappsec_attachment_all() {
   local ATTACH_DIR="$WORKDIR/openappsec-attachment"
   echo "📂 Repo bereit: $ATTACH_DIR"
 
-   # --- eigenen nginx-Source andocken ---
   local NGINX_SRC_PATH="$WORKDIR/nginx"
 
   if [[ ! -d "$NGINX_SRC_PATH" ]]; then
@@ -1126,21 +1085,14 @@ step_openappsec_attachment_all() {
     sudo ln -s "$NGINX_SRC_PATH" /src/nginx
   fi
 
-  # ======================================================
-  # CMake-Fixes direkt im Repo statt mit attachment.patch
-  # ======================================================
-
-  # 1) Top-Level CMake: nur core + attachments bauen
   local ROOT_CMAKE="$ATTACH_DIR/CMakeLists.txt"
   if [[ -f "$ROOT_CMAKE" ]]; then
     echo "==> Passe CMakeLists.txt (Top-Level) an"
-    # evtl. alte add_subdirectory-Zeilen entfernen
     sed -i '/add_subdirectory(docker)/d'          "$ROOT_CMAKE"
     sed -i '/add_subdirectory(nodes)/d'           "$ROOT_CMAKE"
     sed -i '/add_subdirectory(shmem_ipc_2)/d'     "$ROOT_CMAKE"
     sed -i '/add_subdirectory(nano_attachment)/d' "$ROOT_CMAKE"
 
-    # sicherstellen, dass core + attachments drin sind
     if ! grep -q 'add_subdirectory(core)' "$ROOT_CMAKE"; then
       echo 'add_subdirectory(core)' >> "$ROOT_CMAKE"
     fi
@@ -1151,21 +1103,16 @@ step_openappsec_attachment_all() {
     echo "⚠️ $ROOT_CMAKE nicht gefunden – überspringe Top-Level-Anpassung"
   fi
 
-  # 2) NGINX-Module-CMake auf unseren eigenen /src/nginx mappen
   local NGX_CMAKE="$ATTACH_DIR/attachments/nginx/ngx_module/CMakeLists.txt"
   if [[ -f "$NGX_CMAKE" ]]; then
     echo "==> Passe attachments/nginx/ngx_module/CMakeLists.txt an"
 
-    # Fester, schlanker Include-Satz inkl. generierter Header aus /src/nginx/objs
     sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/event/quic" "/src/nginx/src/http" "/src/nginx/src/http/v2" "/src/nginx/src/http/v3" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix" "/src/nginx/objs")#g' "$NGX_CMAKE"
-    # READ_COMPILE_FLAGS(...) → wir ignorieren die aus nginx.ver kommenden Flags
     sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$NGX_CMAKE"
   else
     echo "⚠️ $NGX_CMAKE nicht gefunden – nginx-Modul-CMake wird nicht angepasst"
   fi
 
-
-  # --- Installationspfade ---
   local NGINX_BIN="$PREFIX/nginx"
   local NGINX_MODULES_DIR="$PREFIX/modules"
 
@@ -1176,7 +1123,6 @@ step_openappsec_attachment_all() {
     exit 1
   fi
 
-  # --- Build starten ---
   cd "$ATTACH_DIR"
 
   echo "==> CMake konfigurieren"
@@ -1187,7 +1133,6 @@ step_openappsec_attachment_all() {
   jobs="$(nproc 2>/dev/null || echo 2)"
   make install -j"$jobs"
 
-  # --- Dateien installieren ---
   echo "==> Kopiere runtime-Libraries nach /usr/lib"
 
   sudo cp build_out/lib/libosrc_shmem_ipc*.so            /usr/lib/ 2>/dev/null || true
@@ -1196,7 +1141,6 @@ step_openappsec_attachment_all() {
   sudo cp build_out/lib/libosrc_nginx_attachment_util*.so /usr/lib/ 2>/dev/null || true
   sudo cp build_out/lib/libnano_attachment*.so           /usr/lib/ 2>/dev/null || true
   sudo cp build_out/lib/libnano_attachment_util*.so      /usr/lib/ 2>/dev/null || true
-
 
   echo "==> Kopiere Modul nach $NGINX_MODULES_DIR"
   sudo mkdir -p "$NGINX_MODULES_DIR"
@@ -1214,7 +1158,6 @@ step_openappsec_attachment_all() {
 # ==========================================================
 cmd="${1:-all}"
 
-# deps.lock sicherstellen (für alles außer reines rust-setup)
 case "$cmd" in
   rust) ;;  # darf ohne deps.lock laufen
   *) ensure_deps_lock ;;
@@ -1235,9 +1178,6 @@ case "$cmd" in
     ;;
   modules-deps)
     step_modules_deps
-    ;;
-  brotli-otel)
-    step_brotli_otel
     ;;
   patches)
     step_apply_patches
@@ -1276,7 +1216,7 @@ case "$cmd" in
     ;;
   *)
     echo "Unbekannter Befehl: $cmd"
-    echo "Benutzung: $0 [all|rust|luajit|modsecurity|openresty-patches|modules-deps|brotli-otel|patches|configure|build-nginx|install-nginx|install-lua-resty|write-repo-versions]"
+    echo "Benutzung: $0 [all|rust|luajit|modsecurity|openresty-patches|modules-deps|patches|configure|build-nginx|install-nginx|install-lua-resty|write-repo-versions|openappsec]"
     exit 1
     ;;
 esac
