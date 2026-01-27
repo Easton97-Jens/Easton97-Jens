@@ -205,14 +205,15 @@ write_repo_versions() {
 
 verify_deps_lock_sha() {
   local file="$1"
+  local sha_file="$2"
 
-  if [[ ! -f "$DEPS_LOCK_SHA256_FILE" ]]; then
-    echo "⚠️ SHA256-Datei fehlt: $DEPS_LOCK_SHA256_FILE (Skip)"
+  if [[ ! -f "$sha_file" ]]; then
+    echo "⚠️ SHA256-Datei fehlt: $sha_file (Skip)"
     return 0
   fi
 
   local expected got
-  expected="$(tr -d ' \t\r\n' < "$DEPS_LOCK_SHA256_FILE")"
+  expected="$(tr -d ' \t\r\n' < "$sha_file")"
   got="$(sha256sum "$file" | awk '{print $1}')"
 
   echo "==> Prüfe SHA256 von deps.lock"
@@ -280,10 +281,15 @@ resolve_deps_file() {
 
 ensure_deps_lock() {
   local use_remote="false"
+  local deps_lock_source="local"
+  local deps_lock_sha_file="$DEPS_LOCK_SHA256_FILE"
 
   if [[ "${REMOTE_DEPS:-0}" == "1" || ! -f "$DEPS_LOCK_FILE" ]]; then
     use_remote="true"
+    deps_lock_source="remote"
   fi
+
+  echo "==> deps.lock Quelle: $deps_lock_source"
 
   if [[ "$use_remote" == "true" ]]; then
     ensure_token_if_needed
@@ -295,21 +301,21 @@ ensure_deps_lock() {
     local target_sha="$target_dir/deps.lock.sha256"
     mkdir -p "$target_dir"
 
-    echo "==> deps.lock Quelle: remote ($DEPS_LOCK_URL)"
+    echo "==> deps.lock URL: $DEPS_LOCK_URL"
     http_get "$DEPS_LOCK_URL" "$target_file" "$token"
 
     echo "==> Versuche deps.lock.sha256 zu laden: $DEPS_LOCK_SHA256_URL"
     if http_get_optional "$DEPS_LOCK_SHA256_URL" "$target_sha" "$token"; then
-      DEPS_LOCK_SHA256_FILE="$target_sha"
-      echo "==> Verwende remote SHA256-Datei: $DEPS_LOCK_SHA256_FILE"
+      deps_lock_sha_file="$target_sha"
+      echo "==> Verwende remote SHA256-Datei: $deps_lock_sha_file"
     else
       echo "::warning::Remote SHA256 nicht verfügbar, Skip verification (${DEPS_LOCK_SHA256_URL})"
-      DEPS_LOCK_SHA256_FILE="$target_sha"
+      deps_lock_sha_file="$target_sha"
     fi
 
     DEPS_LOCK="$target_file"
   else
-    echo "==> deps.lock Quelle: lokal ($DEPS_LOCK_FILE)"
+    echo "==> deps.lock Pfad: $DEPS_LOCK_FILE"
     DEPS_LOCK="$DEPS_LOCK_FILE"
   fi
 
@@ -318,8 +324,8 @@ ensure_deps_lock() {
     exit 1
   fi
 
-  echo "==> deps.lock SHA256-Datei: $DEPS_LOCK_SHA256_FILE"
-  verify_deps_lock_sha "$DEPS_LOCK"
+  echo "==> deps.lock SHA256-Datei: $deps_lock_sha_file"
+  verify_deps_lock_sha "$DEPS_LOCK" "$deps_lock_sha_file"
 }
 
 ensure_patches_conf() {
