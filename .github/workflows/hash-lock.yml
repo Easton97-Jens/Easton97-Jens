@@ -5,10 +5,7 @@ on:
     branches:
       - main
     paths:
-      - .deps/nginx-patches.conf
       - .deps/**
-    paths-ignore:
-      - '**/*.sha256'
   workflow_dispatch:
 
 permissions:
@@ -18,20 +15,58 @@ jobs:
   hash-lock:
     runs-on: ubuntu-latest
     env:
-      FILES: "nginx-patches.conf"
+      FILES: ".deps/nginx-patches.conf"
       GLOBS: ""
       HASH_ALGO: "sha256"
       HASH_SUFFIX: ".sha256"
       DRY_RUN: "false"
       AUTO_UPDATE: "true"
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: true
           fetch-depth: 0
 
+      - name: Skip if only .sha256 files changed
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+
+          # New branch / first push edge-case
+          if [[ "${BEFORE}" == "0000000000000000000000000000000000000000" ]]; then
+            echo "No valid BEFORE SHA (first push). Continue."
+            exit 0
+          fi
+
+          mapfile -t changed < <(git diff --name-only "${BEFORE}" "${AFTER}" || true)
+
+          if [[ ${#changed[@]} -eq 0 ]]; then
+            echo "No changed files detected. Continue."
+            exit 0
+          fi
+
+          non_hash=()
+          for f in "${changed[@]}"; do
+            if [[ ! "${f}" =~ \.sha256$ ]]; then
+              non_hash+=("${f}")
+            fi
+          done
+
+          if [[ ${#non_hash[@]} -eq 0 ]]; then
+            echo "Only *.sha256 files changed; skipping workflow."
+            echo "SKIP_HASH_LOCK=true" >> "$GITHUB_ENV"
+          else
+            echo "Non-hash changes detected:"
+            printf ' - %s\n' "${non_hash[@]}"
+          fi
+
       - name: Generate and validate hashes
+        if: env.SKIP_HASH_LOCK != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -96,8 +131,8 @@ jobs:
                 fi
               fi
             fi
-            printf '%s\n' "${line}" > "${hash_file}"
 
+            printf '%s\n' "${line}" > "${hash_file}"
             echo "${line}"
           done
 
@@ -107,7 +142,7 @@ jobs:
           fi
 
       - name: Commit and push updates
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && env.SKIP_HASH_LOCK != 'true'
         shell: bash
         run: |
           set -euo pipefail
