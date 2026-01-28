@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
+_Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -132,7 +132,7 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 - 🔢 Local HEAD: `c70457482c4223b6fd9adc3caa6a302163e6030d`
 - 🏷️ Local describe: `release-1.29.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `cb9252ae6537d8c24addcf0822267804fc73db43`
+- ☁️ Remote HEAD: `349c72e8588c9b6f36f69b7789b3c7aac7a1bbdc`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.4` (Commit `c70457482c4223b6fd9adc3caa6a302163e6030d`)
 - 📌 Tag-Status: **Up to date**
@@ -189,17 +189,17 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openssl`
-- 🔢 Local HEAD: `c1eeb9406b6142148f267594197d853403d10208`
-- 🏷️ Local describe: `openssl-3.5.4`
+- 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
+- 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `9ae1002d426ab34081fc2ee8cb3314a4456c453a`
+- ☁️ Remote HEAD: `c91cf3a52f2c12e114bec6b78a4f4085fc40e94c`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `openssl-3.6.0` (2025-10-01T12:18:39Z)
-- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.0>
+- 🚀 Neuester Release (GitHub): `openssl-3.6.1` (2026-01-27T13:52:16Z)
+- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.1>
 - 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:openssl-3.5.4`
+- 📌 Gewünschter Pin: `tag:openssl-3.5.5`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `f1fa26fba0d0a96e8c6c033eb02f7329db7a74cf`
-- 🏷️ Local describe: `0.9.5-3-gf1fa26fb`
+- 🔢 Local HEAD: `cce5a162381c5d38fe3f8382b1acc8434ec08984`
+- 🏷️ Local describe: `0.9.5-5-gcce5a162`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `f1fa26fba0d0a96e8c6c033eb02f7329db7a74cf`
+- ☁️ Remote HEAD: `cce5a162381c5d38fe3f8382b1acc8434ec08984`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.5` (Commit `b9ac319d8bfa696e3943bebbe494e8e723952bdf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `9adcda605ed667de5114339b348450261d9f8acc`
-- 🏷️ Local describe: `v1.2.0rc-13-g9adcda6`
+- 🔢 Local HEAD: `2c22681403023190d41bd9b2430745bc8bc35fe3`
+- 🏷️ Local describe: `v1.2.0rc-34-g2c22681`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `9adcda605ed667de5114339b348450261d9f8acc`
+- ☁️ Remote HEAD: `2c22681403023190d41bd9b2430745bc8bc35fe3`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -753,7 +753,7 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 - 🔢 Local HEAD: `f6269baa605d31859f28770e01a24e3677e5f82c`
 - 🏷️ Local describe: `release-1.24.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `57bff79627ed0d890daeab7591d3084aef3bcbd7`
+- ☁️ Remote HEAD: `daa016e3e4304b8cee26e8699fb14890b30beb10`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
 - 📌 Tag-Status: **Up to date**
@@ -773,7 +773,7 @@ _Automatisch erzeugt: 2026-01-26 04:19:31 UTC_
 - 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
 - 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `11de26d117bf969fff7b343c0cd5b5fe7b636134`
+- ☁️ Remote HEAD: `e173b36cd1a7513c24e958a90c03b7e9e68015df`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.67.0` (Commit `bee13c3051b4cdc568d4c358660aeeb734157804`)
 - 📌 Tag-Status: **UPDATE verfügbar**
