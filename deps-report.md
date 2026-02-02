@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
+_Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -69,13 +69,13 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`
-- 🏷️ Local describe: `v1.29.2.1`
+- 🔢 Local HEAD: `fe04bbe3f56a719160f5146cf97f0deb7e2cb65e`
+- 🏷️ Local describe: `v1.29.2.1-1-gfe04bbe`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`
+- ☁️ Remote HEAD: `fe04bbe3f56a719160f5146cf97f0deb7e2cb65e`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.29.2.1` (Commit `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `v1.27.1.2` (2025-10-08T02:41:57Z)
 - 🔗 Release-URL: <https://github.com/openresty/openresty/releases/tag/v1.27.1.2>
 - 📦 Release-Status: **Up to date**
@@ -109,10 +109,10 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
-- 🔢 Local HEAD: `ccdd3299da29f6e0148192c7d2b4f11c9b553b7a`
-- 🏷️ Local describe: `v2.1-20260114`
+- 🔢 Local HEAD: `8bb614a504cef58c6495abff466b60b656d1186d`
+- 🏷️ Local describe: `v2.1-20260114-2-g8bb614a5`
 - 🌿 Default branch: `v2.1-agentzh`
-- ☁️ Remote HEAD: `ccdd3299da29f6e0148192c7d2b4f11c9b553b7a`
+- ☁️ Remote HEAD: `8bb614a504cef58c6495abff466b60b656d1186d`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v2.1.0-beta3` (Commit `8271c643c21d1b2f344e339f559f2de6f3663191`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -132,7 +132,7 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 - 🔢 Local HEAD: `c70457482c4223b6fd9adc3caa6a302163e6030d`
 - 🏷️ Local describe: `release-1.29.4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `349c72e8588c9b6f36f69b7789b3c7aac7a1bbdc`
+- ☁️ Remote HEAD: `3afd85e4b5cbb0c49608b04e06ea7b5ef97b3308`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.4` (Commit `c70457482c4223b6fd9adc3caa6a302163e6030d`)
 - 📌 Tag-Status: **Up to date**
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `c91cf3a52f2c12e114bec6b78a4f4085fc40e94c`
+- ☁️ Remote HEAD: `de67b7cce91ebd2747059d793a89baa3e343a11e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `2c22681403023190d41bd9b2430745bc8bc35fe3`
-- 🏷️ Local describe: `v1.2.0rc-34-g2c22681`
+- 🔢 Local HEAD: `e04746dce9ce1069cdc336138a3422063d74cc6d`
+- 🏷️ Local describe: `v1.2.0rc-35-ge04746d`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2c22681403023190d41bd9b2430745bc8bc35fe3`
+- ☁️ Remote HEAD: `e04746dce9ce1069cdc336138a3422063d74cc6d`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -636,7 +636,7 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `9a45a9f3438b5859248f586ff6cda0dadee6f91e`
+- ☁️ Remote HEAD: `2dba2db4549ffaf2bfd5860f723fbdf85d1e7d5a`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -773,7 +773,7 @@ _Automatisch erzeugt: 2026-01-28 08:20:44 UTC_
 - 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
 - 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `e173b36cd1a7513c24e958a90c03b7e9e68015df`
+- ☁️ Remote HEAD: `626ec5361484db5dbbf53e77601fc2c3e18f9d0e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.67.0` (Commit `bee13c3051b4cdc568d4c358660aeeb734157804`)
 - 📌 Tag-Status: **UPDATE verfügbar**
