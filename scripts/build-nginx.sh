@@ -648,8 +648,8 @@ step_openresty_patches() {
   echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
   cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
 
-  if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" ]]; then
-    cp "$SRC_BASE/openresty/patches/openssl-3.5.4-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
+  if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.5-sess_set_get_cb_yield.patch" ]]; then
+    cp "$SRC_BASE/openresty/patches/openssl-3.5.5-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
   fi
 
   echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
@@ -766,7 +766,7 @@ step_modules_deps() {
 
   echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
   cd openssl
-  apply_patch "$PATCH_DIR/openssl-3.5.4-sess_set_get_cb_yield.patch" required
+  apply_patch "$PATCH_DIR/openssl-3.5.5-sess_set_get_cb_yield.patch" required
 
   cd "$WORKDIR/nginx"
 }
