@@ -6,8 +6,8 @@ GIT	lua-cjson	https://github.com/openresty/lua-cjson.git	ea05d06f5a56d94d423fc69
 GIT	nginx-module-stream-sts	https://github.com/vozlt/nginx-module-stream-sts.git	a60cd2fc2bdd689b8b4e12abcf71f7cf5018424a
 GIT	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	13b40382077ad1747d76f97c8ae172ee38b0b5c7
 GIT	lua-resty-string	https://github.com/openresty/lua-resty-string.git	046c2c596121e584c7e0a0db7458d8066eedf383
-GIT	openssl	https://github.com/openssl/openssl.git	c1eeb9406b6142148f267594197d853403d10208
-GIT	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	9adcda605ed667de5114339b348450261d9f8acc
+GIT	openssl	https://github.com/openssl/openssl.git	67b5686b4419b4cb8caa502711c41815f5279751
+GIT	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	e04746dce9ce1069cdc336138a3422063d74cc6d
 GIT	nginx-module-sts	https://github.com/vozlt/nginx-module-sts.git	3c10d42f8c3f78b6310906eab5c8e066ee753330
 GIT	lua-resty-core	https://github.com/openresty/lua-resty-core.git	768ce9631dd91f864ba454af9615a81847c3230c
 GIT	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	bd44d16302273052d6005d7bdb55f74e23813de3
@@ -16,7 +16,7 @@ GIT	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	3da
 GIT	lua-resty-lrucache	https://github.com/openresty/lua-resty-lrucache.git	0bb1eff11d248ad22026b935b28453ec7f1b27c5
 GIT	nginx-fips-check-module	https://github.com/ogarrett/nginx-fips-check-module.git	6cb427031b7d988a34ffaf20552eb38d46439da5
 GIT	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	f510eb561ce7c9b7e30fe5897a668bf0c744f803
-GIT	njs	https://github.com/nginx/njs.git	f1fa26fba0d0a96e8c6c033eb02f7329db7a74cf
+GIT	njs	https://github.com/nginx/njs.git	cce5a162381c5d38fe3f8382b1acc8434ec08984
 GIT	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	0e77f38d0ddf1ee3445024a8d875413418636245
 GIT	pcre2-src	https://github.com/PCRE2Project/pcre2.git	f454e231fe5006dd7ff8f4693fd2b8eb94333429
 GIT	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	445df24ef3781e488cee3dfe8a1e111997fc1dfe
@@ -32,7 +32,7 @@ GIT	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	fabf64e
 GIT	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	37d319fd39358d76e5ddbb86b6bb7aa09043011d
 GIT	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	6c7719d0ba32e00b563ec70bd43dad11960fa9c4
 GIT	pcre	https://github.com/PCRE2Project/pcre2.git	f454e231fe5006dd7ff8f4693fd2b8eb94333429
-GIT	luajit2	https://github.com/openresty/luajit2.git	ccdd3299da29f6e0148192c7d2b4f11c9b553b7a
-GIT	openresty	https://github.com/openresty/openresty.git	ad85d73f5bfa1a6ce0a83b4f947fefc638050a64
+GIT	luajit2	https://github.com/openresty/luajit2.git	8bb614a504cef58c6495abff466b60b656d1186d
+GIT	openresty	https://github.com/openresty/openresty.git	fe04bbe3f56a719160f5146cf97f0deb7e2cb65e
 GIT	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	64d43d431dffaf3e25b61202859dd29864555aa0
 TARBALL	zlib	https://zlib.net	1.3.1
