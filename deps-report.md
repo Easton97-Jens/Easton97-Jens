@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
+_Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -129,17 +129,17 @@ _Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `c70457482c4223b6fd9adc3caa6a302163e6030d`
-- 🏷️ Local describe: `release-1.29.4`
+- 🔢 Local HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
+- 🏷️ Local describe: `release-1.29.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3afd85e4b5cbb0c49608b04e06ea7b5ef97b3308`
-- 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `release-1.29.4` (Commit `c70457482c4223b6fd9adc3caa6a302163e6030d`)
+- ☁️ Remote HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `release-1.29.5` (Commit `1f57d8dc9d386b46ba7e156e25345b70843e7f55`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `release-1.29.4` (2025-12-09T21:10:57Z)
-- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.29.4>
+- 🚀 Neuester Release (GitHub): `release-1.29.5` (2026-02-04T18:07:16Z)
+- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.29.5>
 - 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:release-1.29.4`
+- 📌 Gewünschter Pin: `tag:release-1.29.5`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -152,7 +152,7 @@ _Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `7a33b226fe0dc243cbed47fcbe49025ec4aea125`
+- ☁️ Remote HEAD: `13a5b9bf5c1d6aef47de1b1fc5b9ed57502fa568`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `de67b7cce91ebd2747059d793a89baa3e343a11e`
+- ☁️ Remote HEAD: `7c75acfedc2cc2f4d5973a7e8c2a4aca55abb8db`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -753,7 +753,7 @@ _Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 - 🔢 Local HEAD: `f6269baa605d31859f28770e01a24e3677e5f82c`
 - 🏷️ Local describe: `release-1.24.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `daa016e3e4304b8cee26e8699fb14890b30beb10`
+- ☁️ Remote HEAD: `567c70dadacb22e0b374de5db7039853fe9bcba9`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
 - 📌 Tag-Status: **Up to date**
@@ -773,7 +773,7 @@ _Automatisch erzeugt: 2026-02-02 05:01:10 UTC_
 - 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
 - 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `626ec5361484db5dbbf53e77601fc2c3e18f9d0e`
+- ☁️ Remote HEAD: `c74fef589e82aec138f598bdb43b988e29364d96`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.67.0` (Commit `bee13c3051b4cdc568d4c358660aeeb734157804`)
 - 📌 Tag-Status: **UPDATE verfügbar**
