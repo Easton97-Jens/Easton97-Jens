@@ -929,7 +929,7 @@ step_configure_nginx() {
     --add-module=objs/lib/xss-nginx-module \
     --add-module=objs/lib/nginx-ntlm-module \
     --add-module=objs/lib/nginx-acme \
-    --add-module=objs/lib/stream-lua-nginx-module
+    --add-module=objs/lib/stream-lua-nginx-module \
     --add-module=objs/lib/ngx_http_unzstd_filter_module
 
   echo "=================================================="
