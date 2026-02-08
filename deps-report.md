@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
+_Automatisch erzeugt: 2026-02-08 19:25:22 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -32,6 +32,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - `nginx-module-stream-sts`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngx_waf`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `zstd-nginx-module`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `ngx_http_unzstd_filter_module`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngx_unbrotli`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `nginx-auth-ldap`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `nginx-acme`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -40,7 +41,6 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `openappsec-attachment`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ## 📁 Git-Repositories
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `7c75acfedc2cc2f4d5973a7e8c2a4aca55abb8db`
+- ☁️ Remote HEAD: `c38481a84460cdc9fa9036cd2dd1538a82f21bda`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `cce5a162381c5d38fe3f8382b1acc8434ec08984`
-- 🏷️ Local describe: `0.9.5-5-gcce5a162`
+- 🔢 Local HEAD: `0b9cf986aa87b7f17f274e615904351ac065051f`
+- 🏷️ Local describe: `0.9.5-12-g0b9cf986`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `cce5a162381c5d38fe3f8382b1acc8434ec08984`
+- ☁️ Remote HEAD: `0b9cf986aa87b7f17f274e615904351ac065051f`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.5` (Commit `b9ac319d8bfa696e3943bebbe494e8e723952bdf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `e04746dce9ce1069cdc336138a3422063d74cc6d`
-- 🏷️ Local describe: `v1.2.0rc-35-ge04746d`
+- 🔢 Local HEAD: `66965670999e663cc7cfe1b2c4089b8825a53202`
+- 🏷️ Local describe: `v1.2.0rc-36-g6696567`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `e04746dce9ce1069cdc336138a3422063d74cc6d`
+- ☁️ Remote HEAD: `66965670999e663cc7cfe1b2c4089b8825a53202`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -309,7 +309,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔢 Local HEAD: `a1ec138e98801400832fee6030120777bf9bb435`
 - 🏷️ Local describe: `v0.10.29`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1e6a526c637536b62bba1ff8c44ecaaa9e074df0`
+- ☁️ Remote HEAD: `0b14a043b5b77b77b0b461aacde017ae4ead980f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.29rc3` (Commit `9d930a7c2bfafe34b14b6664cdb5b5eabfcd372d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -325,10 +325,10 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 
 - 🌐 URL: `https://github.com/SpiderLabs/ModSecurity-nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity-nginx`
-- 🔢 Local HEAD: `b94f2d3310e75bef53f30e799b595918bb7d6e16`
-- 🏷️ Local describe: `v1.0.4-8-gb94f2d3`
+- 🔢 Local HEAD: `e6a568a391f6501a911cee29f46f13e855a937b5`
+- 🏷️ Local describe: `v1.0.4-9-ge6a568a`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `b94f2d3310e75bef53f30e799b595918bb7d6e16`
+- ☁️ Remote HEAD: `e6a568a391f6501a911cee29f46f13e855a937b5`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.0.4` (Commit `3f4b57df10ce43b1f1c722141f7621dc64838be8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -347,7 +347,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔢 Local HEAD: `768ce9631dd91f864ba454af9615a81847c3230c`
 - 🏷️ Local describe: `v0.1.32`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `856d4068c8752ecbd6164e2afa86084ba03ba95d`
+- ☁️ Remote HEAD: `5a8c479311b4df63c6b1486112945f436dac92d7`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.32rc2` (Commit `5eb0d372693a13581731a0651d8ddeda32cb9bc5`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -459,10 +459,10 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `37d319fd39358d76e5ddbb86b6bb7aa09043011d`
-- 🏷️ Local describe: `v0.2.5-2-g37d319f`
+- 🔢 Local HEAD: `26f481b456f9d8c6a865f00045da54ac30208304`
+- 🏷️ Local describe: `v0.2.5-10-g26f481b`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `37d319fd39358d76e5ddbb86b6bb7aa09043011d`
+- ☁️ Remote HEAD: `26f481b456f9d8c6a865f00045da54ac30208304`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.5` (Commit `b2a036ab6c1ffd5615f9ea57d6710287590735cd`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -590,6 +590,25 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
+### `ngx_http_unzstd_filter_module`
+
+- 🌐 URL: `https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_http_unzstd_filter_module`
+- 🔢 Local HEAD: `879ca26c70029ef094a4628cda90ac0b0f44c8e0`
+- 🏷️ Local describe: `879ca26`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `879ca26c70029ef094a4628cda90ac0b0f44c8e0`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `(keine Tags)` (Commit `-`)
+- 📌 Tag-Status: **nicht bestimmbar**
+- 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
+- 📦 Release-Status: **nicht bestimmbar**
+- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
 ### `ngx_unbrotli`
 
 - 🌐 URL: `https://github.com/dvershinin/ngx_unbrotli.git`
@@ -636,7 +655,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `2dba2db4549ffaf2bfd5860f723fbdf85d1e7d5a`
+- ☁️ Remote HEAD: `0a68a6d83ebbe7346b47ea5678ec3a508400ed1e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -746,26 +765,6 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔐 Security (OSV.dev, aktueller Commit):
   - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
-### `unbound`
-
-- 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
-- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
-- 🔢 Local HEAD: `f6269baa605d31859f28770e01a24e3677e5f82c`
-- 🏷️ Local describe: `release-1.24.2`
-- 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `567c70dadacb22e0b374de5db7039853fe9bcba9`
-- 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
-- 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `release-1.24.2` (2025-11-26T11:22:30Z)
-- 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.24.2>
-- 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:release-1.24.2`
-- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
-
-- 🔐 Security (OSV.dev, aktueller Commit):
-  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-
 ### `aws-lc`
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
@@ -773,7 +772,7 @@ _Automatisch erzeugt: 2026-02-05 05:23:34 UTC_
 - 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
 - 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `c74fef589e82aec138f598bdb43b988e29364d96`
+- ☁️ Remote HEAD: `830d7041abe16663854651065477d253196a53c7`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.67.0` (Commit `bee13c3051b4cdc568d4c358660aeeb734157804`)
 - 📌 Tag-Status: **UPDATE verfügbar**
