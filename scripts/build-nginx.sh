@@ -718,7 +718,8 @@ step_modules_deps() {
   clone_pinned "lua-cjson"                       "lua-cjson"
   clone_pinned "lua-resty-string"                "lua-resty-string"
   clone_pinned "lua-resty-openidc"               "lua-resty-openidc"
-
+  clone_pinned "ngx_http_unzstd_filter_module"    "ngx_http_unzstd_filter_module"
+     
   clone_pinned "pcre2" "pcre2-src"
   echo "==> Stelle PCRE2 unter ./pcre bereit (Source-Layout wie bisher)"
   rm -rf pcre
@@ -929,6 +930,7 @@ step_configure_nginx() {
     --add-module=objs/lib/nginx-ntlm-module \
     --add-module=objs/lib/nginx-acme \
     --add-module=objs/lib/stream-lua-nginx-module
+    --add-module=objs/lib/ngx_http_unzstd_filter_module
 
   echo "=================================================="
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
