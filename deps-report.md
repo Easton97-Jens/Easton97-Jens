@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
+_Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -89,10 +89,10 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `5ed6c9eca9343e87b71b954844a1ae5619048737`
-- 🏷️ Local describe: `v3.0.14-167-g5ed6c9ec`
+- 🔢 Local HEAD: `5bdfcbf1fb676398bd9042b9b94adfd1b878c719`
+- 🏷️ Local describe: `v3.0.14-178-g5bdfcbf1`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `5ed6c9eca9343e87b71b954844a1ae5619048737`
+- ☁️ Remote HEAD: `5bdfcbf1fb676398bd9042b9b94adfd1b878c719`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v3.0.14` (Commit `a555e5a44573e50f04ad997b3b24c214c42f8e29`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -132,7 +132,7 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 - 🔢 Local HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
 - 🏷️ Local describe: `release-1.29.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `bf0508fabfbfa2fa778edbf5b94d5c54a952156d`
+- ☁️ Remote HEAD: `ec714d52bd4914d52a113234c16e1855d9ac7dcf`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.5` (Commit `1f57d8dc9d386b46ba7e156e25345b70843e7f55`)
 - 📌 Tag-Status: **Up to date**
@@ -152,7 +152,7 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a3def8faad44fe4e35328339d8e34261d8509a06`
+- ☁️ Remote HEAD: `dbcf67bc52cdd4793127f8abcccf2c3b6e335756`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3eeae570e01ed7a9c293c2df7cff59ee01c65f74`
+- ☁️ Remote HEAD: `3be12549113b955a19a2bde5eed9a0b1649e2168`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `66965670999e663cc7cfe1b2c4089b8825a53202`
-- 🏷️ Local describe: `v1.2.0rc-36-g6696567`
+- 🔢 Local HEAD: `fb0650bb6c319671186cd423740515f2d7c506d9`
+- 🏷️ Local describe: `v1.2.0rc-37-gfb0650b`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `66965670999e663cc7cfe1b2c4089b8825a53202`
+- ☁️ Remote HEAD: `fb0650bb6c319671186cd423740515f2d7c506d9`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -459,10 +459,10 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `fa5e3f0c69dc709e777ba1bbeccc3a2e8a5c5adf`
-- 🏷️ Local describe: `v0.2.5-16-gfa5e3f0`
+- 🔢 Local HEAD: `1ca72290f5ea7017d75200a96a15cf545973eda7`
+- 🏷️ Local describe: `v0.2.5-18-g1ca7229`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `fa5e3f0c69dc709e777ba1bbeccc3a2e8a5c5adf`
+- ☁️ Remote HEAD: `1ca72290f5ea7017d75200a96a15cf545973eda7`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.5` (Commit `b2a036ab6c1ffd5615f9ea57d6710287590735cd`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -655,7 +655,7 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `3ea901746720f165e269e7225e61777c4e5b6129`
+- ☁️ Remote HEAD: `2101ceff1beb0ba4d27715ddb30657dd5bc8c546`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -772,12 +772,12 @@ _Automatisch erzeugt: 2026-02-16 05:02:34 UTC_
 - 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
 - 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `795b7508599f3a99e5cea2a9a47375e72ea4ef64`
+- ☁️ Remote HEAD: `062819084fcf9cb5bb02bd4389695d581a731ce0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v1.67.0` (Commit `bee13c3051b4cdc568d4c358660aeeb734157804`)
+- 🏷️ Neuester Tag (Git): `v1.68.0` (Commit `062819084fcf9cb5bb02bd4389695d581a731ce0`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v1.67.0` (2026-01-22T12:43:04Z)
-- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.67.0>
+- 🚀 Neuester Release (GitHub): `v1.68.0` (2026-02-20T17:44:16Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.68.0>
 - 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:AWS-LC-FIPS-3.1.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
