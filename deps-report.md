@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
+_Automatisch erzeugt: 2026-02-25 20:31:24 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -132,7 +132,7 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 - 🔢 Local HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
 - 🏷️ Local describe: `release-1.29.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ec714d52bd4914d52a113234c16e1855d9ac7dcf`
+- ☁️ Remote HEAD: `edb4d2ffa746ba30bcae90e9527d5512b3de2c5b`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.5` (Commit `1f57d8dc9d386b46ba7e156e25345b70843e7f55`)
 - 📌 Tag-Status: **Up to date**
@@ -192,7 +192,7 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3be12549113b955a19a2bde5eed9a0b1649e2168`
+- ☁️ Remote HEAD: `5971d32cfbf6ee34b0b4681ed693baddfe3573b4`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `1dbce7d937df3e43406f1e27986344df46d5066a`
-- 🏷️ Local describe: `0.9.5-13-g1dbce7d9`
+- 🔢 Local HEAD: `62881dc4afd5f6998dcc04205f1d51eee67121dc`
+- 🏷️ Local describe: `0.9.5-16-g62881dc4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1dbce7d937df3e43406f1e27986344df46d5066a`
+- ☁️ Remote HEAD: `62881dc4afd5f6998dcc04205f1d51eee67121dc`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.5` (Commit `b9ac319d8bfa696e3943bebbe494e8e723952bdf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -246,17 +246,18 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 
 ### `ngx-fancyindex`
 
-- 🌐 URL: `https://github.com/Zoey2936/ngx-fancyindex.git`
+- 🌐 URL: `https://github.com/aperezdc/ngx-fancyindex.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx-fancyindex`
-- 🔢 Local HEAD: `e4f9a969c944adae0abad76d74e458007b86b7f1`
-- 🏷️ Local describe: `v0.5.2-25-ge4f9a96`
+- 🔢 Local HEAD: `70311f239ec1e88ff79c669d126d08532ddb8554`
+- 🏷️ Local describe: `v0.6.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `e4f9a969c944adae0abad76d74e458007b86b7f1`
+- ☁️ Remote HEAD: `70311f239ec1e88ff79c669d126d08532ddb8554`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v0.5.2` (Commit `6cdffdb0af493b7c21eedba2f09d8486579f3922`)
-- 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
-- 📦 Release-Status: **nicht bestimmbar**
+- 🏷️ Neuester Tag (Git): `v0.6.0` (Commit `70311f239ec1e88ff79c669d126d08532ddb8554`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v0.6.0` (2026-02-23T23:42:48Z)
+- 🔗 Release-URL: <https://github.com/aperezdc/ngx-fancyindex/releases/tag/v0.6.0>
+- 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -459,10 +460,10 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `1ca72290f5ea7017d75200a96a15cf545973eda7`
-- 🏷️ Local describe: `v0.2.5-18-g1ca7229`
+- 🔢 Local HEAD: `d421ab031439d83eeb13901a37b57e90b67e330a`
+- 🏷️ Local describe: `v0.2.5-23-gd421ab0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1ca72290f5ea7017d75200a96a15cf545973eda7`
+- ☁️ Remote HEAD: `d421ab031439d83eeb13901a37b57e90b67e330a`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.5` (Commit `b2a036ab6c1ffd5615f9ea57d6710287590735cd`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -769,17 +770,17 @@ _Automatisch erzeugt: 2026-02-23 05:01:20 UTC_
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `ae0cd62f49db4c32b77cb8ed080013bfb44ed90d`
-- 🏷️ Local describe: `AWS-LC-FIPS-3.1.0`
+- 🔢 Local HEAD: `062819084fcf9cb5bb02bd4389695d581a731ce0`
+- 🏷️ Local describe: `v1.68.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `062819084fcf9cb5bb02bd4389695d581a731ce0`
+- ☁️ Remote HEAD: `c6d7b331ed864f257540337c390eb8ec9268e7d4`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.68.0` (Commit `062819084fcf9cb5bb02bd4389695d581a731ce0`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v1.68.0` (2026-02-20T17:44:16Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.68.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:AWS-LC-FIPS-3.1.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v1.68.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
