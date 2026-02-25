@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-02-25 20:31:24 UTC_
+_Automatisch erzeugt: 2026-02-25 20:49:39 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -42,6 +42,7 @@ _Automatisch erzeugt: 2026-02-25 20:31:24 UTC_
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `openappsec-attachment`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ## 📁 Git-Repositories
 
@@ -229,10 +230,10 @@ _Automatisch erzeugt: 2026-02-25 20:31:24 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `fb0650bb6c319671186cd423740515f2d7c506d9`
-- 🏷️ Local describe: `v1.2.0rc-37-gfb0650b`
+- 🔢 Local HEAD: `5916ed83dcc7dcdd272a6f59ce2edbde2981ab22`
+- 🏷️ Local describe: `v1.2.0rc-39-g5916ed8`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `fb0650bb6c319671186cd423740515f2d7c506d9`
+- ☁️ Remote HEAD: `5916ed83dcc7dcdd272a6f59ce2edbde2981ab22`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -781,6 +782,26 @@ _Automatisch erzeugt: 2026-02-25 20:31:24 UTC_
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.68.0>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: `tag:v1.68.0`
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `unbound`
+
+- 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
+- 🔢 Local HEAD: `bff3d762ff74ddb4b2fd899109c42f60f5100136`
+- 🏷️ Local describe: `release-1.24.2-123-gbff3d762`
+- 🌿 Default branch: `master`
+- ☁️ Remote HEAD: `bff3d762ff74ddb4b2fd899109c42f60f5100136`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `release-1.24.2` (2025-11-26T11:22:30Z)
+- 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.24.2>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):

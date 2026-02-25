@@ -24,7 +24,7 @@ git	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	com
 git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	6eb28d7452f6ce2e009cc25470aec091826503b3	# from:default-branch
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
 git	ngx-fancyindex	https://github.com/aperezdc/ngx-fancyindex.git	commit	70311f239ec1e88ff79c669d126d08532ddb8554	# from:default-branch
-git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	fb0650bb6c319671186cd423740515f2d7c506d9	# from:default-branch
+git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	5916ed83dcc7dcdd272a6f59ce2edbde2981ab22	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	aabb43ffd31ede1849d0a9657cc7767b4f76b71c	# from:default-branch
@@ -37,5 +37,6 @@ git	openresty	https://github.com/openresty/openresty.git	commit	0de3defb207c5557
 git	openssl	https://github.com/openssl/openssl.git	commit	67b5686b4419b4cb8caa502711c41815f5279751	# from:tag:openssl-3.5.5
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	cd2424192fd6c14054b14762bcbe39b6164322f6	# from:default-branch
+git	unbound	https://github.com/NLnetLabs/unbound.git	commit	bff3d762ff74ddb4b2fd899109c42f60f5100136	# from:default-branch
 git	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	commit	0e77f38d0ddf1ee3445024a8d875413418636245	# from:default-branch
 git	zstd-nginx-module	https://github.com/tokers/zstd-nginx-module.git	commit	057a7d339af1111d04b5a9ac5ae9b0250d17cd94	# from:default-branch
