@@ -727,36 +727,36 @@ step_modules_deps() {
   cp -a pcre2-src/. pcre/
 
   echo "==> Hole zlib Tarball"
-  rm -f zlib-1.3.1.tar.gz
+  rm -f zlib-1.3.2.tar.gz
 
-  ZLIB_URL="https://zlib.net/zlib-1.3.1.tar.gz"
+  ZLIB_URL="https://zlib.net/zlib-1.3.2.tar.gz"
 
-  http_get "$ZLIB_URL" zlib-1.3.1.tar.gz || {
+  http_get "$ZLIB_URL" zlib-1.3.2.tar.gz || {
     echo "❌ zlib Download fehlgeschlagen" >&2
     exit 1
   }
 
   if [[ -n "${ZLIB_SHA256:-}" ]]; then
     echo "==> Prüfe ZLIB_SHA256"
-    echo "${ZLIB_SHA256}  zlib-1.3.1.tar.gz" | sha256sum -c -
+    echo "${ZLIB_SHA256}  zlib-1.3.2.tar.gz" | sha256sum -c -
   fi
 
-  log_tarball "zlib" "https://zlib.net" "1.3.1"
+  log_tarball "zlib" "https://zlib.net" "1.3.2"
   echo "==> Entpacke zlib"
 
-  if [[ ! -f zlib-1.3.1.tar.gz ]]; then
-    echo "❌ zlib-1.3.1.tar.gz nicht gefunden – Abbruch" >&2
+  if [[ ! -f zlib-1.3.2.tar.gz ]]; then
+    echo "❌ zlib-1.3.2.tar.gz nicht gefunden – Abbruch" >&2
     exit 1
   fi
 
-  if ! tar -tzf zlib-1.3.1.tar.gz >/dev/null 2>&1; then
-    echo "❌ zlib-1.3.1.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
+  if ! tar -tzf zlib-1.3.2.tar.gz >/dev/null 2>&1; then
+    echo "❌ zlib-1.3.2.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
     exit 1
   fi
 
   rm -rf zlib
   mkdir -p zlib
-  tar --strip-components=1 -xzf zlib-1.3.1.tar.gz -C zlib
+  tar --strip-components=1 -xzf zlib-1.3.2.tar.gz -C zlib
 
   if [[ ! -f zlib/configure ]]; then
     echo "❌ zlib Entpacken fehlgeschlagen (configure nicht gefunden)" >&2
