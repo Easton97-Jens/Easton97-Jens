@@ -336,7 +336,7 @@ jobs:
 
       - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: nginx-ci-debug
           path: ${{ env.WORKDIR }}/ci
