@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
+_Automatisch erzeugt: 2026-03-09 04:56:22 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -70,10 +70,10 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `0de3defb207c5557f5be2fce7d6f1d696b637ede`
-- 🏷️ Local describe: `v1.29.2.1-2-g0de3def`
+- 🔢 Local HEAD: `2518f8ef63c365f8c2338deb6c68757993c8b398`
+- 🏷️ Local describe: `v1.29.2.1-3-g2518f8e`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `0de3defb207c5557f5be2fce7d6f1d696b637ede`
+- ☁️ Remote HEAD: `2518f8ef63c365f8c2338deb6c68757993c8b398`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.29.2.1` (Commit `ad85d73f5bfa1a6ce0a83b4f947fefc638050a64`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -90,10 +90,10 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `5bdfcbf1fb676398bd9042b9b94adfd1b878c719`
-- 🏷️ Local describe: `v3.0.14-178-g5bdfcbf1`
+- 🔢 Local HEAD: `c3e31def87f3ca9a3cac9a748476055f5661d99d`
+- 🏷️ Local describe: `v3.0.14-191-gc3e31def`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `5bdfcbf1fb676398bd9042b9b94adfd1b878c719`
+- ☁️ Remote HEAD: `c3e31def87f3ca9a3cac9a748476055f5661d99d`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v3.0.14` (Commit `a555e5a44573e50f04ad997b3b24c214c42f8e29`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -133,7 +133,7 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 - 🔢 Local HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
 - 🏷️ Local describe: `release-1.29.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `9e7f0f4c538e5bbd7a5662786724491ee4eaa42e`
+- ☁️ Remote HEAD: `dff46cd1ae0095922e7eb9cf5b32ebe1e68a5706`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.5` (Commit `1f57d8dc9d386b46ba7e156e25345b70843e7f55`)
 - 📌 Tag-Status: **Up to date**
@@ -153,7 +153,7 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `dbcf67bc52cdd4793127f8abcccf2c3b6e335756`
+- ☁️ Remote HEAD: `123424f8a2267aa12ef819c64744b9cea934e414`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -193,7 +193,7 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 - 🔢 Local HEAD: `67b5686b4419b4cb8caa502711c41815f5279751`
 - 🏷️ Local describe: `openssl-3.5.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ce101e19abed882f8a66ec73f4f0c501435e4f1c`
+- ☁️ Remote HEAD: `81cc6cb97ef83ad138eebd47129368b9e963e8cd`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -210,15 +210,15 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `4bf4697b6e8f895e4836f2b3b4c86b6927b3f1d0`
-- 🏷️ Local describe: `0.9.5-20-g4bf4697b`
+- 🔢 Local HEAD: `e7ecb2c7365dd4f5a36d9b9b14bdb5dc4533360d`
+- 🏷️ Local describe: `0.9.6`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `4bf4697b6e8f895e4836f2b3b4c86b6927b3f1d0`
+- ☁️ Remote HEAD: `e7ecb2c7365dd4f5a36d9b9b14bdb5dc4533360d`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `0.9.5` (Commit `b9ac319d8bfa696e3943bebbe494e8e723952bdf`)
-- 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `0.9.5` (2026-01-13T22:13:18Z)
-- 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/0.9.5>
+- 🏷️ Neuester Tag (Git): `0.9.6` (Commit `e7ecb2c7365dd4f5a36d9b9b14bdb5dc4533360d`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `0.9.6` (2026-03-03T20:13:52Z)
+- 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/0.9.6>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -230,10 +230,10 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `5916ed83dcc7dcdd272a6f59ce2edbde2981ab22`
-- 🏷️ Local describe: `v1.2.0rc-39-g5916ed8`
+- 🔢 Local HEAD: `4a28a1cf719f899d04170dce663958d967c47d81`
+- 🏷️ Local describe: `v1.2.0rc-43-g4a28a1c`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `5916ed83dcc7dcdd272a6f59ce2edbde2981ab22`
+- ☁️ Remote HEAD: `4a28a1cf719f899d04170dce663958d967c47d81`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -596,10 +596,10 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_http_unzstd_filter_module`
-- 🔢 Local HEAD: `879ca26c70029ef094a4628cda90ac0b0f44c8e0`
-- 🏷️ Local describe: `879ca26`
+- 🔢 Local HEAD: `3fb19b8af6327c785c96f05ae8eb18a817080724`
+- 🏷️ Local describe: `3fb19b8`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `879ca26c70029ef094a4628cda90ac0b0f44c8e0`
+- ☁️ Remote HEAD: `3fb19b8af6327c785c96f05ae8eb18a817080724`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `(keine Tags)` (Commit `-`)
 - 📌 Tag-Status: **nicht bestimmbar**
@@ -657,7 +657,7 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `2101ceff1beb0ba4d27715ddb30657dd5bc8c546`
+- ☁️ Remote HEAD: `bf5146393dd1e070e969553c66918decfd9ab6d5`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -774,13 +774,13 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 - 🔢 Local HEAD: `062819084fcf9cb5bb02bd4389695d581a731ce0`
 - 🏷️ Local describe: `v1.68.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `80189ff57cc3109f84c3ad7ef2bc75c9ee2ef3cc`
+- ☁️ Remote HEAD: `ec37c27edb7b5002955b68a5c834164a43ddcb14`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v1.68.0` (Commit `062819084fcf9cb5bb02bd4389695d581a731ce0`)
-- 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v1.68.0` (2026-02-20T17:44:16Z)
-- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.68.0>
-- 📦 Release-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `v1.69.0` (Commit `37d86461a95782fd5d8b77873f9e1cb134ea2f95`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `v1.69.0` (2026-03-02T19:51:27Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.69.0>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:v1.68.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -791,10 +791,10 @@ _Automatisch erzeugt: 2026-03-02 04:56:08 UTC_
 
 - 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
-- 🔢 Local HEAD: `94b04d6d4645f077344b2546ff20a95960ffb492`
-- 🏷️ Local describe: `release-1.24.2-126-g94b04d6d`
+- 🔢 Local HEAD: `76ef8c58037b2ac979a1fe68a914cef5dab25f16`
+- 🏷️ Local describe: `release-1.24.2-137-g76ef8c58`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `94b04d6d4645f077344b2546ff20a95960ffb492`
+- ☁️ Remote HEAD: `76ef8c58037b2ac979a1fe68a914cef5dab25f16`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
 - 📌 Tag-Status: **UPDATE verfügbar**
