@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-03-20 15:57:07 UTC_
+_Automatisch erzeugt: 2026-03-20 16:22:24 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -130,17 +130,17 @@ _Automatisch erzeugt: 2026-03-20 15:57:07 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `1f57d8dc9d386b46ba7e156e25345b70843e7f55`
-- 🏷️ Local describe: `release-1.29.5`
+- 🔢 Local HEAD: `cb85fbbfbad6adf5ce71ed4f9b585f498c05c19d`
+- 🏷️ Local describe: `release-1.29.6`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `920dc099c130e0ea23eb36becd157a95901aa5a2`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.29.6` (Commit `cb85fbbfbad6adf5ce71ed4f9b585f498c05c19d`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.29.6` (2026-03-10T18:11:35Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.29.6>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.29.5`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.29.6`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -781,7 +781,7 @@ _Automatisch erzeugt: 2026-03-20 15:57:07 UTC_
 - 🚀 Neuester Release (GitHub): `v1.71.0` (2026-03-19T17:57:35Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.71.0>
 - 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
+- 📌 Gewünschter Pin: `tag:v1.71.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
