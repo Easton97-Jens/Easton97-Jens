@@ -3,13 +3,13 @@ https://github.com/NLnetLabs/unbound.git
 https://github.com/PCRE2Project/pcre2.git
 https://github.com/SpiderLabs/ModSecurity-nginx.git
 https://github.com/arut/nginx-rtmp-module.git
-https://github.com/aws/aws-lc.git
 https://github.com/gabihodoroaga/nginx-ntlm-module.git
 https://github.com/kvspb/nginx-auth-ldap.git
 https://github.com/leev/ngx_http_geoip2_module.git
 https://github.com/nginx-modules/ngx_http_tls_dyn_size.git
 https://github.com/nginx/nginx-acme.git
 https://github.com/nginx/nginx.git
+https://github.com/nginx/njs.git
 https://github.com/nginxinc/nginx-otel.git
 https://github.com/ogarrett/nginx-fips-check-module.git
 https://github.com/openresty/headers-more-nginx-module.git
@@ -21,9 +21,7 @@ https://github.com/openresty/lua-resty-string.git
 https://github.com/openresty/lua-resty-websocket.git
 https://github.com/openresty/luajit2.git
 https://github.com/openresty/openresty.git
-https://github.com/openresty/stream-lua-nginx-module.git
 https://github.com/openresty/xss-nginx-module.git
-https://github.com/openssl/openssl.git
 https://github.com/owasp-modsecurity/ModSecurity.git
 https://github.com/tokers/zstd-nginx-module.git
 https://github.com/vozlt/nginx-module-stream-sts.git
