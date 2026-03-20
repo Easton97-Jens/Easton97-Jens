@@ -194,27 +194,6 @@ clone_checkout_pinned() {
   popd >/dev/null
 }
 
-anchor_with_retries() {
-  local tries="${1:-6}"
-  local delay="${2:-4}"
-
-  for i in $(seq 1 "$tries"); do
-    log "Running unbound-anchor (try $i/$tries)"
-    if [[ -x "$PREFIX_UNBOUND/sbin/unbound-anchor" ]]; then
-      sudo "$PREFIX_UNBOUND/sbin/unbound-anchor" -a "$ROOTKEY_PATH" && return 0
-    elif [[ -x "$PREFIX_UNBOUND/bin/unbound-anchor" ]]; then
-      sudo "$PREFIX_UNBOUND/bin/unbound-anchor" -a "$ROOTKEY_PATH" && return 0
-    else
-      echo "ERROR: unbound-anchor not found in $PREFIX_UNBOUND" >&2
-      return 1
-    fi
-    log "unbound-anchor failed; sleeping ${delay}s"
-    sleep "$delay"
-  done
-
-  return 1
-}
-
 # --------------------
 # Start
 # --------------------
@@ -480,7 +459,7 @@ log "Unbound version info:"
 "$PREFIX_UNBOUND/sbin/unbound" -V || true
 
 log "Verify linked crypto/ssl libs:"
-ldd "$PREFIX_UNBOUND/sbin/unbound" | egrep 'ssl|crypto' || true
+ldd "$PREFIX_UNBOUND/sbin/unbound" | grep -E 'ssl|crypto' || true
 
 
 # ----------------------------

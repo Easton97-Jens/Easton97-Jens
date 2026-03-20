@@ -19,6 +19,10 @@ CURL_CONNECT_TIMEOUT="${CURL_CONNECT_TIMEOUT:-3}"
 CURL_MAX_TIME="${CURL_MAX_TIME:-8}"
 
 GIT_FETCH_FILTER="${GIT_FETCH_FILTER:---filter=blob:none}"
+GIT_FETCH_FILTER_ARGS=()
+if [[ -n "$GIT_FETCH_FILTER" ]]; then
+  read -r -a GIT_FETCH_FILTER_ARGS <<< "$GIT_FETCH_FILTER"
+fi
 
 ensure_cmd() {
   local cmd="$1"
@@ -240,26 +244,26 @@ checkout_to_ref() {
   local kind="$2"
   local value="$3"
 
-  git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
+  git -C "$repo_dir" fetch --prune --tags "${GIT_FETCH_FILTER_ARGS[@]}" origin --quiet || true
 
   case "$kind" in
     commit)
-      git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$value" || true
+      git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || true
       git -C "$repo_dir" checkout -q "$value"
       ;;
     tag)
-      git -C "$repo_dir" fetch --prune --tags $GIT_FETCH_FILTER origin --quiet || true
+      git -C "$repo_dir" fetch --prune --tags "${GIT_FETCH_FILTER_ARGS[@]}" origin --quiet || true
       git -C "$repo_dir" checkout -q "tags/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
       ;;
     branch)
-      git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$value" || true
+      git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || true
       git -C "$repo_dir" checkout -q -B "$value" "origin/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
       ;;
     none)
       local default_branch
       default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
       if [[ -n "${default_branch:-}" ]]; then
-        git -C "$repo_dir" fetch $GIT_FETCH_FILTER --quiet origin "$default_branch" || true
+        git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch" || true
         git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch" 2>/dev/null || true
       fi
       ;;
@@ -334,7 +338,7 @@ process_repo() {
 
   if [[ -n "${default_branch:-}" ]]; then
     remote_ref="origin/$default_branch"
-    git -C "$repo_dir" fetch --quiet $GIT_FETCH_FILTER origin "$default_branch" || true
+    git -C "$repo_dir" fetch --quiet "${GIT_FETCH_FILTER_ARGS[@]}" origin "$default_branch" || true
     if remote_head=$(git -C "$repo_dir" rev-parse "$remote_ref" 2>/dev/null); then
       if [[ "$local_head" != "$remote_head" ]]; then
         branch_status="UPDATE verfügbar"
