@@ -16,7 +16,6 @@ PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
 export PATCH_DIR
 
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
-RUST_READY_FILE="$CI_DIR/.rust_ready"
 BUILD_INFO_DIR="$CI_DIR"
 REPO_LOG="$BUILD_INFO_DIR/repos-versions.txt"
 
@@ -32,7 +31,26 @@ PATCHES_CONF_SHA256_FILE="${PATCHES_CONF_SHA256_FILE:-$DEPS_DIR/nginx-patches.co
 
 RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-stable}"
 
-trap 'exit_code=$?; echo "========================================" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "FEHLER IM STEP: $CURRENT_STEP" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "Exit Code: $exit_code" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "Zeit (UTC): $(date -u)" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "Arbeitsverzeichnis: $(pwd)" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "Zeile: $LINENO" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "Letzter Befehl: $BASH_COMMAND" >> "$CI_DIR/error-$CURRENT_STEP.log"; echo "========================================" >> "$CI_DIR/error-$CURRENT_STEP.log"; exit $exit_code' ERR
+log_err_trap() {
+  local exit_code=$?
+  local line_no=${1:-$LINENO}
+  local error_log="$CI_DIR/error-$CURRENT_STEP.log"
+
+  {
+    echo "========================================"
+    echo "FEHLER IM STEP: $CURRENT_STEP"
+    echo "Exit Code: $exit_code"
+    echo "Zeit (UTC): $(date -u)"
+    echo "Arbeitsverzeichnis: $(pwd)"
+    echo "Zeile: $line_no"
+    echo "Letzter Befehl: $BASH_COMMAND"
+    echo "========================================"
+  } >> "$error_log"
+
+  exit "$exit_code"
+}
+
+trap 'log_err_trap "$LINENO"' ERR
 
 echo "==> WORKDIR: $WORKDIR"
 echo "==> PREFIX : $PREFIX"
@@ -415,9 +433,9 @@ step_rust() {
       rustup_init="$WORKDIR/rustup-init"
 
       if command -v curl >/dev/null 2>&1; then
-        curl -fsSL -o "$rustup_init" https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init
+        curl -fsSL -o "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
       elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "$rustup_init" https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init
+        wget -q -O "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
       else
         echo "❌ Weder curl noch wget verfügbar (rustup-init Download unmöglich)" >&2
         exit 1
@@ -637,7 +655,11 @@ step_openresty_patches() {
   if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
     OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
   else
-    OR_PATCH_DIR="$(ls -1d "$OR_PATCH_BASE"/* 2>/dev/null | sort -V | tail -n 1 || true)"
+    local or_patch_candidate
+    or_patch_candidate="$(find "$OR_PATCH_BASE" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' 2>/dev/null | sort -V | tail -n 1 || true)"
+    if [[ -n "$or_patch_candidate" ]]; then
+      OR_PATCH_DIR="$OR_PATCH_BASE/$or_patch_candidate"
+    fi
   fi
 
   if [[ -z "$OR_PATCH_DIR" || ! -d "$OR_PATCH_DIR" ]]; then
@@ -1017,7 +1039,7 @@ step_openappsec_attachment_all() {
   if [[ -z "$url" || -z "$sha" ]]; then
     echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
     echo "   (Beispiel – TABs, keine Spaces):" >&2
-    echo "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>" >&2
+    printf "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>\n" >&2
     exit 1
   fi
 
