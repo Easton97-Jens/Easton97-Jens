@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-03-20 15:45:01 UTC_
+_Automatisch erzeugt: 2026-03-20 15:57:07 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -11,6 +11,7 @@ _Automatisch erzeugt: 2026-03-20 15:45:01 UTC_
 - `nginx`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `pcre2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `nginx-otel`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `openappsec-attachment`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `njs`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngx_brotli`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngx-fancyindex`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -39,6 +40,8 @@ _Automatisch erzeugt: 2026-03-20 15:45:01 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `openssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ## 📁 Git-Repositories
@@ -177,6 +180,25 @@ _Automatisch erzeugt: 2026-03-20 15:45:01 UTC_
 - 🚀 Neuester Release (GitHub): `v0.1.2` (2025-03-15T00:28:20Z)
 - 🔗 Release-URL: <https://github.com/nginxinc/nginx-otel/releases/tag/v0.1.2>
 - 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `openappsec-attachment`
+
+- 🌐 URL: `https://github.com/openappsec/attachment.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openappsec-attachment`
+- 🔢 Local HEAD: `4adddf97aa755b09bcc32caba912d0f67803bb09`
+- 🏷️ Local describe: `4adddf9`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `4adddf97aa755b09bcc32caba912d0f67803bb09`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `(keine Tags)` (Commit `-`)
+- 📌 Tag-Status: **nicht bestimmbar**
+- 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
+- 📦 Release-Status: **nicht bestimmbar**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -718,6 +740,46 @@ _Automatisch erzeugt: 2026-03-20 15:45:01 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `v1.8.0` (2024-09-13T15:40:22Z)
 - 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.8.0>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `openssl`
+
+- 🌐 URL: `https://github.com/openssl/openssl.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openssl`
+- 🔢 Local HEAD: `fe26a8fc907106bb66aca4fb056b9bb75bf0341e`
+- 🏷️ Local describe: `4.0-POST-CLANG-FORMAT-WEBKIT-857-gfe26a8fc90`
+- 🌿 Default branch: `master`
+- ☁️ Remote HEAD: `fe26a8fc907106bb66aca4fb056b9bb75bf0341e`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `openssl-3.6.1` (2026-01-27T13:52:16Z)
+- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.1>
+- 📦 Release-Status: **UPDATE verfügbar**
+- 📌 Gewünschter Pin: _(keiner – Default-Branch)_
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `aws-lc`
+
+- 🌐 URL: `https://github.com/aws/aws-lc.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
+- 🔢 Local HEAD: `47389586f8aa77c83245173793f4d44ed1d6c3a8`
+- 🏷️ Local describe: `v1.71.0`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `47389586f8aa77c83245173793f4d44ed1d6c3a8`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `v1.71.0` (Commit `47389586f8aa77c83245173793f4d44ed1d6c3a8`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v1.71.0` (2026-03-19T17:57:35Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v1.71.0>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_

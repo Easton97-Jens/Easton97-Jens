@@ -3,6 +3,7 @@
 # format: git<TAB>name<TAB>url<TAB>commit<TAB>sha<TAB># from:<ref>
 git	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	commit	1c1ccf6c61430fb7e45761aa9a3ee6fb49ab0c85	# from:default-branch
 git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	e6a568a391f6501a911cee29f46f13e855a937b5	# from:default-branch
+git	aws-lc	https://github.com/aws/aws-lc.git	commit	47389586f8aa77c83245173793f4d44ed1d6c3a8	# from:default-branch
 git	headers-more-nginx-module	https://github.com/openresty/headers-more-nginx-module.git	commit	e76a51306b152c2d3f3706053dcadb5a6bed9013	# from:default-branch
 git	lua-cjson	https://github.com/openresty/lua-cjson.git	commit	c305d55c7f321c01b4d135ef6d41879fd5f8e9f5	# from:default-branch
 git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	a1ec138e98801400832fee6030120777bf9bb435	# from:tag:v0.10.29
@@ -31,7 +32,9 @@ git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_f
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561ce7c9b7e30fe5897a668bf0c744f803	# from:default-branch
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
 git	njs	https://github.com/nginx/njs.git	commit	8f42e991a2528ed64663599ffd76e66988b8f126	# from:default-branch
+git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4adddf97aa755b09bcc32caba912d0f67803bb09	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	a83ef14822077383c93a482559d54694c70db2a6	# from:default-branch
+git	openssl	https://github.com/openssl/openssl.git	commit	fe26a8fc907106bb66aca4fb056b9bb75bf0341e	# from:default-branch
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	c5b3410939478069b2af6552205173fb8b6a43fd	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	535d899beff4e14a409aecb499a840d349dc1c7b	# from:default-branch
