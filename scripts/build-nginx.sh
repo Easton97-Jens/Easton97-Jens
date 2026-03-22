@@ -917,8 +917,6 @@ step_configure_nginx() {
     --with-http_stub_status_module \
     --with-libatomic \
     --with-http_degradation_module \
-    --with-stream_geoip_module \
-    --with-http_geoip_module  \
     --with-http_dav_module \
     --with-http_flv_module \
     --with-http_mp4_module \
@@ -929,8 +927,6 @@ step_configure_nginx() {
     --with-http_xslt_module \
     --with-http_image_filter_module \
     --with-cpp_test_module  \
-    --with-mail \
-    --with-mail_ssl_module \
     --with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc" \
     --add-module=objs/lib/ModSecurity-nginx \
     --add-module=objs/lib/ngx_http_geoip2_module \
