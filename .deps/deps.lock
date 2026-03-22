@@ -34,7 +34,7 @@ git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201b
 git	njs	https://github.com/nginx/njs.git	commit	8f42e991a2528ed64663599ffd76e66988b8f126	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4adddf97aa755b09bcc32caba912d0f67803bb09	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	a83ef14822077383c93a482559d54694c70db2a6	# from:default-branch
-git	openssl	https://github.com/openssl/openssl.git	commit	fe26a8fc907106bb66aca4fb056b9bb75bf0341e	# from:default-branch
+git	openssl	https://github.com/openssl/openssl.git	commit	67b5686b4419b4cb8caa502711c41815f5279751	# from:tag:openssl-3.5.5
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	c5b3410939478069b2af6552205173fb8b6a43fd	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	535d899beff4e14a409aecb499a840d349dc1c7b	# from:default-branch
