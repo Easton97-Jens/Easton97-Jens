@@ -213,6 +213,7 @@ parse_deps_conf_line() {
 
   [[ -z "${line//[[:space:]]/}" ]] && return 1
 
+  local dep_name dep_url dep_refspec
   read -r dep_name dep_url dep_refspec _rest <<<"$line"
 
   [[ -z "${dep_name:-}" || -z "${dep_url:-}" ]] && return 1
@@ -220,14 +221,24 @@ parse_deps_conf_line() {
   local kind="none"
   local value=""
 
-  if [[ -n "${dep_refspec:-}" ]]; then
-    case "$dep_refspec" in
-      tag:*)    kind="tag";    value="${dep_refspec#tag:}" ;;
-      branch:*) kind="branch"; value="${dep_refspec#branch:}" ;;
-      commit:*) kind="commit"; value="${dep_refspec#commit:}" ;;
-      *)        kind="none";   value="" ;;
-    esac
-  fi
+  case "${dep_refspec:-}" in
+    tag:*)
+      kind="tag"
+      value="${dep_refspec#tag:}"
+      ;;
+    branch:*)
+      kind="branch"
+      value="${dep_refspec#branch:}"
+      ;;
+    commit:*)
+      kind="commit"
+      value="${dep_refspec#commit:}"
+      ;;
+    *)
+      kind="none"
+      value=""
+      ;;
+  esac
 
   DEP_NAME="$dep_name"
   DEP_URL="$dep_url"
@@ -236,41 +247,96 @@ parse_deps_conf_line() {
   return 0
 }
 
+run_git_logged() {
+  local repo_name="$1"
+  local repo_url="$2"
+  local stage="$3"
+  shift 3
+
+  local stderr_file
+  stderr_file=$(mktemp)
+
+  if "$@" 2>"$stderr_file"; then
+    rm -f "$stderr_file"
+    return 0
+  fi
+
+  local status=$?
+  local stderr_output=""
+  if [[ -s "$stderr_file" ]]; then
+    stderr_output=$(<"$stderr_file")
+  fi
+  rm -f "$stderr_file"
+
+  echo "ERROR [$stage] repo=$repo_name url=$repo_url cmd: $*" >&2
+  if [[ -n "$stderr_output" ]]; then
+    echo "$stderr_output" >&2
+  fi
+  return "$status"
+}
+
 # ------------------------------------------------------------------------------
 # Checkout exakt auf deps.conf Referenz
 # ------------------------------------------------------------------------------
 checkout_to_ref() {
   local repo_dir="$1"
-  local kind="$2"
-  local value="$3"
+  local repo_name="$2"
+  local repo_url="$3"
+  local kind="$4"
+  local value="$5"
+  local strategy="default-branch"
 
-  git -C "$repo_dir" fetch --prune --tags "${GIT_FETCH_FILTER_ARGS[@]}" origin --quiet || true
+  echo "Checkout-Kontext: name=$repo_name url=$repo_url ref_kind=$kind ref_value=${value:-<none>}" >&2
 
   case "$kind" in
     commit)
-      git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || true
-      git -C "$repo_dir" checkout -q "$value"
+      strategy="commit:$value"
+      echo "Checkout-Strategie: $strategy" >&2
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-commit"         git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value"
+      run_git_logged "$repo_name" "$repo_url" "checkout/commit"         git -C "$repo_dir" checkout -q "$value"
       ;;
     tag)
-      git -C "$repo_dir" fetch --prune --tags "${GIT_FETCH_FILTER_ARGS[@]}" origin --quiet || true
-      git -C "$repo_dir" checkout -q "tags/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
+      strategy="tag:$value via refs/tags"
+      echo "Checkout-Strategie: $strategy" >&2
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-tags"         git -C "$repo_dir" fetch --force --tags origin
+      if ! git -C "$repo_dir" rev-parse -q --verify "refs/tags/$value" >/dev/null 2>&1; then
+        echo "ERROR [checkout/tag-missing] repo=$repo_name url=$repo_url tag=$value" >&2
+        return 1
+      fi
+      if ! run_git_logged "$repo_name" "$repo_url" "checkout/tag-tags-path"         git -C "$repo_dir" checkout -q "tags/$value"; then
+        echo "Checkout-Fallback: tag literal '$value'" >&2
+        run_git_logged "$repo_name" "$repo_url" "checkout/tag-literal"           git -C "$repo_dir" checkout -q "$value"
+      fi
       ;;
     branch)
-      git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || true
-      git -C "$repo_dir" checkout -q -B "$value" "origin/$value" 2>/dev/null || git -C "$repo_dir" checkout -q "$value"
+      strategy="branch:$value from origin/$value"
+      echo "Checkout-Strategie: $strategy" >&2
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-branch"         git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value"
+      if ! run_git_logged "$repo_name" "$repo_url" "checkout/branch-origin"         git -C "$repo_dir" checkout -q -B "$value" "origin/$value"; then
+        echo "Checkout-Fallback: lokale Branch-Referenz '$value'" >&2
+        run_git_logged "$repo_name" "$repo_url" "checkout/branch-local"           git -C "$repo_dir" checkout -q "$value"
+      fi
       ;;
     none)
       local default_branch
       default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
+      echo "Checkout-Strategie: default-branch" >&2
       if [[ -n "${default_branch:-}" ]]; then
-        git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch" || true
-        git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch" 2>/dev/null || true
+        run_git_logged "$repo_name" "$repo_url" "checkout/fetch-default-branch"           git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch"
+        run_git_logged "$repo_name" "$repo_url" "checkout/default-branch"           git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch"
+      else
+        echo "WARN [checkout/default-branch] repo=$repo_name url=$repo_url HEAD branch nicht bestimmbar" >&2
       fi
+      ;;
+    *)
+      echo "ERROR [checkout/unknown-ref-kind] repo=$repo_name url=$repo_url ref_kind=$kind ref_value=${value:-<none>}" >&2
+      return 1
       ;;
   esac
 
   if [[ "$SKIP_SUBMODULES" != "1" && -f "$repo_dir/.gitmodules" ]]; then
-    git -C "$repo_dir" submodule update --init --recursive || true
+    echo "Submodule-Strategie: update --init --recursive" >&2
+    run_git_logged "$repo_name" "$repo_url" "submodules/update"       git -C "$repo_dir" submodule update --init --recursive
   fi
 }
 
@@ -313,12 +379,12 @@ process_repo() {
   local repo_dir="$DEPS_DIR/$name"
 
   if [[ ! -d "$repo_dir/.git" ]]; then
-    git clone --recurse-submodules "$url" "$repo_dir"
+    run_git_logged "$name" "$url" "clone"       git clone --recurse-submodules "$url" "$repo_dir"
   else
-    git -C "$repo_dir" remote set-url origin "$url" || true
+    run_git_logged "$name" "$url" "remote-set-url"       git -C "$repo_dir" remote set-url origin "$url"
   fi
 
-  checkout_to_ref "$repo_dir" "$ref_kind" "$ref_value"
+  checkout_to_ref "$repo_dir" "$name" "$url" "$ref_kind" "$ref_value"
 
   local local_head local_desc default_branch
   local update_branch update_tag update_release remote_head
