@@ -479,11 +479,11 @@ process_repo() {
         local crit=0 high=0 med=0 low=0 unk=0
         while IFS='|' read -r vid vlabel vscore vsummary; do
           case "$vlabel" in
-            CRITICAL) ((crit++)) ;;
-            HIGH)     ((high++)) ;;
-            MEDIUM)   ((med++)) ;;
-            LOW)      ((low++)) ;;
-            *)        ((unk++)) ;;
+            CRITICAL) ((crit+=1)) ;;
+            HIGH)     ((high+=1)) ;;
+            MEDIUM)   ((med+=1)) ;;
+            LOW)      ((low+=1)) ;;
+            *)        ((unk+=1)) ;;
           esac
         done < <(
           echo "$osv_raw" | jq -r '
