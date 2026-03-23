@@ -927,6 +927,7 @@ step_configure_nginx() {
     --with-http_xslt_module \
     --with-http_image_filter_module \
     --with-cpp_test_module  \
+    --with-mail \
     --with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc" \
     --add-module=objs/lib/ModSecurity-nginx \
     --add-module=objs/lib/ngx_http_geoip2_module \
