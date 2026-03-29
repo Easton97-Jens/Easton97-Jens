@@ -1,0 +1,83 @@
+name: Build Custom Unbound (deps.lock pinned)
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
+      - 'scripts/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
+      - 'scripts/**'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-custom-unbound:
+    runs-on: ubuntu-latest
+    env:
+      DEPS_LOCK_PATH: .deps/deps.lock
+      DEPS_LOCK_SHA256_PATH: .deps/deps.lock.sha256
+      WORKDIR_PATH: .work/custom-unbound
+      CHECKOUT_DIR_PATH: .work/custom-unbound/checkouts
+      INSTALL_PREFIX_PATH: .work/custom-unbound/install
+      BACKUP_DIR_PATH: .deps/backups
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            autoconf \
+            automake \
+            libtool \
+            pkg-config \
+            cmake \
+            ninja-build \
+            git \
+            ca-certificates \
+            curl \
+            perl \
+            flex \
+            bison \
+            libssl-dev \
+            libevent-dev \
+            libnghttp2-dev \
+            libsodium-dev \
+            libhiredis-dev \
+            libprotobuf-c-dev \
+            protobuf-c-compiler
+
+      - name: Make build script executable
+        run: chmod +x scripts/build-custom-unbound.sh
+
+      - name: Build custom unbound from deps.lock
+        run: |
+          scripts/build-custom-unbound.sh \
+            --deps-lock "$DEPS_LOCK_PATH" \
+            --deps-lock-sha256 "$DEPS_LOCK_SHA256_PATH" \
+            --workdir "$WORKDIR_PATH" \
+            --checkout-dir "$CHECKOUT_DIR_PATH" \
+            --install-prefix "$INSTALL_PREFIX_PATH" \
+            --backup-dir "$BACKUP_DIR_PATH"
+
+      - name: Upload build artifacts and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-unbound-build-${{ github.run_id }}
+          path: |
+            .work/custom-unbound/build
+            .work/custom-unbound/install
+            .deps/backups
+          if-no-files-found: warn
