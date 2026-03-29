@@ -12,6 +12,7 @@ https://github.com/nginx/nginx-acme.git
 https://github.com/nginx/nginx.git
 https://github.com/nginx/njs.git
 https://github.com/nginxinc/nginx-otel.git
+https://github.com/ngtcp2/ngtcp2.git
 https://github.com/ogarrett/nginx-fips-check-module.git
 https://github.com/openresty/headers-more-nginx-module.git
 https://github.com/openresty/lua-cjson.git
@@ -21,7 +22,6 @@ https://github.com/openresty/lua-resty-lrucache.git
 https://github.com/openresty/lua-resty-string.git
 https://github.com/openresty/lua-resty-websocket.git
 https://github.com/openresty/luajit2.git
-https://github.com/openresty/openresty.git
 https://github.com/openresty/xss-nginx-module.git
 https://github.com/openssl/openssl.git
 https://github.com/owasp-modsecurity/ModSecurity.git
