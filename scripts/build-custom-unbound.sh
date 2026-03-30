@@ -54,6 +54,7 @@ TLS_PROVIDER="aws-lc"
 TIMESTAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
 BACKUP_DIR=""
 BUILD_LOG=""
+UNBOUND_CONFIG_LOG=""
 
 DEP_COUNT=0
 DEP_ORDER=()
@@ -67,10 +68,60 @@ declare -a SELECTED_DEPS=()
 UNBOUND_DEP_NAME="unbound"
 TLS_DEP_PREFIX=""
 
+print_section() {
+  printf '\n===== %s =====\n' "$1"
+}
+
+tail_if_exists() {
+  local file="$1"
+  local lines="${2:-100}"
+  if [[ -f "$file" ]]; then
+    log "Last $lines lines of $file"
+    tail -n "$lines" "$file" || true
+  else
+    warn "File not found: $file"
+  fi
+}
+
+find_unbound_binary() {
+  local candidates=(
+    "$INSTALL_PREFIX/unbound/sbin/unbound"
+    "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]:-}/unbound"
+    "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]:-}/.libs/unbound"
+  )
+  local c
+  for c in "${candidates[@]}"; do
+    if [[ -n "$c" && -x "$c" ]]; then
+      printf '%s\n' "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+build_failure_summary() {
+  print_section "BUILD FAILURE SUMMARY"
+  warn "FINAL ERROR SUMMARY"
+  warn "TLS provider: $TLS_PROVIDER"
+  warn "TLS dependency prefix: ${TLS_DEP_PREFIX:-<unset>}"
+  warn "Build log: ${BUILD_LOG:-<unset>}"
+  warn "Unbound config.log: ${UNBOUND_CONFIG_LOG:-<unset>}"
+  if [[ -n "$UNBOUND_CONFIG_LOG" ]]; then
+    tail_if_exists "$UNBOUND_CONFIG_LOG" 100
+  fi
+  print_section "CMAKE OUTPUT TAILS"
+  local cmake_log
+  while IFS= read -r cmake_log; do
+    tail_if_exists "$cmake_log" 100
+  done < <(find "$WORKDIR/build" -type f \( -name 'CMakeOutput.log' -o -name 'CMakeError.log' \) 2>/dev/null | sort)
+  print_section "END BUILD FAILURE SUMMARY"
+}
+
 cleanup() {
   local rc=$?
   if [[ $rc -ne 0 ]]; then
     warn "Build failed with exit code $rc"
+    build_failure_summary || true
   fi
 
   if [[ -d "$WORKDIR/tmp" && "$KEEP_WORKDIR" -eq 0 ]]; then
@@ -376,13 +427,14 @@ configure_unbound() {
 
   [[ -d "$TLS_DEP_PREFIX" ]] || die "TLS dependency prefix does not exist: $TLS_DEP_PREFIX"
 
-  pkg_paths=()
-  include_paths=()
-  lib_paths=()
+  pkg_paths=("$TLS_DEP_PREFIX/lib/pkgconfig" "$TLS_DEP_PREFIX/lib64/pkgconfig")
+  include_paths=("$TLS_DEP_PREFIX/include")
+  lib_paths=("$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64")
 
   local dep
   for dep in "${SELECTED_DEPS[@]}"; do
     [[ "$dep" == "unbound" ]] && continue
+    [[ "$INSTALL_PREFIX/deps/$dep" == "$TLS_DEP_PREFIX" ]] && continue
     if [[ -d "$INSTALL_PREFIX/deps/$dep/lib/pkgconfig" ]]; then
       pkg_paths+=("$INSTALL_PREFIX/deps/$dep/lib/pkgconfig")
     fi
@@ -394,15 +446,19 @@ configure_unbound() {
     fi
   done
 
-  if [[ ${#pkg_paths[@]} -gt 0 ]]; then
-    export PKG_CONFIG_PATH="$(IFS=:; echo "${pkg_paths[*]}")"
-  fi
-  if [[ ${#include_paths[@]} -gt 0 ]]; then
-    export CPPFLAGS="$(printf ' -I%s' "${include_paths[@]}")"
-  fi
-  if [[ ${#lib_paths[@]} -gt 0 ]]; then
-    export LDFLAGS="$(printf ' -L%s' "${lib_paths[@]}")"
-  fi
+  local existing_pkg="${PKG_CONFIG_PATH:-}"
+  local existing_ld="${LD_LIBRARY_PATH:-}"
+  local existing_lib="${LIBRARY_PATH:-}"
+  local existing_cinc="${C_INCLUDE_PATH:-}"
+  local existing_cppflags="${CPPFLAGS:-}"
+  local existing_ldflags="${LDFLAGS:-}"
+
+  export PKG_CONFIG_PATH="$(IFS=:; echo "${pkg_paths[*]}")${existing_pkg:+:$existing_pkg}"
+  export LD_LIBRARY_PATH="$(IFS=:; echo "${lib_paths[*]}")${existing_ld:+:$existing_ld}"
+  export LIBRARY_PATH="$(IFS=:; echo "${lib_paths[*]}")${existing_lib:+:$existing_lib}"
+  export C_INCLUDE_PATH="$(IFS=:; echo "${include_paths[*]}")${existing_cinc:+:$existing_cinc}"
+  export CPPFLAGS="$(printf '%s' "$existing_cppflags")$(printf ' -I%s' "${include_paths[@]}")"
+  export LDFLAGS="$(printf '%s' "$existing_ldflags")$(printf ' -L%s -Wl,-rpath,%s' "${lib_paths[@]}" "${lib_paths[@]}")"
 
   cfg=(
     "--prefix=$INSTALL_PREFIX/unbound"
@@ -438,6 +494,100 @@ configure_unbound() {
     fi
     ./configure "${cfg[@]}"
   )
+  UNBOUND_CONFIG_LOG="$src/config.log"
+}
+
+debug_tls_info() {
+  local stage="$1"
+  local unbound_bin="${2:-}"
+
+  print_section "TLS DEBUG INFO ($stage)"
+  log "TLS provider: $TLS_PROVIDER"
+  log "TLS dependency prefix: $TLS_DEP_PREFIX"
+  log "PKG_CONFIG_PATH=${PKG_CONFIG_PATH:-<unset>}"
+  log "LDFLAGS=${LDFLAGS:-<unset>}"
+  log "CPPFLAGS=${CPPFLAGS:-<unset>}"
+  log "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-<unset>}"
+  log "LIBRARY_PATH=${LIBRARY_PATH:-<unset>}"
+  log "C_INCLUDE_PATH=${C_INCLUDE_PATH:-<unset>}"
+  log "which openssl: $(command -v openssl || echo 'not found')"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl version -a || true
+  fi
+  if command -v pkg-config >/dev/null 2>&1; then
+    log "pkg-config --libs openssl:"
+    pkg-config --libs openssl || true
+  else
+    warn "pkg-config is not available"
+  fi
+  if [[ -n "$unbound_bin" && -x "$unbound_bin" ]]; then
+    log "ldd on $unbound_bin"
+    ldd "$unbound_bin" || true
+  else
+    warn "Unbound binary not available yet for ldd check"
+  fi
+  print_section "END TLS DEBUG INFO ($stage)"
+}
+
+assert_non_system_openssl() {
+  local target="$1"
+  local detected=""
+  if [[ -n "$target" && -x "$target" ]]; then
+    detected="$(ldd "$target" 2>/dev/null | awk '/libssl|libcrypto/ {print $3}' | paste -sd ' ' -)"
+  fi
+
+  if [[ -z "$detected" && -n "$UNBOUND_CONFIG_LOG" && -f "$UNBOUND_CONFIG_LOG" ]]; then
+    detected="$(grep -Eo '/[^[:space:]]*lib(ssl|crypto)[^[:space:]]*' "$UNBOUND_CONFIG_LOG" | paste -sd ' ' - || true)"
+  fi
+
+  log "Detected TLS library paths: ${detected:-<none>}"
+  if [[ "$detected" == *"/usr/lib"* ]]; then
+    die "ERROR: System OpenSSL is used instead of custom TLS build"
+  fi
+  if [[ -n "$detected" && "$detected" != *"$TLS_DEP_PREFIX"* ]]; then
+    die "ERROR: TLS library paths do not point to custom TLS prefix ($TLS_DEP_PREFIX)"
+  fi
+}
+
+post_build_linking_check() {
+  local bin="$1"
+  print_section "LINKING CHECK"
+  if [[ -n "$bin" && -x "$bin" ]]; then
+    local ldd_out
+    ldd_out="$(ldd "$bin" 2>/dev/null || true)"
+    printf '%s\n' "$ldd_out"
+    local ssl_lines
+    ssl_lines="$(printf '%s\n' "$ldd_out" | awk '/libssl|libcrypto/ {print}')"
+    if [[ -n "$ssl_lines" ]]; then
+      log "Linked SSL libraries:"
+      printf '%s\n' "$ssl_lines"
+    else
+      warn "Could not find libssl/libcrypto lines in ldd output"
+    fi
+    if [[ "$ssl_lines" == *"/usr/lib"* ]]; then
+      die "ERROR: System OpenSSL is used instead of custom TLS build"
+    fi
+    if [[ "$ssl_lines" != *"$TLS_DEP_PREFIX"* ]]; then
+      die "ERROR: libssl/libcrypto are not linked from $TLS_DEP_PREFIX"
+    fi
+  else
+    die "Unable to run post-build linking check: unbound binary not found"
+  fi
+
+  print_section "SYSTEM INTEGRATION CHECK"
+  if command -v ldconfig >/dev/null 2>&1; then
+    local ldconfig_ssl
+    ldconfig_ssl="$(ldconfig -p | grep -E 'libssl|libcrypto' || true)"
+    printf '%s\n' "$ldconfig_ssl"
+    if [[ "$ldconfig_ssl" == *"$TLS_DEP_PREFIX"* ]]; then
+      log "Custom TLS path appears registered in ldconfig cache"
+    else
+      warn "Custom TLS path is not registered in ldconfig cache"
+    fi
+  else
+    warn "ldconfig is not available"
+  fi
+  print_section "END LINKING CHECK"
 }
 
 build_unbound() {
@@ -569,7 +719,17 @@ main() {
   done
 
   configure_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
+  debug_tls_info "POST-CONFIGURE"
+  assert_non_system_openssl ""
   build_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
+  local unbound_bin=""
+  if unbound_bin="$(find_unbound_binary)"; then
+    debug_tls_info "POST-BUILD" "$unbound_bin"
+    assert_non_system_openssl "$unbound_bin"
+    post_build_linking_check "$unbound_bin"
+  else
+    die "Unbound binary not found after build"
+  fi
 
   summarize
 }
