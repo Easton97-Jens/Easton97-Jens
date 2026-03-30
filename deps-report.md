@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-03-29 08:44:18 UTC_
+_Automatisch erzeugt: 2026-03-30 05:27:41 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -815,13 +815,13 @@ _Automatisch erzeugt: 2026-03-29 08:44:18 UTC_
 - 🔢 Local HEAD: `9e32add590fc74707b62f61aa5e0aa5c6f8a2c60`
 - 🏷️ Local describe: `v1.21.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `3567e26f09c643ccee2cda4ad279d8762c4b4c9f`
+- ☁️ Remote HEAD: `0a47bd69ec4d2c6f319595fc8acc3a54638c394b`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v1.21.0` (Commit `9e32add590fc74707b62f61aa5e0aa5c6f8a2c60`)
-- 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v1.21.0` (2026-02-26T12:48:58Z)
-- 🔗 Release-URL: <https://github.com/ngtcp2/ngtcp2/releases/tag/v1.21.0>
-- 📦 Release-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `v1.22.0` (Commit `2a441e8540d192b0707989b146ce80efcae5f0d6`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `v1.22.0` (2026-03-29T10:02:56Z)
+- 🔗 Release-URL: <https://github.com/ngtcp2/ngtcp2/releases/tag/v1.22.0>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:v1.21.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
