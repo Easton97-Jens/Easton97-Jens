@@ -1,4 +1,4 @@
-name: Build Custom Unbound (deps.lock pinned)
+name: Build Custom Unbound (TLS matrix, deps.lock pinned)
 
 on:
   workflow_dispatch: {}
@@ -21,17 +21,25 @@ permissions:
 jobs:
   build-custom-unbound:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tls_provider: [openssl, aws-lc, boringssl, mbedtls]
+
     env:
       DEPS_LOCK_PATH: .deps/deps.lock
       DEPS_LOCK_SHA256_PATH: .deps/deps.lock.sha256
-      WORKDIR_PATH: .work/custom-unbound
-      CHECKOUT_DIR_PATH: .work/custom-unbound/checkouts
-      INSTALL_PREFIX_PATH: .work/custom-unbound/install
+      WORKDIR_PATH: .work/custom-unbound/${{ matrix.tls_provider }}
+      CHECKOUT_DIR_PATH: .work/custom-unbound/${{ matrix.tls_provider }}/checkouts
+      INSTALL_PREFIX_PATH: .work/custom-unbound/${{ matrix.tls_provider }}/install
       BACKUP_DIR_PATH: .deps/backups
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      - name: Show matrix variant
+        run: echo "Running TLS provider variant: ${{ matrix.tls_provider }}"
 
       - name: Install build dependencies
         run: |
@@ -50,8 +58,8 @@ jobs:
             perl \
             flex \
             bison \
+            golang-go \
             libssl-dev \
-            libevent-dev \
             libnghttp2-dev \
             libsodium-dev \
             libhiredis-dev \
@@ -61,7 +69,7 @@ jobs:
       - name: Make build script executable
         run: chmod +x scripts/build-custom-unbound.sh
 
-      - name: Build custom unbound from deps.lock
+      - name: Build custom unbound (explicit TLS provider)
         run: |
           scripts/build-custom-unbound.sh \
             --deps-lock "$DEPS_LOCK_PATH" \
@@ -69,15 +77,18 @@ jobs:
             --workdir "$WORKDIR_PATH" \
             --checkout-dir "$CHECKOUT_DIR_PATH" \
             --install-prefix "$INSTALL_PREFIX_PATH" \
-            --backup-dir "$BACKUP_DIR_PATH"
+            --backup-dir "$BACKUP_DIR_PATH" \
+            --tls-provider "${{ matrix.tls_provider }}" \
+            --keep-workdir
 
       - name: Upload build artifacts and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: custom-unbound-build-${{ github.run_id }}
+          name: custom-unbound-${{ matrix.tls_provider }}-${{ github.run_id }}
           path: |
-            .work/custom-unbound/build
-            .work/custom-unbound/install
+            .work/custom-unbound/${{ matrix.tls_provider }}/build
+            .work/custom-unbound/${{ matrix.tls_provider }}/install
+            .work/custom-unbound/${{ matrix.tls_provider }}/checkouts/unbound/config.log
             .deps/backups
           if-no-files-found: warn

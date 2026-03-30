@@ -26,15 +26,17 @@ usage() {
 Usage: $SCRIPT_NAME [options]
 
 Options:
-  --deps-lock <path>           Path to deps lock file (default: .deps/deps.lock)
-  --deps-lock-sha256 <path>    Path to deps lock checksum file (default: .deps/deps.lock.sha256)
-  --workdir <path>             Temporary working directory for build files (default: .work/custom-unbound)
-  --checkout-dir <path>        Directory for source checkouts (default: <workdir>/checkouts)
-  --backup-dir <path>          Backup root directory (default: .deps/backups)
-  --install-prefix <path>      Install prefix for custom build (default: <workdir>/install)
-  --keep-workdir               Keep workdir after build
-  --fail-on-missing-sha256     Hard fail when .sha256 file is missing (default: true)
-  -h, --help                   Show this help
+  --deps-lock <path>            Path to deps lock file (default: .deps/deps.lock)
+  --deps-lock-sha256 <path>     Path to deps lock checksum file (default: .deps/deps.lock.sha256)
+  --workdir <path>              Working directory for build files (default: .work/custom-unbound)
+  --checkout-dir <path>         Directory for source checkouts (default: <workdir>/checkouts)
+  --backup-dir <path>           Backup root directory (default: .deps/backups)
+  --install-prefix <path>       Prefix root for dependency/unbound installs (default: <workdir>/install)
+  --tls-provider <name>         TLS provider: openssl|aws-lc|boringssl|mbedtls
+                                Default: aws-lc (explicit static default, no environment auto-detection)
+  --keep-workdir                Keep workdir and temporary files
+  --fail-on-missing-sha256      Hard fail when checksum file is missing (default: true)
+  -h, --help                    Show this help
 USAGE
 }
 
@@ -47,13 +49,12 @@ BACKUP_ROOT=".deps/backups"
 INSTALL_PREFIX=""
 KEEP_WORKDIR=0
 FAIL_ON_MISSING_SHA256=1
+TLS_PROVIDER="aws-lc"
 
-BUILD_OK=0
 TIMESTAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
-BUILD_LOG=""
 BACKUP_DIR=""
+BUILD_LOG=""
 
-# lockfile storage
 DEP_COUNT=0
 DEP_ORDER=()
 declare -A DEP_TYPE=()
@@ -62,9 +63,9 @@ declare -A DEP_COMMIT=()
 declare -A DEP_FROM=()
 declare -A DEP_SOURCE_DIR=()
 
-# selected deps for custom unbound
-SELECTED_DEPS=()
-UNBOUND_DEP_NAME=""
+declare -a SELECTED_DEPS=()
+UNBOUND_DEP_NAME="unbound"
+TLS_DEP_PREFIX=""
 
 cleanup() {
   local rc=$?
@@ -72,11 +73,11 @@ cleanup() {
     warn "Build failed with exit code $rc"
   fi
 
-  if [[ -n "${WORKDIR:-}" && -d "$WORKDIR" && "$KEEP_WORKDIR" -eq 0 ]]; then
-    log "Cleaning temporary workdir: $WORKDIR"
-    rm -rf "$WORKDIR/tmp" "$WORKDIR/build" || true
-  elif [[ -n "${WORKDIR:-}" && -d "$WORKDIR" ]]; then
-    log "Keeping workdir because --keep-workdir was set: $WORKDIR"
+  if [[ -d "$WORKDIR/tmp" && "$KEEP_WORKDIR" -eq 0 ]]; then
+    log "Cleaning temporary directory: $WORKDIR/tmp"
+    rm -rf "$WORKDIR/tmp" || true
+  elif [[ "$KEEP_WORKDIR" -eq 1 ]]; then
+    log "Keeping temporary directory because --keep-workdir was set"
   fi
 }
 trap cleanup EXIT
@@ -84,54 +85,44 @@ trap cleanup EXIT
 backup_file_or_dir() {
   local path="$1"
   [[ -e "$path" ]] || return 0
-
   mkdir -p "$BACKUP_DIR"
-
-  local base
-  base="$(basename "$path")"
-  cp -a "$path" "$BACKUP_DIR/$base"
-  log "Backup created: $path -> $BACKUP_DIR/$base"
+  cp -a "$path" "$BACKUP_DIR/$(basename "$path")"
+  log "Backup created: $path -> $BACKUP_DIR/$(basename "$path")"
 }
 
 verify_sha256_lockfile() {
   local lockfile="$1"
   local sha_file="$2"
-
   [[ -f "$lockfile" ]] || die "Missing lockfile: $lockfile"
 
   if [[ ! -f "$sha_file" ]]; then
     if [[ "$FAIL_ON_MISSING_SHA256" -eq 1 ]]; then
       die "Missing SHA256 file: $sha_file"
     fi
-    warn "SHA256 file missing, but continuing due to configuration: $sha_file"
+    warn "Checksum file missing and --fail-on-missing-sha256 disabled"
     return 0
   fi
 
-  local expected_raw expected actual
-  expected_raw="$(sed -e 's/#.*$//' -e '/^[[:space:]]*$/d' "$sha_file" | head -n1 || true)"
-  [[ -n "$expected_raw" ]] || die "No checksum found in $sha_file"
+  local expected_line expected actual
+  expected_line="$(sed -e 's/#.*$//' -e '/^[[:space:]]*$/d' "$sha_file" | head -n 1 || true)"
+  [[ -n "$expected_line" ]] || die "No checksum value found in: $sha_file"
 
-  if [[ "$expected_raw" =~ ^([0-9A-Fa-f]{64})([[:space:]]+.+)?$ ]]; then
+  if [[ "$expected_line" =~ ^([0-9A-Fa-f]{64})([[:space:]]+.+)?$ ]]; then
     expected="${BASH_REMATCH[1],,}"
   else
-    die "Invalid SHA256 format in $sha_file"
+    die "Invalid checksum format in $sha_file"
   fi
 
   actual="$(sha256sum "$lockfile" | awk '{print tolower($1)}')"
-
-  if [[ "$expected" != "$actual" ]]; then
-    die "SHA256 mismatch for $lockfile (expected=$expected, actual=$actual)"
-  fi
+  [[ "$expected" == "$actual" ]] || die "SHA256 mismatch for $lockfile (expected=$expected actual=$actual)"
 
   log "SHA256 verified: $lockfile"
 }
 
 parse_deps_lock() {
   local lockfile="$1"
-  local line trimmed no_comment from_ref
-  local -a tokens
-
-  [[ -f "$lockfile" ]] || die "Lockfile not found: $lockfile"
+  local line trimmed content from_ref
+  local -a fields
 
   DEP_COUNT=0
   DEP_ORDER=()
@@ -142,107 +133,83 @@ parse_deps_lock() {
     [[ "$trimmed" =~ ^[[:space:]]*# ]] && continue
 
     from_ref=""
+    content="$trimmed"
+
     if [[ "$trimmed" == *"#"* ]]; then
       if [[ "$trimmed" =~ \#[[:space:]]*from:([^[:space:]]+) ]]; then
         from_ref="${BASH_REMATCH[1]}"
       fi
-      no_comment="${trimmed%%#*}"
-    else
-      no_comment="$trimmed"
+      content="${trimmed%%#*}"
     fi
 
-    read -r -a tokens <<<"$no_comment"
+    read -r -a fields <<<"$content"
+    [[ ${#fields[@]} -ge 5 ]] || die "Invalid deps.lock line: $line"
+    [[ "${fields[0]}" == "git" ]] || continue
+    [[ "${fields[3]}" == "commit" ]] || die "Invalid deps.lock entry (expected column 4 to be 'commit'): $line"
+    [[ "${fields[4]}" =~ ^[0-9a-fA-F]{7,64}$ ]] || die "Invalid commit hash in deps.lock entry: $line"
 
-    if [[ ${#tokens[@]} -lt 5 ]]; then
-      die "Invalid lockfile line (too few columns): $line"
-    fi
-
-    if [[ "${tokens[0]}" != "git" ]]; then
-      warn "Skipping unsupported dependency type '${tokens[0]}' in line: $line"
-      continue
-    fi
-
-    if [[ "${tokens[3]}" != "commit" ]]; then
-      die "Invalid lockfile line (expected 'commit' in column 4): $line"
-    fi
-
-    local name url commit
-    name="${tokens[1]}"
-    url="${tokens[2]}"
-    commit="${tokens[4]}"
-
-    [[ "$commit" =~ ^[0-9a-fA-F]{7,64}$ ]] || die "Invalid commit hash for $name: $commit"
-
-    DEP_TYPE["$name"]="git"
-    DEP_URL["$name"]="$url"
-    DEP_COMMIT["$name"]="$commit"
-    DEP_FROM["$name"]="$from_ref"
-    DEP_ORDER+=("$name")
+    DEP_TYPE["${fields[1]}"]="${fields[0]}"
+    DEP_URL["${fields[1]}"]="${fields[2]}"
+    DEP_COMMIT["${fields[1]}"]="${fields[4]}"
+    DEP_FROM["${fields[1]}"]="$from_ref"
+    DEP_ORDER+=("${fields[1]}")
     DEP_COUNT=$((DEP_COUNT + 1))
   done <"$lockfile"
 
-  [[ "$DEP_COUNT" -gt 0 ]] || die "No dependencies parsed from $lockfile"
-  log "Parsed $DEP_COUNT dependencies from lockfile"
+  [[ "$DEP_COUNT" -gt 0 ]] || die "No dependency entries parsed from $lockfile"
+  log "Parsed $DEP_COUNT lockfile dependency entries"
+}
+
+select_tls_provider() {
+  case "$TLS_PROVIDER" in
+    openssl|aws-lc|boringssl|mbedtls)
+      ;;
+    *)
+      die "Unsupported --tls-provider '$TLS_PROVIDER' (allowed: openssl|aws-lc|boringssl|mbedtls)"
+      ;;
+  esac
+
+  [[ -n "${DEP_COMMIT[$TLS_PROVIDER]:-}" ]] || die "Requested TLS provider '$TLS_PROVIDER' not found in deps.lock"
+
+  log "Selected TLS provider (explicit): $TLS_PROVIDER"
+  log "TLS provider lockfile commit: ${DEP_COMMIT[$TLS_PROVIDER]}"
 }
 
 resolve_required_dependencies() {
-  local -a required optional tls_candidates
-  required=("unbound")
-  optional=("libevent" "nghttp2" "ngtcp2" "libsodium" "hiredis" "protobuf-c")
-  tls_candidates=("openssl" "boringssl" "aws-lc" "mbedtls")
+  local -a optional_deps
+  optional_deps=("nghttp2" "ngtcp2" "libsodium" "hiredis" "protobuf-c")
+
+  [[ -n "${DEP_COMMIT[$UNBOUND_DEP_NAME]:-}" ]] || die "Required dependency missing in deps.lock: $UNBOUND_DEP_NAME"
 
   SELECTED_DEPS=()
+  SELECTED_DEPS+=("$UNBOUND_DEP_NAME")
+  SELECTED_DEPS+=("$TLS_PROVIDER")
 
   local dep
-  for dep in "${required[@]}"; do
-    if [[ -n "${DEP_COMMIT[$dep]:-}" ]]; then
-      SELECTED_DEPS+=("$dep")
-    else
-      die "Required dependency missing from lockfile: $dep"
-    fi
-  done
-
-  UNBOUND_DEP_NAME="unbound"
-
-  local tls_selected=""
-  for dep in "${tls_candidates[@]}"; do
-    if [[ -n "${DEP_COMMIT[$dep]:-}" ]]; then
-      tls_selected="$dep"
-      SELECTED_DEPS+=("$dep")
-      break
-    fi
-  done
-
-  if [[ -z "$tls_selected" ]]; then
-    warn "No TLS provider pinned in lockfile (openssl/boringssl/aws-lc/mbedtls). Unbound build may use system TLS."
-  else
-    log "Selected TLS provider from lockfile: $tls_selected"
-  fi
-
-  for dep in "${optional[@]}"; do
+  for dep in "${optional_deps[@]}"; do
     if [[ -n "${DEP_COMMIT[$dep]:-}" ]]; then
       SELECTED_DEPS+=("$dep")
     fi
   done
 
-  log "Resolved custom-unbound dependencies: ${SELECTED_DEPS[*]}"
+  log "Resolved build dependencies: ${SELECTED_DEPS[*]}"
 }
 
 clone_dep() {
   local dep="$1"
-  local dest="$CHECKOUT_DIR/$dep"
   local url="${DEP_URL[$dep]:-}"
+  local dest="$CHECKOUT_DIR/$dep"
 
-  [[ -n "$url" ]] || die "Missing URL for dependency: $dep"
+  [[ -n "$url" ]] || die "No URL in lockfile for dependency '$dep'"
 
   if [[ -d "$dest/.git" ]]; then
-    log "Reusing existing checkout for $dep at $dest"
+    log "Refreshing existing checkout for $dep"
     git -C "$dest" remote set-url origin "$url"
-    git -C "$dest" fetch --tags --force --prune origin
+    git -C "$dest" fetch --prune --tags origin
   else
     log "Cloning $dep from $url"
     git clone --no-checkout "$url" "$dest"
-    git -C "$dest" fetch --tags --force --prune origin
+    git -C "$dest" fetch --prune --tags origin
   fi
 
   DEP_SOURCE_DIR["$dep"]="$dest"
@@ -253,51 +220,125 @@ checkout_dep_commit() {
   local src="${DEP_SOURCE_DIR[$dep]:-}"
   local commit="${DEP_COMMIT[$dep]:-}"
 
-  [[ -d "$src/.git" ]] || die "Source directory for $dep is not a git repo: $src"
-  [[ -n "$commit" ]] || die "Missing commit pin for dependency: $dep"
+  [[ -d "$src/.git" ]] || die "Dependency checkout not found for '$dep': $src"
+  [[ -n "$commit" ]] || die "Missing lockfile commit for '$dep'"
 
-  log "Checking out $dep at commit $commit"
+  log "Checking out $dep at pinned commit $commit"
   git -C "$src" checkout --force "$commit"
   git -C "$src" submodule update --init --recursive || true
 
   local actual
   actual="$(git -C "$src" rev-parse HEAD)"
-  [[ "$actual" == "$commit" ]] || die "Commit mismatch for $dep (expected $commit, got $actual)"
+  [[ "$actual" == "$commit" ]] || die "Pinned commit verification failed for '$dep' (expected=$commit actual=$actual)"
+}
+
+build_openssl() {
+  local src="${DEP_SOURCE_DIR[openssl]}"
+  local prefix="$INSTALL_PREFIX/deps/openssl"
+  mkdir -p "$prefix"
+
+  log "Building OpenSSL with user-provided Configure command"
+  (
+    cd "$src"
+    ./Configure linux-x86_64 \
+      --prefix="$prefix" \
+      --openssldir="$prefix" \
+      enable-quic \
+      enable-ktls \
+      enable-tls1_3 \
+      enable-thread-pool \
+      enable-tfo \
+      no-ssl3 \
+      no-tls1 \
+      no-tls1_1 \
+      no-weak-ssl-ciphers \
+      shared
+    make -j"$(nproc)"
+    make install_sw
+  )
+
+  TLS_DEP_PREFIX="$prefix"
+}
+
+build_aws_lc() {
+  local src="${DEP_SOURCE_DIR[aws-lc]}"
+  local build_dir="$WORKDIR/build/aws-lc"
+  local prefix="$INSTALL_PREFIX/deps/aws-lc"
+  mkdir -p "$build_dir" "$prefix"
+
+  log "Building AWS-LC"
+  cmake -S "$src" -B "$build_dir" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DBUILD_SHARED_LIBS=ON \
+    -DBUILD_TESTING=OFF
+  cmake --build "$build_dir" -j"$(nproc)"
+  cmake --install "$build_dir"
+
+  TLS_DEP_PREFIX="$prefix"
+}
+
+build_boringssl() {
+  local src="${DEP_SOURCE_DIR[boringssl]}"
+  local build_dir="$WORKDIR/build/boringssl"
+  local prefix="$INSTALL_PREFIX/deps/boringssl"
+  mkdir -p "$build_dir" "$prefix/lib" "$prefix/include"
+
+  log "Building BoringSSL"
+  cmake -S "$src" -B "$build_dir" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_SHARED_LIBS=ON
+  cmake --build "$build_dir" -j"$(nproc)"
+
+  cp -a "$src/include/." "$prefix/include/"
+  find "$build_dir" -maxdepth 1 -type f \( -name 'libssl*.a' -o -name 'libssl*.so*' -o -name 'libcrypto*.a' -o -name 'libcrypto*.so*' \) -exec cp -a {} "$prefix/lib/" \;
+  [[ -e "$prefix/lib/libssl.a" || -e "$prefix/lib/libssl.so" || -e "$prefix/lib/libssl.so.0" ]] || die "BoringSSL build artifacts missing under $prefix/lib"
+
+  TLS_DEP_PREFIX="$prefix"
+}
+
+build_mbedtls() {
+  local src="${DEP_SOURCE_DIR[mbedtls]}"
+  local build_dir="$WORKDIR/build/mbedtls"
+  local prefix="$INSTALL_PREFIX/deps/mbedtls"
+  mkdir -p "$build_dir" "$prefix"
+
+  log "Building mbedTLS"
+  cmake -S "$src" -B "$build_dir" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DUSE_SHARED_MBEDTLS_LIBRARY=ON \
+    -DENABLE_TESTING=OFF
+  cmake --build "$build_dir" -j"$(nproc)"
+  cmake --install "$build_dir"
+
+  TLS_DEP_PREFIX="$prefix"
 }
 
 build_dependency_if_needed() {
   local dep="$1"
   local src="${DEP_SOURCE_DIR[$dep]:-}"
-  local dep_install="$INSTALL_PREFIX/deps/$dep"
   local dep_build="$WORKDIR/build/$dep"
+  local dep_prefix="$INSTALL_PREFIX/deps/$dep"
 
-  [[ -d "$src" ]] || die "Missing source directory for $dep: $src"
-  mkdir -p "$dep_install" "$dep_build"
+  [[ -d "$src" ]] || die "Missing source directory for dependency '$dep'"
 
   case "$dep" in
     openssl)
-      log "Building openssl"
-      (
-        cd "$src"
-        ./Configure --prefix="$dep_install" --libdir=lib linux-x86_64 shared
-        make -j"$(nproc)"
-        make install_sw
-      )
+      build_openssl
       ;;
-    boringssl|aws-lc)
-      log "Building $dep (cmake)"
-      cmake -S "$src" -B "$dep_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dep_install" -DBUILD_SHARED_LIBS=ON
-      cmake --build "$dep_build" -j"$(nproc)"
-      cmake --install "$dep_build"
+    aws-lc)
+      build_aws_lc
+      ;;
+    boringssl)
+      build_boringssl
       ;;
     mbedtls)
-      log "Building mbedtls"
-      cmake -S "$src" -B "$dep_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dep_install" -DUSE_SHARED_MBEDTLS_LIBRARY=ON
-      cmake --build "$dep_build" -j"$(nproc)"
-      cmake --install "$dep_build"
+      build_mbedtls
       ;;
-    libevent|nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
-      log "Building $dep"
+    nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
+      mkdir -p "$dep_build" "$dep_prefix"
+      log "Building optional dependency: $dep"
       (
         cd "$src"
         if [[ -x ./autogen.sh ]]; then
@@ -306,12 +347,13 @@ build_dependency_if_needed() {
         if [[ -x ./bootstrap ]]; then
           ./bootstrap
         fi
+
         if [[ -x ./configure ]]; then
-          ./configure --prefix="$dep_install"
+          ./configure --prefix="$dep_prefix"
           make -j"$(nproc)"
           make install
         elif [[ -f CMakeLists.txt ]]; then
-          cmake -S "$src" -B "$dep_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dep_install"
+          cmake -S "$src" -B "$dep_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dep_prefix"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
         else
@@ -320,47 +362,54 @@ build_dependency_if_needed() {
       )
       ;;
     unbound)
-      # unbound is built in build_unbound()
       return 0
       ;;
     *)
-      warn "Dependency '$dep' currently has no explicit builder; skipping"
+      die "Dependency '$dep' is selected but has no build implementation"
       ;;
   esac
 }
 
 configure_unbound() {
   local src="$1"
-  local build_dir="$WORKDIR/build/unbound"
-  mkdir -p "$build_dir"
+  local -a pkg_paths include_paths lib_paths cfg
 
-  local -a prefix_paths
-  prefix_paths=()
+  [[ -d "$TLS_DEP_PREFIX" ]] || die "TLS dependency prefix does not exist: $TLS_DEP_PREFIX"
+
+  pkg_paths=()
+  include_paths=()
+  lib_paths=()
 
   local dep
   for dep in "${SELECTED_DEPS[@]}"; do
     [[ "$dep" == "unbound" ]] && continue
-    if [[ -d "$INSTALL_PREFIX/deps/$dep" ]]; then
-      prefix_paths+=("$INSTALL_PREFIX/deps/$dep")
+    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib/pkgconfig" ]]; then
+      pkg_paths+=("$INSTALL_PREFIX/deps/$dep/lib/pkgconfig")
+    fi
+    if [[ -d "$INSTALL_PREFIX/deps/$dep/include" ]]; then
+      include_paths+=("$INSTALL_PREFIX/deps/$dep/include")
+    fi
+    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib" ]]; then
+      lib_paths+=("$INSTALL_PREFIX/deps/$dep/lib")
     fi
   done
 
-  local joined=""
-  if [[ ${#prefix_paths[@]} -gt 0 ]]; then
-    joined="$(IFS=:; printf '%s' "${prefix_paths[*]}")"
-    export PKG_CONFIG_PATH="$joined/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-    export CPPFLAGS="${CPPFLAGS:-} $(printf ' -I%s/include' "${prefix_paths[@]}")"
-    export LDFLAGS="${LDFLAGS:-} $(printf ' -L%s/lib' "${prefix_paths[@]}")"
+  if [[ ${#pkg_paths[@]} -gt 0 ]]; then
+    export PKG_CONFIG_PATH="$(IFS=:; echo "${pkg_paths[*]}")"
+  fi
+  if [[ ${#include_paths[@]} -gt 0 ]]; then
+    export CPPFLAGS="$(printf ' -I%s' "${include_paths[@]}")"
+  fi
+  if [[ ${#lib_paths[@]} -gt 0 ]]; then
+    export LDFLAGS="$(printf ' -L%s' "${lib_paths[@]}")"
   fi
 
-  local -a cfg
   cfg=(
     "--prefix=$INSTALL_PREFIX/unbound"
-    "--enable-dns64"
     "--enable-subnet"
+    "--enable-dns64"
     "--enable-tfo-client"
     "--enable-tfo-server"
-    "--with-libevent=$INSTALL_PREFIX/deps/libevent"
   )
 
   [[ -d "$INSTALL_PREFIX/deps/nghttp2" ]] && cfg+=("--with-libnghttp2=$INSTALL_PREFIX/deps/nghttp2")
@@ -368,10 +417,20 @@ configure_unbound() {
   [[ -d "$INSTALL_PREFIX/deps/libsodium" ]] && cfg+=("--with-libsodium=$INSTALL_PREFIX/deps/libsodium")
   [[ -d "$INSTALL_PREFIX/deps/hiredis" ]] && cfg+=("--with-hiredis=$INSTALL_PREFIX/deps/hiredis")
   [[ -d "$INSTALL_PREFIX/deps/protobuf-c" ]] && cfg+=("--with-protobuf-c=$INSTALL_PREFIX/deps/protobuf-c")
-  [[ -d "$INSTALL_PREFIX/deps/openssl" ]] && cfg+=("--with-ssl=$INSTALL_PREFIX/deps/openssl")
-  [[ -d "$INSTALL_PREFIX/deps/mbedtls" ]] && cfg+=("--with-mbedtls=$INSTALL_PREFIX/deps/mbedtls")
 
-  log "Configuring unbound"
+  case "$TLS_PROVIDER" in
+    openssl|aws-lc|boringssl)
+      cfg+=("--with-ssl=$TLS_DEP_PREFIX")
+      ;;
+    mbedtls)
+      cfg+=("--with-mbedtls=$TLS_DEP_PREFIX")
+      ;;
+    *)
+      die "Unexpected TLS provider in configure_unbound: $TLS_PROVIDER"
+      ;;
+  esac
+
+  log "Configuring Unbound (TLS provider: $TLS_PROVIDER)"
   (
     cd "$src"
     if [[ -x ./autogen.sh ]]; then
@@ -383,7 +442,7 @@ configure_unbound() {
 
 build_unbound() {
   local src="$1"
-  log "Building unbound"
+  log "Building Unbound"
   (
     cd "$src"
     make -j"$(nproc)"
@@ -392,17 +451,16 @@ build_unbound() {
 }
 
 summarize() {
-  log "========== BUILD SUMMARY =========="
-  log "Lockfile: $DEPS_LOCK"
-  log "SHA256:   $DEPS_LOCK_SHA256"
-  log "Backup:   $BACKUP_DIR"
-  log "Workdir:  $WORKDIR"
-  log "Install:  $INSTALL_PREFIX/unbound"
-  log "Selected dependencies: ${SELECTED_DEPS[*]}"
-  if [[ -n "$BUILD_LOG" && -f "$BUILD_LOG" ]]; then
-    log "Build log: $BUILD_LOG"
-  fi
-  log "Status:   SUCCESS"
+  log "========== CUSTOM UNBOUND BUILD SUMMARY =========="
+  log "TLS provider:            $TLS_PROVIDER"
+  log "TLS commit in lockfile:  ${DEP_COMMIT[$TLS_PROVIDER]}"
+  log "TLS install prefix:      $TLS_DEP_PREFIX"
+  log "Unbound commit:          ${DEP_COMMIT[$UNBOUND_DEP_NAME]}"
+  log "Unbound install prefix:  $INSTALL_PREFIX/unbound"
+  log "Selected dependencies:   ${SELECTED_DEPS[*]}"
+  log "Backup directory:        $BACKUP_DIR"
+  log "Build log:               $BUILD_LOG"
+  log "Status:                  SUCCESS"
 }
 
 main() {
@@ -432,6 +490,10 @@ main() {
         INSTALL_PREFIX="$2"
         shift 2
         ;;
+      --tls-provider)
+        TLS_PROVIDER="$2"
+        shift 2
+        ;;
       --keep-workdir)
         KEEP_WORKDIR=1
         shift
@@ -452,9 +514,10 @@ main() {
 
   require_cmd git
   require_cmd sha256sum
-  require_cmd make
   require_cmd awk
   require_cmd sed
+  require_cmd make
+  require_cmd cmake
 
   [[ "$DEPS_LOCK" = /* ]] || DEPS_LOCK="$REPO_ROOT/$DEPS_LOCK"
   [[ "$DEPS_LOCK_SHA256" = /* ]] || DEPS_LOCK_SHA256="$REPO_ROOT/$DEPS_LOCK_SHA256"
@@ -472,13 +535,16 @@ main() {
   [[ "$INSTALL_PREFIX" = /* ]] || INSTALL_PREFIX="$REPO_ROOT/$INSTALL_PREFIX"
 
   BACKUP_DIR="$BACKUP_ROOT/$TIMESTAMP"
-  BUILD_LOG="$WORKDIR/build/custom-unbound-build.log"
+  BUILD_LOG="$WORKDIR/build/custom-unbound-${TLS_PROVIDER}.log"
 
   mkdir -p "$WORKDIR/tmp" "$WORKDIR/build" "$CHECKOUT_DIR" "$INSTALL_PREFIX" "$BACKUP_DIR"
   exec > >(tee -a "$BUILD_LOG") 2>&1
 
-  log "Starting custom unbound build"
-  log "Repository root: $REPO_ROOT"
+  log "Starting custom-unbound build"
+  log "Repo root:      $REPO_ROOT"
+  log "deps.lock:      $DEPS_LOCK"
+  log "deps.lock.sha:  $DEPS_LOCK_SHA256"
+  log "TLS provider:   $TLS_PROVIDER"
 
   backup_file_or_dir "$DEPS_LOCK"
   backup_file_or_dir "$DEPS_LOCK_SHA256"
@@ -488,6 +554,7 @@ main() {
 
   verify_sha256_lockfile "$DEPS_LOCK" "$DEPS_LOCK_SHA256"
   parse_deps_lock "$DEPS_LOCK"
+  select_tls_provider
   resolve_required_dependencies
 
   local dep
@@ -501,13 +568,9 @@ main() {
     build_dependency_if_needed "$dep"
   done
 
-  local unbound_src="${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
-  [[ -n "$unbound_src" ]] || die "Unbound source directory unresolved"
+  configure_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
+  build_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
 
-  configure_unbound "$unbound_src"
-  build_unbound "$unbound_src"
-
-  BUILD_OK=1
   summarize
 }
 
