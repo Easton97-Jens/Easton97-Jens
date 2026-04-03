@@ -36,6 +36,7 @@ Options:
                                 Default: aws-lc (explicit static default, no environment auto-detection)
   --keep-workdir                Keep workdir and temporary files
   --fail-on-missing-sha256      Hard fail when checksum file is missing (default: true)
+  --require-system-registration Fail if TLS prefix is not in ldconfig cache (diagnostic check)
   -h, --help                    Show this help
 USAGE
 }
@@ -50,6 +51,7 @@ INSTALL_PREFIX=""
 KEEP_WORKDIR=0
 FAIL_ON_MISSING_SHA256=1
 TLS_PROVIDER="aws-lc"
+REQUIRE_SYSTEM_REGISTRATION=0
 
 TIMESTAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
 BACKUP_DIR=""
@@ -66,6 +68,235 @@ declare -A DEP_SOURCE_DIR=()
 declare -a SELECTED_DEPS=()
 UNBOUND_DEP_NAME="unbound"
 TLS_DEP_PREFIX=""
+CMAKE_TLS_ARGS=()
+TLS_SSL_LIBRARY=""
+TLS_CRYPTO_LIBRARY=""
+
+prepend_colon_path_once() {
+  local prepend="$1"
+  local current="${2:-}"
+  local -a entries
+  local entry out=""
+  IFS=: read -r -a entries <<<"$current"
+
+  out="$prepend"
+  for entry in "${entries[@]}"; do
+    [[ -z "$entry" ]] && continue
+    [[ "$entry" == "$prepend" ]] && continue
+    out="${out}:$entry"
+  done
+  printf '%s' "$out"
+}
+
+append_flag_once() {
+  local current="${1:-}"
+  local flag="$2"
+  case " $current " in
+    *" $flag "*) printf '%s' "$current" ;;
+    *) printf '%s %s' "$current" "$flag" ;;
+  esac
+}
+
+collect_matches() {
+  local root="$1"
+  local pattern="$2"
+  [[ -d "$root" ]] || return 0
+  find "$root" -maxdepth 1 -type f -name "$pattern" 2>/dev/null | sort
+}
+
+resolve_tls_openssl_libraries() {
+  local -a ssl_matches crypto_matches
+  TLS_SSL_LIBRARY=""
+  TLS_CRYPTO_LIBRARY=""
+  mapfile -t ssl_matches < <(collect_matches "$TLS_DEP_PREFIX/lib" "libssl.so*" && collect_matches "$TLS_DEP_PREFIX/lib64" "libssl.so*")
+  mapfile -t crypto_matches < <(collect_matches "$TLS_DEP_PREFIX/lib" "libcrypto.so*" && collect_matches "$TLS_DEP_PREFIX/lib64" "libcrypto.so*")
+
+  case "$TLS_PROVIDER" in
+    mbedtls)
+      log "TLS provider '$TLS_PROVIDER' does not require OpenSSL-style artifact resolution"
+      return 0
+      ;;
+    openssl)
+      [[ -f "$TLS_DEP_PREFIX/lib/libssl.so" || -f "$TLS_DEP_PREFIX/lib64/libssl.so" ]] || \
+        die "Provider 'openssl' requires libssl.so under \$TLS_DEP_PREFIX/lib or lib64; found: ${ssl_matches[*]:-(none)}"
+      [[ -f "$TLS_DEP_PREFIX/lib/libcrypto.so" || -f "$TLS_DEP_PREFIX/lib64/libcrypto.so" ]] || \
+        die "Provider 'openssl' requires libcrypto.so under \$TLS_DEP_PREFIX/lib or lib64; found: ${crypto_matches[*]:-(none)}"
+      TLS_SSL_LIBRARY="${TLS_DEP_PREFIX}/lib/libssl.so"
+      TLS_CRYPTO_LIBRARY="${TLS_DEP_PREFIX}/lib/libcrypto.so"
+      [[ -f "$TLS_SSL_LIBRARY" ]] || TLS_SSL_LIBRARY="${TLS_DEP_PREFIX}/lib64/libssl.so"
+      [[ -f "$TLS_CRYPTO_LIBRARY" ]] || TLS_CRYPTO_LIBRARY="${TLS_DEP_PREFIX}/lib64/libcrypto.so"
+      ;;
+    aws-lc|boringssl)
+      [[ ${#ssl_matches[@]} -gt 0 ]] || \
+        die "Provider '$TLS_PROVIDER' expected OpenSSL-compatible SSL artifact(s) under \$TLS_DEP_PREFIX/lib{,64}; found none"
+      [[ ${#crypto_matches[@]} -gt 0 ]] || \
+        die "Provider '$TLS_PROVIDER' expected OpenSSL-compatible crypto artifact(s) under \$TLS_DEP_PREFIX/lib{,64}; found none"
+      TLS_SSL_LIBRARY="${ssl_matches[0]}"
+      TLS_CRYPTO_LIBRARY="${crypto_matches[0]}"
+      ;;
+    *)
+      die "Unexpected TLS provider in resolve_tls_openssl_libraries: $TLS_PROVIDER"
+      ;;
+  esac
+
+  log "Resolved TLS SSL artifact: $TLS_SSL_LIBRARY"
+  log "Resolved TLS crypto artifact: $TLS_CRYPTO_LIBRARY"
+}
+
+setup_global_tls_env() {
+  [[ -n "${TLS_DEP_PREFIX:-}" ]] || die "TLS_DEP_PREFIX is not set"
+  [[ -d "$TLS_DEP_PREFIX" ]] || die "TLS_DEP_PREFIX does not exist: $TLS_DEP_PREFIX"
+
+  unset OPENSSL_ROOT_DIR
+  export OPENSSL_ROOT_DIR="$TLS_DEP_PREFIX"
+
+  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib/pkgconfig" "${PKG_CONFIG_PATH:-}")"
+  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64/pkgconfig" "$PKG_CONFIG_PATH")"
+  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LD_LIBRARY_PATH:-}")"
+  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LD_LIBRARY_PATH")"
+  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LIBRARY_PATH:-}")"
+  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LIBRARY_PATH")"
+  export C_INCLUDE_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/include" "${C_INCLUDE_PATH:-}")"
+  export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$TLS_DEP_PREFIX/include")"
+  export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$TLS_DEP_PREFIX/lib")"
+  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-L$TLS_DEP_PREFIX/lib64")"
+  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib")"
+  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib64")"
+
+  resolve_tls_openssl_libraries
+
+  CMAKE_TLS_ARGS=(-DCMAKE_PREFIX_PATH="$TLS_DEP_PREFIX")
+  if [[ "$TLS_PROVIDER" != "mbedtls" ]]; then
+    CMAKE_TLS_ARGS+=(
+      -DOPENSSL_ROOT_DIR="$TLS_DEP_PREFIX"
+      -DOPENSSL_INCLUDE_DIR="$TLS_DEP_PREFIX/include"
+      -DOPENSSL_CRYPTO_LIBRARY="$TLS_CRYPTO_LIBRARY"
+      -DOPENSSL_SSL_LIBRARY="$TLS_SSL_LIBRARY"
+    )
+  fi
+
+  log "Global TLS environment configured:"
+  log "  TLS_DEP_PREFIX=$TLS_DEP_PREFIX"
+  log "  OPENSSL_ROOT_DIR=$OPENSSL_ROOT_DIR"
+  log "  PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
+  log "  LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+  log "  LIBRARY_PATH=$LIBRARY_PATH"
+  log "  C_INCLUDE_PATH=$C_INCLUDE_PATH"
+  log "  CPPFLAGS=$CPPFLAGS"
+  log "  LDFLAGS=$LDFLAGS"
+  log "  CMAKE_TLS_ARGS=${CMAKE_TLS_ARGS[*]}"
+}
+
+check_system_tls_registration() {
+  local fail_if_missing="${1:-0}"
+  log "System TLS registration diagnostic (build-local TLS enforcement remains separate)"
+  if ! command -v ldconfig >/dev/null 2>&1; then
+    warn "ldconfig not available; cannot inspect loader cache registration for $TLS_DEP_PREFIX"
+    [[ "$fail_if_missing" -eq 0 ]] || die "System-registration diagnostic requested strict mode but ldconfig is unavailable"
+    return 0
+  fi
+
+  local cache
+  cache="$(ldconfig -p 2>/dev/null | grep -E 'libssl|libcrypto' || true)"
+  if [[ -n "$cache" ]]; then
+    printf '%s\n' "$cache"
+  else
+    warn "No libssl/libcrypto entries found in ldconfig cache output"
+  fi
+
+  if grep -Fq "$TLS_DEP_PREFIX" <<<"$cache"; then
+    log "Diagnostic: TLS prefix appears in system loader cache: $TLS_DEP_PREFIX"
+  else
+    local msg="Diagnostic: TLS prefix is NOT system-registered in loader cache: $TLS_DEP_PREFIX"
+    if [[ "$fail_if_missing" -eq 1 ]]; then
+      die "$msg (strict system-registration mode enabled via --require-system-registration)"
+    fi
+    warn "$msg (continuing because this is diagnostic-only by default)"
+  fi
+}
+
+find_dependency_validation_targets() {
+  local dep="$1"
+  local dep_prefix="$2"
+  local file
+  local emitted=0
+
+  for d in "$dep_prefix/bin" "$dep_prefix/sbin" "$dep_prefix/libexec"; do
+    [[ -d "$d" ]] || continue
+    while IFS= read -r file; do
+      [[ -f "$file" ]] || continue
+      if [[ -x "$file" ]]; then
+        printf '%s\n' "$file"
+        emitted=1
+      fi
+    done < <(find "$d" -maxdepth 1 -type f 2>/dev/null | sort)
+  done
+
+  if [[ "$dep" == "unbound" ]]; then
+    for d in "$dep_prefix/lib" "$dep_prefix/lib64"; do
+      [[ -d "$d" ]] || continue
+      while IFS= read -r file; do
+        printf '%s\n' "$file"
+        emitted=1
+      done < <(find "$d" -maxdepth 1 -type f \( -name 'libunbound.so' -o -name 'libunbound.so.*' \) 2>/dev/null | sort)
+    done
+  fi
+
+  if [[ "$dep" == "$TLS_PROVIDER" && "$TLS_PROVIDER" != "mbedtls" ]]; then
+    printf '%s\n' "$TLS_SSL_LIBRARY"
+    printf '%s\n' "$TLS_CRYPTO_LIBRARY"
+    emitted=1
+  fi
+
+  [[ "$emitted" -eq 1 ]] || return 1
+}
+
+verify_target_tls_linkage() {
+  local target="$1"
+  local dep="$2"
+  local context="$3"
+  local out ssl_lines
+
+  [[ -e "$target" ]] || die "Validation target missing for dependency '$dep': $target"
+
+  out="$(ldd "$target" 2>&1 || true)"
+  log "Linkage validation target [$dep][$context]: $target"
+  printf '%s\n' "$out"
+
+  if [[ "$TLS_PROVIDER" == "mbedtls" ]]; then
+    log "Skipping OpenSSL linkage enforcement for mbedtls provider (target: $target)"
+    return 0
+  fi
+
+  ssl_lines="$(grep -E 'libssl|libcrypto' <<<"$out" || true)"
+  if [[ -z "$ssl_lines" ]]; then
+    log "No libssl/libcrypto linkage found in target: $target"
+    return 0
+  fi
+
+  printf '%s\n' "$ssl_lines"
+  local bad
+  bad="$(grep -E '/usr/lib.*/lib(ssl|crypto)\.so' <<<"$ssl_lines" || true)"
+  if [[ -n "$bad" ]]; then
+    die "Build-local TLS linkage failure: target='$target' dependency='$dep' expected_provider='$TLS_PROVIDER' detected_system_path='${bad//$'\n'/; }'"
+  fi
+}
+
+validate_dependency_targets() {
+  local dep="$1"
+  local dep_prefix="$2"
+  local target found=0
+
+  while IFS= read -r target; do
+    [[ -n "$target" ]] || continue
+    found=1
+    verify_target_tls_linkage "$target" "$dep" "build-local"
+  done < <(find_dependency_validation_targets "$dep" "$dep_prefix" || true)
+
+  if [[ "$found" -eq 0 ]]; then
+    log "No concrete validation targets found for dependency '$dep' under $dep_prefix"
+  fi
+}
 
 cleanup() {
   local rc=$?
@@ -271,7 +502,8 @@ build_aws_lc() {
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DBUILD_SHARED_LIBS=ON \
-    -DBUILD_TESTING=OFF
+    -DBUILD_TESTING=OFF \
+    -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
 
@@ -287,7 +519,8 @@ build_boringssl() {
   log "Building BoringSSL"
   cmake -S "$src" -B "$build_dir" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_SHARED_LIBS=ON
+    -DBUILD_SHARED_LIBS=ON \
+    -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
 
   cp -a "$src/include/." "$prefix/include/"
@@ -308,7 +541,8 @@ build_mbedtls() {
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DUSE_SHARED_MBEDTLS_LIBRARY=ON \
-    -DENABLE_TESTING=OFF
+    -DENABLE_TESTING=OFF \
+    -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
 
@@ -353,13 +587,18 @@ build_dependency_if_needed() {
           make -j"$(nproc)"
           make install
         elif [[ -f CMakeLists.txt ]]; then
-          cmake -S "$src" -B "$dep_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dep_prefix"
+          [[ -d "$TLS_DEP_PREFIX" ]] || die "TLS_DEP_PREFIX missing before CMake dependency build for '$dep'"
+          cmake -S "$src" -B "$dep_build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$dep_prefix" \
+            "${CMAKE_TLS_ARGS[@]}"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
         else
           die "Unsupported build system for dependency '$dep'"
         fi
       )
+      validate_dependency_targets "$dep" "$dep_prefix"
       ;;
     unbound)
       return 0
@@ -395,13 +634,22 @@ configure_unbound() {
   done
 
   if [[ ${#pkg_paths[@]} -gt 0 ]]; then
-    export PKG_CONFIG_PATH="$(IFS=:; echo "${pkg_paths[*]}")"
+    local p
+    for p in "${pkg_paths[@]}"; do
+      export PKG_CONFIG_PATH="$(prepend_colon_path_once "$p" "${PKG_CONFIG_PATH:-}")"
+    done
   fi
   if [[ ${#include_paths[@]} -gt 0 ]]; then
-    export CPPFLAGS="$(printf ' -I%s' "${include_paths[@]}")"
+    local i
+    for i in "${include_paths[@]}"; do
+      export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$i")"
+    done
   fi
   if [[ ${#lib_paths[@]} -gt 0 ]]; then
-    export LDFLAGS="$(printf ' -L%s' "${lib_paths[@]}")"
+    local l
+    for l in "${lib_paths[@]}"; do
+      export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")"
+    done
   fi
 
   cfg=(
@@ -431,6 +679,9 @@ configure_unbound() {
   esac
 
   log "Configuring Unbound (TLS provider: $TLS_PROVIDER)"
+  log "Final PKG_CONFIG_PATH for Unbound: ${PKG_CONFIG_PATH:-}"
+  log "Final CPPFLAGS for Unbound: ${CPPFLAGS:-}"
+  log "Final LDFLAGS for Unbound: ${LDFLAGS:-}"
   (
     cd "$src"
     if [[ -x ./autogen.sh ]]; then
@@ -502,6 +753,10 @@ main() {
         FAIL_ON_MISSING_SHA256=1
         shift
         ;;
+      --require-system-registration)
+        REQUIRE_SYSTEM_REGISTRATION=1
+        shift
+        ;;
       -h|--help)
         usage
         exit 0
@@ -563,13 +818,20 @@ main() {
     checkout_dep_commit "$dep"
   done
 
+  build_dependency_if_needed "$TLS_PROVIDER"
+  [[ -d "$TLS_DEP_PREFIX" ]] || die "TLS provider did not produce an install prefix: $TLS_PROVIDER"
+  setup_global_tls_env
+  check_system_tls_registration "$REQUIRE_SYSTEM_REGISTRATION"
+  validate_dependency_targets "$TLS_PROVIDER" "$TLS_DEP_PREFIX"
+
   for dep in "${SELECTED_DEPS[@]}"; do
-    [[ "$dep" == "$UNBOUND_DEP_NAME" ]] && continue
+    [[ "$dep" == "$UNBOUND_DEP_NAME" || "$dep" == "$TLS_PROVIDER" ]] && continue
     build_dependency_if_needed "$dep"
   done
 
   configure_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
   build_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
+  validate_dependency_targets "unbound" "$INSTALL_PREFIX/unbound"
 
   summarize
 }

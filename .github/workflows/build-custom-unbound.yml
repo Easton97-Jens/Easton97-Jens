@@ -71,6 +71,14 @@ jobs:
         run: chmod +x scripts/build-custom-unbound.sh
 
       - name: Build custom unbound (explicit TLS provider)
+        env:
+          OPENSSL_ROOT_DIR: ""
+          PKG_CONFIG_PATH: ""
+          LD_LIBRARY_PATH: ""
+          LIBRARY_PATH: ""
+          C_INCLUDE_PATH: ""
+          CPPFLAGS: ""
+          LDFLAGS: ""
         run: |
           scripts/build-custom-unbound.sh \
             --deps-lock "$DEPS_LOCK_PATH" \
