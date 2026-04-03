@@ -603,8 +603,6 @@ step_modsecurity() {
     --with-lua \
     --with-curl=/usr/bin/curl-config \
     --with-yajl \
-    --enable-doxygen-html \
-    --enable-doxygen-pdf \
     --prefix="$PREFIX_MODSEC"
 
   make -j"$(nproc)"
@@ -669,10 +667,6 @@ step_openresty_patches() {
 
   echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
   cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
-
-  if [[ -f "$SRC_BASE/openresty/patches/openssl-3.5.5-sess_set_get_cb_yield.patch" ]]; then
-    cp "$SRC_BASE/openresty/patches/openssl-3.5.5-sess_set_get_cb_yield.patch" "$PATCH_DIR/"
-  fi
 
   echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
   clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
@@ -787,10 +781,6 @@ step_modules_deps() {
 
   echo "✅ zlib erfolgreich entpackt nach: $(pwd)/zlib"
 
-  echo "==> Wende OpenSSL-Patch an (im OpenSSL-Verzeichnis)"
-  cd openssl
-  apply_patch "$PATCH_DIR/openssl-3.5.5-sess_set_get_cb_yield.patch" required
-
   cd "$WORKDIR/nginx"
 }
 
@@ -896,6 +886,10 @@ step_configure_nginx() {
     --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt" \
     --with-ld-opt=" -fuse-ld=lld -pie -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries  -Wl,-z,nodlopen -Wl,-z,pack-relative-relocs -Wl,--sort-common -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib " \
     --with-compat \
+    --without-select_module \
+    --without-poll_module \
+    --without-http_ssi_module \
+    --without-http_memcached_module \
     --with-file-aio \
     --with-zlib=objs/lib/zlib \
     --with-openssl=objs/lib/openssl \
@@ -918,16 +912,13 @@ step_configure_nginx() {
     --with-libatomic \
     --with-http_degradation_module \
     --with-http_dav_module \
-    --with-http_flv_module \
     --with-http_mp4_module \
     --with-http_random_index_module \
     --with-http_slice_module \
-    --with-select_module \
-    --with-poll_module \
     --with-http_xslt_module \
     --with-http_image_filter_module \
     --with-cpp_test_module  \
-    --with-mail \
+    --with-mail=dynamic \
     --with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc" \
     --add-module=objs/lib/ModSecurity-nginx \
     --add-module=objs/lib/ngx_http_geoip2_module \
@@ -940,7 +931,6 @@ step_configure_nginx() {
     --add-module=objs/lib/nginx-module-vts \
     --add-module=objs/lib/nginx-module-sts \
     --add-module=objs/lib/nginx-module-stream-sts \
-    --add-module=objs/lib/nginx-fips-check-module \
     --add-module=objs/lib/lua-nginx-module \
     --add-module=objs/lib/zstd-nginx-module \
     --add-module=objs/lib/ngx_unbrotli \
@@ -948,7 +938,6 @@ step_configure_nginx() {
     --add-module=objs/lib/xss-nginx-module \
     --add-module=objs/lib/nginx-ntlm-module \
     --add-module=objs/lib/nginx-acme \
-    --add-module=objs/lib/stream-lua-nginx-module \
     --add-module=objs/lib/ngx_http_unzstd_filter_module
 
   echo "=================================================="
