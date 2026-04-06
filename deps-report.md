@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-04-03 20:02:35 UTC_
+_Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -160,7 +160,7 @@ _Automatisch erzeugt: 2026-04-03 20:02:35 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `c4cb38baa47b64fe9ed337211dbc819b3dbc01fa`
+- ☁️ Remote HEAD: `ac0eb7122a0ac04d6717585f132d82aec3adc8d3`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -762,7 +762,7 @@ _Automatisch erzeugt: 2026-04-03 20:02:35 UTC_
 - 🔢 Local HEAD: `c9a9e5b10105ad850b6e4d1122c645c67767c341`
 - 🏷️ Local describe: `openssl-3.6.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `c7b283263290e5bbcb3aa64af5e983ae73106268`
+- ☁️ Remote HEAD: `8782e9a7ddc45e21ea02457b1db9c7791033b4a4`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -902,7 +902,7 @@ _Automatisch erzeugt: 2026-04-03 20:02:35 UTC_
 - 🔢 Local HEAD: `2a441e8540d192b0707989b146ce80efcae5f0d6`
 - 🏷️ Local describe: `v1.22.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `530bfa90b4a0e07e02d14ccc8e1edab031b02f38`
+- ☁️ Remote HEAD: `805fc3309a1fa576959ceee3316ce0d8f7e23741`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.22.0` (Commit `2a441e8540d192b0707989b146ce80efcae5f0d6`)
 - 📌 Tag-Status: **Up to date**
