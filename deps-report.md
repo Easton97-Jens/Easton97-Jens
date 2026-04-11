@@ -1,15 +1,15 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
+_Automatisch erzeugt: 2026-04-11 17:09:27 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
 - `ngx_http_tls_dyn_size`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openresty`: 2 Vulnerabilities – 🔴 2×CRITICAL – IDs: CVE-2021-23017,CVE-2023-44487
-- `ModSecurity`: 4 Vulnerabilities – 🔴 4×CRITICAL – IDs: CVE-2025-47947,CVE-2025-48866,CVE-2025-52891,CVE-2025-54571
+- `openresty`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `ModSecurity`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `luajit2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `nginx`: 3 Vulnerabilities – 🔴 3×CRITICAL – IDs: CVE-2016-1247,CVE-2021-23017,CVE-2024-32760
-- `pcre2`: 2 Vulnerabilities – 🔴 2×CRITICAL – IDs: CVE-2016-3191,CVE-2017-7186
+- `nginx`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `pcre2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `nginx-otel`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `openappsec-attachment`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `njs`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -40,9 +40,9 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openssl`: 70 Vulnerabilities – 🔴 70×CRITICAL – IDs: CVE-2016-0701,CVE-2016-0702,CVE-2016-0703,CVE-2016-0704,CVE-2016-0705,CVE-2016-0797,CVE-2016-0798,CVE-2016-0799,CVE-2016-0800,CVE-2016-2105,CVE-2016-2106,CVE-2016-2107,CVE-2016-2108,CVE-2016-2109,CVE-2016-2176,CVE-2016-2177,CVE-2016-2178,CVE-2016-2179,CVE-2016-2181,CVE-2016-2182,CVE-2016-2842,CVE-2016-6302,CVE-2016-6303,CVE-2016-6304,CVE-2016-6305,CVE-2016-6306,CVE-2016-6307,CVE-2016-6308,CVE-2016-6309,CVE-2016-7052,CVE-2016-7053,CVE-2016-7056,CVE-2016-8610,CVE-2017-3730,CVE-2017-3731,CVE-2017-3732,CVE-2017-3733,CVE-2017-3735,CVE-2017-3737,CVE-2017-3738,CVE-2018-0734,CVE-2018-0735,CVE-2018-5407,CVE-2020-1968,CVE-2021-23839,CVE-2021-23841,CVE-2021-3449,CVE-2021-3711,CVE-2021-3712,CVE-2022-2068,CVE-2022-2097,CVE-2023-0215,CVE-2023-0286,CVE-2023-0401,CVE-2023-3446,CVE-2023-6129,CVE-2023-6237,CVE-2024-0727,CVE-2024-13176,CVE-2024-2511,CVE-2024-4603,CVE-2024-4741,CVE-2024-5535,CVE-2024-6119,CVE-2024-9143,CVE-2025-4575,CVE-2025-9230,CVE-2025-9231,CVE-2025-9232,CVE-2026-2673
+- `openssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `unbound`: 12 Vulnerabilities – 🔴 12×CRITICAL – IDs: CVE-2017-15105,CVE-2019-25031,CVE-2019-25032,CVE-2019-25035,CVE-2019-25036,CVE-2019-25038,CVE-2019-25039,CVE-2020-12662,CVE-2020-12663,CVE-2020-28935,CVE-2023-50387,CVE-2024-1931
+- `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngtcp2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ## 📁 Git-Repositories
@@ -85,8 +85,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:L) – `CVE-2021-23017`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2023-44487`: Kein Summary
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `ModSecurity`
 
@@ -106,10 +105,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2025-47947`: ModSecurity Has Possible DoS Vulnerability
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2025-48866`: ModSecurity has possible DoS vulnerability in sanitiseArg action
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H) – `CVE-2025-52891`: ModSecurity empty XML tag causes segmentation fault
-  - 🔴 CRITICAL (Score CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N) – `CVE-2025-54571`: ModSecurity's Insufficient Return Value Handling can Lead to XSS and Source Code Disclosure
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `luajit2`
 
@@ -135,23 +131,21 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `5ac6f49371f9fcdf21ca4b4fd2a8657576f0885b`
-- 🏷️ Local describe: `release-1.29.7`
+- 🔢 Local HEAD: `5eaf45f11e85459b52c18f876e69320df420ae29`
+- 🏷️ Local describe: `release-1.29.8`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2ff1a969f3040f27ac2610e9840a4e802bcc39cc`
-- 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `release-1.29.7` (Commit `5ac6f49371f9fcdf21ca4b4fd2a8657576f0885b`)
+- ☁️ Remote HEAD: `5eaf45f11e85459b52c18f876e69320df420ae29`
+- 🔄 Branch-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `release-1.29.8` (Commit `5eaf45f11e85459b52c18f876e69320df420ae29`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `release-1.28.3` (2026-03-24T19:38:46Z)
-- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.28.3>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.29.7`
+- 🚀 Neuester Release (GitHub): `release-1.29.8` (2026-04-07T13:56:22Z)
+- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.29.8>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.29.8`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-1247`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:L) – `CVE-2021-23017`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L) – `CVE-2024-32760`: Kein Summary
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `pcre2`
 
@@ -171,8 +165,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-3191`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2017-7186`: Kein Summary
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `nginx-otel`
 
@@ -217,10 +210,10 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `42b4b62afaeec63c1722219eb78f8e7751c702ce`
-- 🏷️ Local describe: `0.9.6-15-g42b4b62a`
+- 🔢 Local HEAD: `79d5b1866738088c359681b62499d27b70f210ea`
+- 🏷️ Local describe: `0.9.6-20-g79d5b186`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `42b4b62afaeec63c1722219eb78f8e7751c702ce`
+- ☁️ Remote HEAD: `79d5b1866738088c359681b62499d27b70f210ea`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `0.9.6` (Commit `e7ecb2c7365dd4f5a36d9b9b14bdb5dc4533360d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -237,10 +230,10 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `0054d6b04aa333afabcbc995a8ab2f8413d21557`
-- 🏷️ Local describe: `v1.2.0rc-51-g0054d6b`
+- 🔢 Local HEAD: `26fce273d927f02daa0c21605b964fa3f23967d3`
+- 🏷️ Local describe: `v1.2.0rc-53-g26fce27`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `0054d6b04aa333afabcbc995a8ab2f8413d21557`
+- ☁️ Remote HEAD: `26fce273d927f02daa0c21605b964fa3f23967d3`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -356,7 +349,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🔢 Local HEAD: `768ce9631dd91f864ba454af9615a81847c3230c`
 - 🏷️ Local describe: `v0.1.32`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `04c564acc22c90f9650fe42fec74879ae4b656a6`
+- ☁️ Remote HEAD: `9f27616dffed023d260edfdd4cdefe6fd7c7028e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.33rc2` (Commit `04c564acc22c90f9650fe42fec74879ae4b656a6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -664,7 +657,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🔢 Local HEAD: `cd2c4b74e609d533118318e4847a1ca8992555d8`
 - 🏷️ Local describe: `v0.3.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `d9185a1e8a141b930b21156c97a90eaa65a1708c`
+- ☁️ Remote HEAD: `611ce973db927d652f6dbcc22d8d323468e6dadb`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.3.1` (Commit `cd2c4b74e609d533118318e4847a1ca8992555d8`)
 - 📌 Tag-Status: **Up to date**
@@ -759,90 +752,21 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openssl`
-- 🔢 Local HEAD: `c9a9e5b10105ad850b6e4d1122c645c67767c341`
-- 🏷️ Local describe: `openssl-3.6.1`
+- 🔢 Local HEAD: `fe686e15d84334b284f883118ed92f64b409b3aa`
+- 🏷️ Local describe: `openssl-3.6.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `8782e9a7ddc45e21ea02457b1db9c7791033b4a4`
+- ☁️ Remote HEAD: `c56d37defe3cf84e52f5e6bb5a90679c17cae96f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `openssl-3.6.1` (2026-01-27T13:52:16Z)
-- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.1>
+- 🚀 Neuester Release (GitHub): `openssl-3.6.2` (2026-04-07T12:23:22Z)
+- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-3.6.2>
 - 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:openssl-3.6.1`
+- 📌 Gewünschter Pin: `tag:openssl-3.6.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2016-0701`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-0702`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-0703`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-0704`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-0705`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-0797`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-0798`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-0799`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-0800`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-2105`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-2106`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-2107`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-2108`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-2109`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:H) – `CVE-2016-2176`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-2177`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-2178`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-2179`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-2181`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-2182`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-2842`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6302`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-6303`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6304`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6305`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6306`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6307`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-6308`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2016-6309`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-7052`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-7053`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N) – `CVE-2016-7056`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2016-8610`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2017-3730`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2017-3731`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2017-3732`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2017-3733`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N) – `CVE-2017-3735`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2017-3737`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2017-3738`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2018-0734`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2018-0735`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N) – `CVE-2018-5407`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2020-1968`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N) – `CVE-2021-23839`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2021-23841`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2021-3449`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2021-3711`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:H) – `CVE-2021-3712`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:L/UI:R/S:U/C:H/I:H/A:H) – `CVE-2022-2068`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2022-2097`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2023-0215`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:H) – `CVE-2023-0286`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2023-0401`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2023-3446`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:H) – `CVE-2023-6129`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2023-6237`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H) – `CVE-2024-0727`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:P/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L) – `CVE-2024-13176`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2024-2511`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2024-4603`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2024-4741`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:H) – `CVE-2024-5535`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2024-6119`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) – `CVE-2024-9143`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L) – `CVE-2025-4575`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2025-9230`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:L) – `CVE-2025-9231`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2025-9232`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2026-2673`: Kein Summary
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `aws-lc`
 
@@ -851,7 +775,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🔢 Local HEAD: `47389586f8aa77c83245173793f4d44ed1d6c3a8`
 - 🏷️ Local describe: `v1.71.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a75e930cecced7221631220475f2589335d4d67f`
+- ☁️ Remote HEAD: `5169b56f0d18d04303e2b68a42df1c84073b6981`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.71.0` (Commit `47389586f8aa77c83245173793f4d44ed1d6c3a8`)
 - 📌 Tag-Status: **Up to date**
@@ -871,7 +795,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🔢 Local HEAD: `f6269baa605d31859f28770e01a24e3677e5f82c`
 - 🏷️ Local describe: `release-1.24.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `c5f14dc8808e322e981b8564f944b448540f13c3`
+- ☁️ Remote HEAD: `330d5211c9aabbb805eb3e47932d4d5899dc4e51`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.24.2` (Commit `f6269baa605d31859f28770e01a24e3677e5f82c`)
 - 📌 Tag-Status: **Up to date**
@@ -882,18 +806,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N) – `CVE-2017-15105`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N) – `CVE-2019-25031`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2019-25032`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2019-25035`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2019-25036`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2019-25038`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2019-25039`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2020-12662`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2020-12663`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H) – `CVE-2020-28935`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2023-50387`: Kein Summary
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2024-1931`: Kein Summary
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `ngtcp2`
 
@@ -902,7 +815,7 @@ _Automatisch erzeugt: 2026-04-06 05:27:36 UTC_
 - 🔢 Local HEAD: `2a441e8540d192b0707989b146ce80efcae5f0d6`
 - 🏷️ Local describe: `v1.22.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `805fc3309a1fa576959ceee3316ce0d8f7e23741`
+- ☁️ Remote HEAD: `80f1e8967939843b3b2f996aea7c4b584ee0447c`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.22.0` (Commit `2a441e8540d192b0707989b146ce80efcae5f0d6`)
 - 📌 Tag-Status: **Up to date**
