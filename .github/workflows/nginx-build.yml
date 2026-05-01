@@ -99,7 +99,7 @@ jobs:
           sudo apt install -y \
             libatomic-ops-dev zlib1g-dev ${{ steps.detect_lua.outputs.lua_pkg }} libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
             liblmdb-dev libfuzzy-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev libmaxminddb0 mmdb-bin  \
-            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev libluajit-5.1-dev \
+            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
             g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld curl
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
@@ -111,6 +111,12 @@ jobs:
             dpkg-query -W -f='${Package}\t${Version}\n' | sort
           } > "$WORKDIR/ci/installed-packages.txt"
 
+      - name: Show Lua installation
+        run: |
+          which lua || true
+          lua -v || true
+          dpkg -l | grep lua || true
+          
       - name: Systeminfo in Datei schreiben
         run: |
           mkdir -p "$WORKDIR/ci"
