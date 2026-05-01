@@ -63,15 +63,44 @@ jobs:
             echo "::warning::.deps/nginx-patches.conf.sha256 fehlt im Repo-Checkout"
           fi
 
+      - name: Detect Lua dev package
+        id: detect_lua
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y -qq
+
+          if apt-cache show libluajit-5.1-dev >/dev/null 2>&1; then
+            LUA_PKG="libluajit-5.1-dev"
+          else
+            CANDIDATES="$(apt-cache pkgnames | grep -E '^liblua[0-9]+\.[0-9]+-dev$' || true)"
+
+            if [ -z "$CANDIDATES" ]; then
+              echo "No Lua dev package found"
+              exit 1
+            fi
+
+            LUA_PKG="$(
+              printf '%s\n' "$CANDIDATES" \
+              | sed -E 's/^liblua([0-9]+\.[0-9]+)-dev$/\1 &/' \
+              | sort -V \
+              | tail -n1 \
+              | awk '{print $2}'
+            )"
+          fi
+
+          echo "lua_pkg=$LUA_PKG" >> "$GITHUB_OUTPUT"
+          echo "Using $LUA_PKG"
+
       - name: Build-Dependencies installieren
         run: |
           echo "==> Installiere Build-Dependencies"
           sudo apt-get update
           sudo apt install -y \
-            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
-            libatomic-ops-dev zlib1g-dev libluajit-5.1-dev libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
-            liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev libmaxminddb0 libmaxminddb-dev mmdb-bin  \
-            g++ apt-utils pkgconf doxygen wget libgd-dev valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld curl
+            libatomic-ops-dev zlib1g-dev ${{ steps.detect_lua.outputs.lua_pkg }} libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
+            liblmdb-dev libfuzzy-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev libmaxminddb0 mmdb-bin  \
+            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev libluajit-5.1-dev \
+            g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld curl
 
           echo "==> Speichere installierte Pakete nach Dependency-Installation"
           mkdir -p "$WORKDIR/ci"
