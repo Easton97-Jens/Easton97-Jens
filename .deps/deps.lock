@@ -34,10 +34,10 @@ git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
 git	njs	https://github.com/nginx/njs.git	commit	ab6f49e9340ef1c0e56bf4a8a79e0a31c138819d	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	817925691c26cf0ea44c51125cd73d933cd7bd53	# from:default-branch
-git	openresty	https://github.com/openresty/openresty.git	commit	f65484726ad87b61a287ff1f761e9ecfb60fab34	# from:default-branch
+git	openresty	https://github.com/openresty/openresty.git	commit	fdee63f4aa9c40308dca1c3b2db04f3036035017	# from:default-branch
 git	openssl	https://github.com/openssl/openssl.git	commit	11b7b6ea3b65a584e1d31408ed1bdb139465cffd	# from:tag:openssl-4.0.0
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
-git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	c5b3410939478069b2af6552205173fb8b6a43fd	# from:default-branch
+git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	e50520b38b2f07665cedbbba3a841e62d0d668c5	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	25fe6020248df41f891c921b254cf91d3d55f194	# from:tag:release-1.25.0
 git	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	commit	0e77f38d0ddf1ee3445024a8d875413418636245	# from:default-branch
 git	zstd-nginx-module	https://github.com/tokers/zstd-nginx-module.git	commit	057a7d339af1111d04b5a9ac5ae9b0250d17cd94	# from:default-branch
