@@ -14,6 +14,8 @@ PREFIX="${PREFIX:-/nginx_custom/nginx}"
 EXTRA_ADD_MODULES="${EXTRA_ADD_MODULES:-}"
 PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
 ENABLE_OPENRESTY_PATCHES="${ENABLE_OPENRESTY_PATCHES:-0}"
+ENABLE_TLS_DYN_SIZE="${ENABLE_TLS_DYN_SIZE:-1}"
+ENABLE_PCRE_CONF_OPT="${ENABLE_PCRE_CONF_OPT:-0}"
 export PATCH_DIR
 
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
@@ -674,8 +676,13 @@ step_openresty_patches() {
     echo "==> OpenResty patches disabled"
   fi
 
-  echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
-  clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
+  if [[ "$ENABLE_TLS_DYN_SIZE" == "1" ]]; then
+    echo "==> TLS dynamic records enabled"
+    echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
+    clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
+  else
+    echo "==> TLS dynamic records disabled"
+  fi
 
   echo "==> Clone nginx (Ziel bleibt $WORKDIR/nginx)"
   clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
@@ -798,19 +805,26 @@ step_apply_patches() {
   echo "   PATCH_DIR    : $PATCH_DIR"
   echo "   PATCHES_CONF : ${PATCHES_CONF:-}" 
 
-  local TLS_PATCH=""
-  TLS_PATCH="$(find "$WORKDIR/ngx_http_tls_dyn_size" \
-    -type f \
-    -name 'nginx__dynamic_tls_records_*.patch' \
-    | sort -V \
-    | tail -n 1 || true)"
+  if [[ "$ENABLE_TLS_DYN_SIZE" == "1" ]]; then
+    echo "==> TLS dynamic records enabled"
+    local TLS_PATCH=""
+    TLS_PATCH="$(find "$WORKDIR/ngx_http_tls_dyn_size" -type f -name 'nginx__dynamic_tls_records_*.patch' | sort -V | tail -n 1 || true)"
 
-  if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
-    echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
-    apply_patch "$TLS_PATCH" optional || true
+    if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
+      echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
+      apply_patch "$TLS_PATCH" optional || true
+    else
+      echo "==> No TLS dynamic records patch found"
+    fi
   else
-    echo "==> No TLS dynamic records patch found"
+    echo "==> TLS dynamic records disabled"
   fi
+
+  if [[ "$ENABLE_OPENRESTY_PATCHES" != "1" ]]; then
+    echo "==> OpenResty patches disabled"
+    return 0
+  fi
+  echo "==> OpenResty patches enabled"
 
   if [[ ! -d "$PATCH_DIR" ]]; then
     echo "⚠️ Patch-Verzeichnis existiert nicht: $PATCH_DIR – keine weiteren Patches"
@@ -880,78 +894,86 @@ step_configure_nginx() {
 
   echo "==> Konfiguriere Nginx"
 
-  ./auto/configure \
-    --with-cc=clang \
-    --with-debug \
-    --sbin-path=/nginx_custom/nginx \
-    --prefix=/nginx_custom/nginx \
-    --modules-path=modules \
-    --conf-path=conf/nginx.conf \
-    --pid-path=logs/nginx.pid \
-    --http-log-path=logs/access.log \
-    --error-log-path=logs/error.log \
-    --http-client-body-temp-path=temp/client_body_temp \
-    --http-proxy-temp-path=temp/proxy_temp \
-    --http-fastcgi-temp-path=temp/fastcgi_temp \
-    --http-scgi-temp-path=temp/scgi_temp \
-    --http-uwsgi-temp-path=temp/uwsgi_temp \
-    --with-pcre=objs/lib/pcre \
-    --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt" \
-    --with-ld-opt=" -fuse-ld=lld -pie -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries  -Wl,-z,nodlopen -Wl,-z,pack-relative-relocs -Wl,--sort-common -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib " \
-    --with-compat \
-    --without-select_module \
-    --without-poll_module \
-    --without-http_ssi_module \
-    --without-http_memcached_module \
-    --with-file-aio \
-    --with-zlib=objs/lib/zlib \
-    --with-openssl=objs/lib/openssl \
-    --with-openssl-opt="no-shared enable-tls1_2 enable-tls1_3 enable-cmp enable-cms enable-ts enable-rfc3779 enable-sm2 enable-sm3 enable-sm4 enable-srtp enable-srp enable-psk enable-fips enable-ktls enable-ec_nistp_64_gcc_128 enable-quic enable-fips-securitychecks enable-fips-post enable-tfo enable-zlib" \
-    --with-pcre-jit \
-    --with-stream \
-    --with-stream_ssl_module \
-    --with-stream_ssl_preread_module \
-    --with-http_v2_module \
-    --with-http_v3_module \
-    --with-stream_realip_module \
-    --with-http_ssl_module \
-    --with-http_realip_module \
-    --with-http_gunzip_module \
-    --with-http_addition_module \
-    --with-http_gzip_static_module \
-    --with-http_auth_request_module \
-    --with-http_sub_module \
-    --with-http_stub_status_module \
-    --with-libatomic \
-    --with-http_degradation_module \
-    --with-http_dav_module \
-    --with-http_mp4_module \
-    --with-http_random_index_module \
-    --with-http_slice_module \
-    --with-http_xslt_module \
-    --with-http_image_filter_module \
-    --with-cpp_test_module  \
-    --with-mail=dynamic \
-    --with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc" \
-    --add-module=objs/lib/ModSecurity-nginx \
-    --add-module=objs/lib/ngx_http_geoip2_module \
-    --add-module=objs/lib/ngx_brotli \
-    --add-module=objs/lib/ngx-fancyindex \
-    --add-module=objs/lib/nginx-rtmp-module  \
-    --add-module=objs/lib/njs/nginx  \
-    --add-module=objs/lib/headers-more-nginx-module \
-    --add-module=objs/lib/ngx_devel_kit \
-    --add-module=objs/lib/nginx-module-vts \
-    --add-module=objs/lib/nginx-module-sts \
-    --add-module=objs/lib/nginx-module-stream-sts \
-    --add-module=objs/lib/lua-nginx-module \
-    --add-module=objs/lib/zstd-nginx-module \
-    --add-module=objs/lib/ngx_unbrotli \
-    --add-module=objs/lib/nginx-auth-ldap \
-    --add-module=objs/lib/xss-nginx-module \
-    --add-module=objs/lib/nginx-ntlm-module \
-    --add-module=objs/lib/nginx-acme \
+  local configure_args=(
+    --with-cc=clang
+    --with-debug
+    --sbin-path=/nginx_custom/nginx
+    --prefix=/nginx_custom/nginx
+    --modules-path=modules
+    --conf-path=conf/nginx.conf
+    --pid-path=logs/nginx.pid
+    --http-log-path=logs/access.log
+    --error-log-path=logs/error.log
+    --http-client-body-temp-path=temp/client_body_temp
+    --http-proxy-temp-path=temp/proxy_temp
+    --http-fastcgi-temp-path=temp/fastcgi_temp
+    --http-scgi-temp-path=temp/scgi_temp
+    --http-uwsgi-temp-path=temp/uwsgi_temp
+    --with-pcre=objs/lib/pcre
+    --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt"
+    --with-ld-opt=" -fuse-ld=lld -pie -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries  -Wl,-z,nodlopen -Wl,-z,pack-relative-relocs -Wl,--sort-common -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib "
+    --with-compat
+    --without-select_module
+    --without-poll_module
+    --without-http_ssi_module
+    --without-http_memcached_module
+    --with-file-aio
+    --with-zlib=objs/lib/zlib
+    --with-openssl=objs/lib/openssl
+    --with-openssl-opt="no-shared enable-tls1_2 enable-tls1_3 enable-cmp enable-cms enable-ts enable-rfc3779 enable-sm2 enable-sm3 enable-sm4 enable-srtp enable-srp enable-psk enable-fips enable-ktls enable-ec_nistp_64_gcc_128 enable-quic enable-fips-securitychecks enable-fips-post enable-tfo enable-zlib"
+    --with-pcre-jit
+    --with-stream
+    --with-stream_ssl_module
+    --with-stream_ssl_preread_module
+    --with-http_v2_module
+    --with-http_v3_module
+    --with-stream_realip_module
+    --with-http_ssl_module
+    --with-http_realip_module
+    --with-http_gunzip_module
+    --with-http_addition_module
+    --with-http_gzip_static_module
+    --with-http_auth_request_module
+    --with-http_sub_module
+    --with-http_stub_status_module
+    --with-libatomic
+    --with-http_degradation_module
+    --with-http_dav_module
+    --with-http_mp4_module
+    --with-http_random_index_module
+    --with-http_slice_module
+    --with-http_xslt_module
+    --with-http_image_filter_module
+    --with-cpp_test_module 
+    --with-mail=dynamic
+    --add-module=objs/lib/ModSecurity-nginx
+    --add-module=objs/lib/ngx_http_geoip2_module
+    --add-module=objs/lib/ngx_brotli
+    --add-module=objs/lib/ngx-fancyindex
+    --add-module=objs/lib/nginx-rtmp-module 
+    --add-module=objs/lib/njs/nginx 
+    --add-module=objs/lib/headers-more-nginx-module
+    --add-module=objs/lib/ngx_devel_kit
+    --add-module=objs/lib/nginx-module-vts
+    --add-module=objs/lib/nginx-module-sts
+    --add-module=objs/lib/nginx-module-stream-sts
+    --add-module=objs/lib/lua-nginx-module
+    --add-module=objs/lib/zstd-nginx-module
+    --add-module=objs/lib/ngx_unbrotli
+    --add-module=objs/lib/nginx-auth-ldap
+    --add-module=objs/lib/xss-nginx-module
+    --add-module=objs/lib/nginx-ntlm-module
+    --add-module=objs/lib/nginx-acme
     --add-module=objs/lib/ngx_http_unzstd_filter_module
+  )
+
+  if [[ "${ENABLE_PCRE_CONF_OPT}" == "1" ]]; then
+    configure_args+=(--with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc")
+  else
+    echo "==> ENABLE_PCRE_CONF_OPT=0, skip --with-pcre-conf-opt"
+  fi
+
+  ./auto/configure "${configure_args[@]}"
 
   echo "=================================================="
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
