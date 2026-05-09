@@ -13,6 +13,7 @@ WORKDIR="${WORKDIR:-/src}"
 PREFIX="${PREFIX:-/nginx_custom/nginx}"
 EXTRA_ADD_MODULES="${EXTRA_ADD_MODULES:-}"
 PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
+ENABLE_OPENRESTY_PATCHES="${ENABLE_OPENRESTY_PATCHES:-0}"
 export PATCH_DIR
 
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
@@ -644,29 +645,34 @@ step_openresty_patches() {
     fi
   }
 
-  echo "==> Clone OpenResty und kopiere Patches"
-  clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
+  if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
+    echo "==> OpenResty patches enabled"
+    echo "==> Clone OpenResty und kopiere Patches"
+    clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
 
-  local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
-  local OR_PATCH_DIR=""
+    local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
+    local OR_PATCH_DIR=""
 
-  if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
-    OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
-  else
-    local or_patch_candidate
-    or_patch_candidate="$(find "$OR_PATCH_BASE" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' 2>/dev/null | sort -V | tail -n 1 || true)"
-    if [[ -n "$or_patch_candidate" ]]; then
-      OR_PATCH_DIR="$OR_PATCH_BASE/$or_patch_candidate"
+    if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
+      OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
+    else
+      local or_patch_candidate
+      or_patch_candidate="$(find "$OR_PATCH_BASE" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' 2>/dev/null | sort -V | tail -n 1 || true)"
+      if [[ -n "$or_patch_candidate" ]]; then
+        OR_PATCH_DIR="$OR_PATCH_BASE/$or_patch_candidate"
+      fi
     fi
-  fi
 
-  if [[ -z "$OR_PATCH_DIR" || ! -d "$OR_PATCH_DIR" ]]; then
-    echo "❌ Konnte keinen OpenResty Patch-Ordner finden unter: $OR_PATCH_BASE" >&2
-    exit 1
-  fi
+    if [[ -z "$OR_PATCH_DIR" || ! -d "$OR_PATCH_DIR" ]]; then
+      echo "❌ Konnte keinen OpenResty Patch-Ordner finden unter: $OR_PATCH_BASE" >&2
+      exit 1
+    fi
 
-  echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
-  cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
+    echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
+    cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
+  else
+    echo "==> OpenResty patches disabled"
+  fi
 
   echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
   clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
@@ -792,11 +798,18 @@ step_apply_patches() {
   echo "   PATCH_DIR    : $PATCH_DIR"
   echo "   PATCHES_CONF : ${PATCHES_CONF:-}" 
 
-  if [[ -f "$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" ]]; then
-    echo "==> Wende TLS Dynamic Records Patch an"
-    apply_patch "$WORKDIR/ngx_http_tls_dyn_size/nginx__dynamic_tls_records_1.29.2+.patch" optional || true
+  local TLS_PATCH=""
+  TLS_PATCH="$(find "$WORKDIR/ngx_http_tls_dyn_size" \
+    -type f \
+    -name 'nginx__dynamic_tls_records_*.patch' \
+    | sort -V \
+    | tail -n 1 || true)"
+
+  if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
+    echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
+    apply_patch "$TLS_PATCH" optional || true
   else
-    echo "⚠️ TLS Dynamic Records Patch nicht gefunden, überspringe"
+    echo "==> No TLS dynamic records patch found"
   fi
 
   if [[ ! -d "$PATCH_DIR" ]]; then
