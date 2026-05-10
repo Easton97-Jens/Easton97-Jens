@@ -41,6 +41,9 @@ jobs:
       ENABLE_OPENRESTY_PATCHES: ${{ matrix.variant == 'openresty' && '1' || '0' }}
       ENABLE_TLS_DYN_SIZE: "1"
       ENABLE_PCRE_CONF_OPT: ${{ matrix.variant == 'openresty' && '1' || '0' }}
+      ENABLE_DYNAMIC_MAIL: "0"
+      ENABLE_PIE_BINARY: "0"
+      ENABLE_MODSECURITY_HARDENING: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

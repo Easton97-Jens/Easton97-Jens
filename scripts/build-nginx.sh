@@ -16,7 +16,24 @@ PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
 ENABLE_OPENRESTY_PATCHES="${ENABLE_OPENRESTY_PATCHES:-0}"
 ENABLE_TLS_DYN_SIZE="${ENABLE_TLS_DYN_SIZE:-1}"
 ENABLE_PCRE_CONF_OPT="${ENABLE_PCRE_CONF_OPT:-0}"
+ENABLE_DYNAMIC_MAIL="${ENABLE_DYNAMIC_MAIL:-0}"
+ENABLE_PIE_BINARY="${ENABLE_PIE_BINARY:-0}"
+ENABLE_MODSECURITY_HARDENING="${ENABLE_MODSECURITY_HARDENING:-1}"
 export PATCH_DIR
+
+COMMON_CC_OPT="${COMMON_CC_OPT:--O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations}"
+PIC_CC_OPT="${PIC_CC_OPT:--fPIC}"
+PIE_CC_OPT="${PIE_CC_OPT:--fPIE}"
+
+COMMON_LD_OPT="${COMMON_LD_OPT:--fuse-ld=lld -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib}"
+PIE_LD_OPT="${PIE_LD_OPT:--pie}"
+
+NGINX_CC_OPT="${NGINX_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT}"
+
+MODSECURITY_CC_OPT="${MODSECURITY_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+MODSECURITY_CXX_OPT="${MODSECURITY_CXX_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+MODSECURITY_LD_OPT="${MODSECURITY_LD_OPT:-$COMMON_LD_OPT}"
 
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 BUILD_INFO_DIR="$CI_DIR"
@@ -597,6 +614,21 @@ step_modsecurity() {
   echo "==> Build vorbereiten (build.sh)"
   sh build.sh
 
+  if [[ "${ENABLE_MODSECURITY_HARDENING}" == "1" ]]; then
+    export CC="${CC:-clang}"
+    export CXX="${CXX:-clang++}"
+    export CFLAGS="$MODSECURITY_CC_OPT"
+    export CXXFLAGS="$MODSECURITY_CXX_OPT"
+    export LDFLAGS="$MODSECURITY_LD_OPT"
+    echo "==> [ModSecurity] CC=$CC"
+    echo "==> [ModSecurity] CXX=$CXX"
+    echo "==> [ModSecurity] CFLAGS=$CFLAGS"
+    echo "==> [ModSecurity] CXXFLAGS=$CXXFLAGS"
+    echo "==> [ModSecurity] LDFLAGS=$LDFLAGS"
+  else
+    echo "==> [ModSecurity] hardening disabled"
+  fi
+
   echo "==> Konfigurieren (Prefix: $PREFIX_MODSEC)"
   ./configure \
     --enable-debug-logs \
@@ -821,7 +853,7 @@ step_apply_patches() {
   fi
 
   if [[ "$ENABLE_OPENRESTY_PATCHES" != "1" ]]; then
-    echo "==> OpenResty patches disabled"
+    echo "==> OpenResty patch keys disabled"
     return 0
   fi
   echo "==> OpenResty patches enabled"
@@ -894,6 +926,13 @@ step_configure_nginx() {
 
   echo "==> Konfiguriere Nginx"
 
+  local nginx_cc_opt="$NGINX_CC_OPT"
+  local nginx_ld_opt="$NGINX_LD_OPT"
+  if [[ "${ENABLE_PIE_BINARY}" == "1" ]]; then
+    nginx_cc_opt="$COMMON_CC_OPT $PIC_CC_OPT $PIE_CC_OPT"
+    nginx_ld_opt="$COMMON_LD_OPT $PIE_LD_OPT"
+  fi
+
   local configure_args=(
     --with-cc=clang
     --with-debug
@@ -910,8 +949,8 @@ step_configure_nginx() {
     --http-scgi-temp-path=temp/scgi_temp
     --http-uwsgi-temp-path=temp/uwsgi_temp
     --with-pcre=objs/lib/pcre
-    --with-cc-opt=" -O2 -fstack-protector-strong -fstack-clash-protection -fPIE -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt"
-    --with-ld-opt=" -fuse-ld=lld -pie -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries  -Wl,-z,nodlopen -Wl,-z,pack-relative-relocs -Wl,--sort-common -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib "
+    --with-cc-opt="$nginx_cc_opt"
+    --with-ld-opt="$nginx_ld_opt"
     --with-compat
     --without-select_module
     --without-poll_module
@@ -944,8 +983,7 @@ step_configure_nginx() {
     --with-http_slice_module
     --with-http_xslt_module
     --with-http_image_filter_module
-    --with-cpp_test_module 
-    --with-mail=dynamic
+    --with-cpp_test_module
     --add-module=objs/lib/ModSecurity-nginx
     --add-module=objs/lib/ngx_http_geoip2_module
     --add-module=objs/lib/ngx_brotli
@@ -967,16 +1005,24 @@ step_configure_nginx() {
     --add-module=objs/lib/ngx_http_unzstd_filter_module
   )
 
+  if [[ "${ENABLE_DYNAMIC_MAIL}" == "1" ]]; then
+    configure_args+=(--with-mail=dynamic)
+    echo "==> ENABLE_DYNAMIC_MAIL=1, building mail as dynamic module with -fPIC"
+  else
+    configure_args+=(--with-mail)
+    echo "==> ENABLE_DYNAMIC_MAIL=0, using static mail module"
+  fi
+
   if [[ "${ENABLE_PCRE_CONF_OPT}" == "1" ]]; then
     configure_args+=(--with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc")
   else
     echo "==> ENABLE_PCRE_CONF_OPT=0, skip --with-pcre-conf-opt"
   fi
 
-  ./auto/configure "${configure_args[@]}"
+  ./auto/configure "${configure_args[@]}" 2>&1 | tee "$BUILD_INFO_DIR/nginx-configure.log"
 
   echo "==> Configure-Validierung: ./objs/nginx -V"
-  ./objs/nginx -V || true
+  ./objs/nginx -V 2>&1 | tee "$BUILD_INFO_DIR/nginx-version.log" || true
 
   echo "=================================================="
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
@@ -1030,9 +1076,9 @@ step_build_nginx() {
 
   echo "==> Build-Log (mit Linker-Zeile) gespeichert in: $BUILD_INFO_DIR/nginx-make-V1.log"
   echo "==> Build-Validierung: file objs/nginx"
-  file objs/nginx
+  file objs/nginx | tee "$BUILD_INFO_DIR/nginx-file.log"
   echo "==> Build-Validierung: ldd objs/nginx"
-  ldd objs/nginx || true
+  ldd objs/nginx | tee "$BUILD_INFO_DIR/nginx-ldd.log" || true
 }
 
 step_install_nginx() {
