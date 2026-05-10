@@ -975,6 +975,9 @@ step_configure_nginx() {
 
   ./auto/configure "${configure_args[@]}"
 
+  echo "==> Configure-Validierung: ./objs/nginx -V"
+  ./objs/nginx -V || true
+
   echo "=================================================="
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
   echo "==> (Aus objs/Makefile extrahiert)"
@@ -1026,6 +1029,10 @@ step_build_nginx() {
   make  V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
 
   echo "==> Build-Log (mit Linker-Zeile) gespeichert in: $BUILD_INFO_DIR/nginx-make-V1.log"
+  echo "==> Build-Validierung: file objs/nginx"
+  file objs/nginx
+  echo "==> Build-Validierung: ldd objs/nginx"
+  ldd objs/nginx || true
 }
 
 step_install_nginx() {

@@ -22,7 +22,12 @@ permissions:
 
 jobs:
   build:
+    name: build-${{ matrix.variant }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [vanilla, openresty]
 
     env:
       WORKDIR: ${{ github.workspace }}/src
@@ -33,6 +38,9 @@ jobs:
       PATCHES_CONF_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf
       DEPS_LOCK_SHA256_FILE: ${{ github.workspace }}/.deps/deps.lock.sha256
       PATCHES_CONF_SHA256_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf.sha256
+      ENABLE_OPENRESTY_PATCHES: ${{ matrix.variant == 'openresty' && '1' || '0' }}
+      ENABLE_TLS_DYN_SIZE: "1"
+      ENABLE_PCRE_CONF_OPT: ${{ matrix.variant == 'openresty' && '1' || '0' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -230,6 +238,22 @@ jobs:
           echo "==> Dateien:"
           ls -lah "$WORKDIR/ci/nginx-"* || true
 
+      - name: Build-Validierung (Binary/Linking)
+        run: |
+          set -euo pipefail
+          cd "$WORKDIR/nginx"
+          ./objs/nginx -V || true
+          file objs/nginx
+          ldd objs/nginx || true
+
+          mkdir -p "$WORKDIR/ci"
+          ./objs/nginx -V > "$WORKDIR/ci/nginx-objs-V.txt" 2>&1 || true
+          file objs/nginx > "$WORKDIR/ci/nginx-file.txt"
+          ldd objs/nginx > "$WORKDIR/ci/nginx-ldd.txt" 2>&1 || true
+          cp -f objs/autoconf.err "$WORKDIR/ci/autoconf.err" 2>/dev/null || true
+          cp -f objs/Makefile "$WORKDIR/ci/objs-Makefile.txt" 2>/dev/null || true
+          cp -f objs/nginx "$WORKDIR/ci/nginx-binary" 2>/dev/null || true
+
       - name: "Prepare nginx runtime directories"
         run: |
           set -euo pipefail
@@ -373,12 +397,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: nginx-ci-debug
+          name: nginx-${{ matrix.variant }}
           path: ${{ env.WORKDIR }}/ci
           if-no-files-found: warn
 
       - name: "CI-Daten in GitHub pushen"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.variant == 'vanilla'
         run: |
           cd "$GITHUB_WORKSPACE"
 
