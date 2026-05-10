@@ -25,11 +25,12 @@ COMMON_CC_OPT="${COMMON_CC_OPT:--O2 -fstack-protector-strong -fstack-clash-prote
 PIC_CC_OPT="${PIC_CC_OPT:--fPIC}"
 PIE_CC_OPT="${PIE_CC_OPT:--fPIE}"
 
-COMMON_LD_OPT="${COMMON_LD_OPT:--fuse-ld=lld -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -Wl,-z,defs -Wl,-s -Wl,-rpath,/nginx_custom/luajit/lib}"
+COMMON_LD_OPT="${COMMON_LD_OPT:--fuse-ld=lld -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -Wl,-z,defs}"
 PIE_LD_OPT="${PIE_LD_OPT:--pie}"
+NGINX_LUAJIT_LD_OPT="${NGINX_LUAJIT_LD_OPT:--Wl,-rpath,/nginx_custom/luajit/lib -L/nginx_custom/luajit/lib}"
 
 NGINX_CC_OPT="${NGINX_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT}"
+NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT}"
 
 MODSECURITY_CC_OPT="${MODSECURITY_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
 MODSECURITY_CXX_OPT="${MODSECURITY_CXX_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
@@ -930,7 +931,7 @@ step_configure_nginx() {
   local nginx_ld_opt="$NGINX_LD_OPT"
   if [[ "${ENABLE_PIE_BINARY}" == "1" ]]; then
     nginx_cc_opt="$COMMON_CC_OPT $PIC_CC_OPT $PIE_CC_OPT"
-    nginx_ld_opt="$COMMON_LD_OPT $PIE_LD_OPT"
+    nginx_ld_opt="$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT $PIE_LD_OPT"
   fi
 
   local configure_args=(
