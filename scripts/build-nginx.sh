@@ -19,22 +19,106 @@ ENABLE_PCRE_CONF_OPT="${ENABLE_PCRE_CONF_OPT:-0}"
 ENABLE_DYNAMIC_MAIL="${ENABLE_DYNAMIC_MAIL:-0}"
 ENABLE_PIE_BINARY="${ENABLE_PIE_BINARY:-0}"
 ENABLE_MODSECURITY_HARDENING="${ENABLE_MODSECURITY_HARDENING:-1}"
+ENABLE_HARDENING_PROFILE="${ENABLE_HARDENING_PROFILE:-balanced}"
+ENABLE_CET="${ENABLE_CET:-0}"
+ENABLE_LTO="${ENABLE_LTO:-0}"
+ENABLE_LD_Z_DEFS="${ENABLE_LD_Z_DEFS:-1}"
 export PATCH_DIR
 
-COMMON_CC_OPT="${COMMON_CC_OPT:--O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations}"
-PIC_CC_OPT="${PIC_CC_OPT:--fPIC}"
-PIE_CC_OPT="${PIE_CC_OPT:--fPIE}"
+detect_compiler_family() {
+  local cc_bin="${CC:-clang}"
+  if "$cc_bin" --version 2>/dev/null | head -n1 | grep -qi clang; then
+    echo "clang"
+  else
+    echo "gcc"
+  fi
+}
 
-COMMON_LD_OPT="${COMMON_LD_OPT:--fuse-ld=lld -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -Wl,-z,defs}"
-PIE_LD_OPT="${PIE_LD_OPT:--pie}"
-NGINX_LUAJIT_LD_OPT="${NGINX_LUAJIT_LD_OPT:--Wl,-rpath,/nginx_custom/luajit/lib -L/nginx_custom/luajit/lib}"
+supports_cc_flag() {
+  local cc_bin="$1" flag="$2"
+  local tdir
+  tdir="$(mktemp -d)"
+  printf 'int main(void){return 0;}\n' > "$tdir/t.c"
+  "$cc_bin" "$flag" -Werror -c "$tdir/t.c" -o "$tdir/t.o" >/dev/null 2>&1
+}
 
-NGINX_CC_OPT="${NGINX_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT}"
+supports_link_flag() {
+  local cc_bin="$1" flag="$2"
+  local tdir
+  tdir="$(mktemp -d)"
+  printf 'int main(void){return 0;}\n' > "$tdir/t.c"
+  "$cc_bin" "$tdir/t.c" "$flag" -o "$tdir/t.out" >/dev/null 2>&1
+}
 
-MODSECURITY_CC_OPT="${MODSECURITY_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-MODSECURITY_CXX_OPT="${MODSECURITY_CXX_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-MODSECURITY_LD_OPT="${MODSECURITY_LD_OPT:-$COMMON_LD_OPT}"
+join_by_space() { local IFS=" "; echo "$*"; }
+
+setup_hardening_flags() {
+  local compiler_family cc_bin
+  cc_bin="${CC:-clang}"
+  compiler_family="$(detect_compiler_family)"
+  echo "==> Hardening profile: $ENABLE_HARDENING_PROFILE (compiler: $compiler_family)"
+
+  local -a cc_flags ld_flags
+  case "$ENABLE_HARDENING_PROFILE" in
+    max) cc_flags=(-O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
+    perf) cc_flags=(-O3 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
+    *) cc_flags=(-O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
+  esac
+  ld_flags=(-m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed)
+
+  if supports_link_flag "$cc_bin" "-fuse-ld=lld"; then
+    ld_flags+=(-fuse-ld=lld)
+  else
+    echo "==> lld nicht verfügbar, fallback auf Standard-Linker"
+  fi
+
+  if [[ "$ENABLE_LD_Z_DEFS" == "1" ]]; then
+    ld_flags+=(-Wl,-z,defs)
+  fi
+
+  if [[ " ${ld_flags[*]} " == *" --gc-sections "* ]]; then
+    supports_cc_flag "$cc_bin" "-ffunction-sections" && cc_flags+=(-ffunction-sections)
+    supports_cc_flag "$cc_bin" "-fdata-sections" && cc_flags+=(-fdata-sections)
+  fi
+
+  if [[ "$compiler_family" == "gcc" ]] && supports_cc_flag "$cc_bin" "-fstack-reuse=none"; then
+    cc_flags+=(-fstack-reuse=none)
+  fi
+
+  if [[ "$ENABLE_CET" == "1" ]] && supports_cc_flag "$cc_bin" "-fcf-protection=full"; then
+    cc_flags+=(-fcf-protection=full)
+  fi
+
+  if [[ "$ENABLE_LTO" == "1" ]]; then
+    if supports_cc_flag "$cc_bin" "-flto"; then
+      cc_flags+=(-flto)
+      ld_flags+=(-flto)
+    else
+      echo "==> ENABLE_LTO=1 aber -flto nicht unterstützt, skip"
+    fi
+  fi
+
+  COMMON_CC_OPT="${COMMON_CC_OPT:-$(join_by_space "${cc_flags[@]}")}"
+  PIC_CC_OPT="${PIC_CC_OPT:--fPIC}"
+  PIE_CC_OPT="${PIE_CC_OPT:--fPIE}"
+  COMMON_LD_OPT="${COMMON_LD_OPT:-$(join_by_space "${ld_flags[@]}")}"
+  PIE_LD_OPT="${PIE_LD_OPT:--pie}"
+  NGINX_LUAJIT_LD_OPT="${NGINX_LUAJIT_LD_OPT:--Wl,-rpath,/nginx_custom/luajit/lib -L/nginx_custom/luajit/lib}"
+  NGINX_CC_OPT="${NGINX_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+  NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT}"
+  MODSECURITY_CC_OPT="${MODSECURITY_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+  MODSECURITY_CXX_OPT="${MODSECURITY_CXX_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
+  MODSECURITY_LD_OPT="${MODSECURITY_LD_OPT:-$COMMON_LD_OPT}"
+
+  echo "==> COMMON_CC_OPT=$COMMON_CC_OPT"
+  echo "==> PIC_CC_OPT=$PIC_CC_OPT"
+  echo "==> PIE_CC_OPT=$PIE_CC_OPT"
+  echo "==> COMMON_LD_OPT=$COMMON_LD_OPT"
+  echo "==> PIE_LD_OPT=$PIE_LD_OPT"
+  echo "==> NGINX_LUAJIT_LD_OPT=$NGINX_LUAJIT_LD_OPT"
+  echo "==> NGINX_CC_OPT=$NGINX_CC_OPT"
+  echo "==> NGINX_LD_OPT=$NGINX_LD_OPT"
+}
 
 CI_DIR="${CI_DIR:-$WORKDIR/ci}"
 BUILD_INFO_DIR="$CI_DIR"
@@ -91,6 +175,7 @@ sudo mkdir -p "$(dirname "$PREFIX")"
 sudo chown "$(id -u)":"$(id -g)" "$(dirname "$PREFIX")"
 
 mkdir -p "$CI_DIR"
+setup_hardening_flags
 
 is_interactive() {
   [[ -t 0 && -t 1 && -z "${CI:-}" ]]
