@@ -3,7 +3,7 @@ name: Build Custom Unbound (TLS matrix, deps.lock pinned)
 on:
   push:
     branches: [ main ]
-        paths:
+    paths:
       - 'scripts/build-custom-unbound.sh'
       - '.github/workflows/build-custom-unbound.yml'
   pull_request:
