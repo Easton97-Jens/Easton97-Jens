@@ -1,0 +1,7 @@
+bandit
+flake8
+mypy
+pylint
+pyright
+ruff
+safety
