@@ -13,7 +13,7 @@ git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	
 git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	ac0967a020e7d05475ae53808ebf685232fe1c1d	# from:default-branch
 git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	commit	8b0469fc4c2e2bef62004f1c6a12f699387d2640	# from:default-branch
 git	luajit2	https://github.com/openresty/luajit2.git	commit	45fac2e21e44a5e455a4e2f40ae9e17e8a4f29b8	# from:default-branch
-git	nginx	https://github.com/nginx/nginx.git	commit	e8053c867f9ab14f323e3019ccab585d857abb66	# from:tag:release-1.31.0
+git	nginx	https://github.com/nginx/nginx.git	commit	d44205284fa41662da803b796d6056fc1e59b1f3	# from:tag:release-1.31.1
 git	nginx-acme	https://github.com/nginx/nginx-acme.git	commit	17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8	# from:tag:v0.4.1
 git	nginx-auth-ldap	https://github.com/kvspb/nginx-auth-ldap.git	commit	241200eac8e4acae74d353291bd27f79e5ca3dc4	# from:default-branch
 git	nginx-fips-check-module	https://github.com/ogarrett/nginx-fips-check-module.git	commit	6cb427031b7d988a34ffaf20552eb38d46439da5	# from:default-branch
@@ -38,6 +38,6 @@ git	openresty	https://github.com/openresty/openresty.git	commit	f592a026bc1297fd
 git	openssl	https://github.com/openssl/openssl.git	commit	11b7b6ea3b65a584e1d31408ed1bdb139465cffd	# from:tag:openssl-4.0.0
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	78713f0524e255fb6dc957d6f7393437816bc133	# from:default-branch
-git	unbound	https://github.com/NLnetLabs/unbound.git	commit	25fe6020248df41f891c921b254cf91d3d55f194	# from:tag:release-1.25.0
+git	unbound	https://github.com/NLnetLabs/unbound.git	commit	75b6dba593d4fff000434cd64807c6ebd50bd244	# from:tag:release-1.25.1
 git	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	commit	d6274e723cce5cfd24fd7fc3e9c5cb9c657b030a	# from:default-branch
 git	zstd-nginx-module	https://github.com/tokers/zstd-nginx-module.git	commit	057a7d339af1111d04b5a9ac5ae9b0250d17cd94	# from:default-branch

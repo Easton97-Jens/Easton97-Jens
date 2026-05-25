@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-05-25 07:19:23 UTC_
+_Automatisch erzeugt: 2026-05-25 08:17:38 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -131,17 +131,17 @@ _Automatisch erzeugt: 2026-05-25 07:19:23 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `e8053c867f9ab14f323e3019ccab585d857abb66`
-- 🏷️ Local describe: `release-1.31.0`
+- 🔢 Local HEAD: `d44205284fa41662da803b796d6056fc1e59b1f3`
+- 🏷️ Local describe: `release-1.31.1`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `d44205284fa41662da803b796d6056fc1e59b1f3`
-- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `release-1.31.1` (Commit `d44205284fa41662da803b796d6056fc1e59b1f3`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.31.1` (2026-05-22T15:38:41Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.1>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.31.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.31.1`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -791,17 +791,17 @@ _Automatisch erzeugt: 2026-05-25 07:19:23 UTC_
 
 - 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
-- 🔢 Local HEAD: `25fe6020248df41f891c921b254cf91d3d55f194`
-- 🏷️ Local describe: `release-1.25.0`
+- 🔢 Local HEAD: `75b6dba593d4fff000434cd64807c6ebd50bd244`
+- 🏷️ Local describe: `release-1.25.1`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `40b16d05659393cc7923646daa2ac6d2f8d70d9d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.25.1` (Commit `75b6dba593d4fff000434cd64807c6ebd50bd244`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.25.1` (2026-05-20T09:17:20Z)
 - 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.25.1>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.25.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.25.1`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):

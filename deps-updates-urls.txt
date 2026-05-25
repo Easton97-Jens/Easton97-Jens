@@ -8,7 +8,6 @@ https://github.com/gabihodoroaga/nginx-ntlm-module.git
 https://github.com/kvspb/nginx-auth-ldap.git
 https://github.com/leev/ngx_http_geoip2_module.git
 https://github.com/nginx-modules/ngx_http_tls_dyn_size.git
-https://github.com/nginx/nginx.git
 https://github.com/nginx/njs.git
 https://github.com/nginxinc/nginx-otel.git
 https://github.com/ngtcp2/ngtcp2.git
