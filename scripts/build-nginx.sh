@@ -302,6 +302,55 @@ apply_patch() {
   fi
 }
 
+log_repo_head() {
+  local label="$1"
+  local repo_dir="$2"
+  local source="$3"
+  local url="${4:-}"
+  local requested_sha="${5:-}"
+
+  echo "==> Dependency $label"
+  echo "==> Source: $source"
+  [[ -n "$url" ]] && echo "==> URL: $url"
+  [[ -n "$requested_sha" ]] && echo "==> Requested SHA: $requested_sha"
+
+  if [[ -d "$repo_dir/.git" ]]; then
+    local head
+    head="$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || true)"
+    if [[ -n "$head" ]]; then
+      echo "==> Checked out HEAD: $head"
+    else
+      echo "==> Checked out HEAD: unknown"
+    fi
+  else
+    echo "==> Checked out HEAD: repo not found ($repo_dir)"
+  fi
+}
+
+log_patch_file() {
+  local patch_file="$1"
+  local target_repo="${2:-$WORKDIR/nginx}"
+  local mode="${3:-optional}"
+
+  echo "==> Patch mode: $mode"
+  echo "==> Patch file: $patch_file"
+  if [[ -f "$patch_file" ]]; then
+    echo "==> Patch basename: $(basename "$patch_file")"
+    echo "==> Patch sha256: $(sha256sum "$patch_file" | awk '{print $1}')"
+  else
+    echo "==> Patch file missing: $patch_file"
+  fi
+
+  if [[ -d "$target_repo/.git" ]]; then
+    local pre_head
+    pre_head="$(git -C "$target_repo" rev-parse HEAD 2>/dev/null || true)"
+    echo "==> Target repo: $target_repo"
+    echo "==> Git HEAD before patch: ${pre_head:-unknown}"
+  else
+    echo "==> Target repo: $target_repo (git repo not found)"
+  fi
+}
+
 log_tarball() {
   local name="$1" src="$2" version="$3"
   echo -e "TARBALL\t${name}\t${src}\t${version}" >> "$REPO_LOG.tmp"
@@ -759,9 +808,11 @@ step_openresty_patches() {
       git -C "$dest" fetch --quiet origin "$sha" || true
       git -C "$dest" checkout -q "$sha"
       git -C "$dest" submodule update --init --recursive
+      log_repo_head "$name" "$dest" "deps.lock" "$url" "$sha"
     else
       echo "==> Clone $name (fallback URL) -> $dest"
       git clone --recurse-submodules "$url_fallback" "$dest"
+      log_repo_head "$name" "$dest" "fallback URL" "$url_fallback"
     fi
   }
 
@@ -930,7 +981,13 @@ step_apply_patches() {
 
     if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
       echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
-      apply_patch "$TLS_PATCH" optional || true
+      log_patch_file "$TLS_PATCH" "$WORKDIR/nginx" "optional"
+      if apply_patch "$TLS_PATCH" optional; then
+        git -C "$WORKDIR/nginx" status --short || true
+        git -C "$WORKDIR/nginx" diff --stat || true
+      else
+        echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$TLS_PATCH")"
+      fi
     else
       echo "==> No TLS dynamic records patch found"
     fi
@@ -977,11 +1034,16 @@ step_apply_patches() {
 
     local chosen="${candidates[-1]}"
     echo "==> Wähle Patch: $(basename "$chosen")"
+    log_patch_file "$chosen" "$WORKDIR/nginx" "optional"
 
     if ! apply_patch "$chosen" optional; then
+      echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$chosen")"
       failed+=("$key (apply failed)")
       continue
     fi
+
+    git -C "$WORKDIR/nginx" status --short || true
+    git -C "$WORKDIR/nginx" diff --stat || true
   done
 
   if ((${#failed[@]} > 0)); then
