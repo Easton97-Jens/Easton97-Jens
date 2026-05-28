@@ -351,6 +351,34 @@ log_patch_file() {
   fi
 }
 
+extract_nginx_source_version() {
+  local nginx_repo="$1"
+  local nginx_h="$nginx_repo/src/core/nginx.h"
+  local ver_num=""
+  local ver_str=""
+
+  if [[ ! -f "$nginx_h" ]]; then
+    echo "❌ nginx header nicht gefunden: $nginx_h" >&2
+    return 1
+  fi
+
+  ver_num="$(awk '/^[[:space:]]*#define[[:space:]]+nginx_version[[:space:]]+[0-9]+/ {print $3; exit}' "$nginx_h")"
+  ver_str="$(awk '/^[[:space:]]*#define[[:space:]]+NGINX_VERSION[[:space:]]+"/ {gsub(/"/,"",$3); print $3; exit}' "$nginx_h")"
+
+  if [[ -n "$ver_num" ]]; then
+    echo "$ver_num" | awk '{ printf "%d.%d.%d\n", int($1/1000000), int(($1%1000000)/1000), int($1%1000) }'
+    return 0
+  fi
+
+  if [[ -n "$ver_str" ]]; then
+    echo "$ver_str"
+    return 0
+  fi
+
+  echo "❌ Konnte nginx Version nicht aus $nginx_h lesen (nginx_version/NGINX_VERSION)" >&2
+  return 1
+}
+
 log_tarball() {
   local name="$1" src="$2" version="$3"
   echo -e "TARBALL\t${name}\t${src}\t${version}" >> "$REPO_LOG.tmp"
@@ -818,7 +846,7 @@ step_openresty_patches() {
 
   if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
     echo "==> OpenResty patches enabled"
-    echo "==> Clone OpenResty und kopiere Patches"
+    echo "==> Clone OpenResty und ermittle Patch-Verzeichnis"
     clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
 
     local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
@@ -838,9 +866,6 @@ step_openresty_patches() {
       echo "❌ Konnte keinen OpenResty Patch-Ordner finden unter: $OR_PATCH_BASE" >&2
       exit 1
     fi
-
-    echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
-    cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
   else
     echo "==> OpenResty patches disabled"
   fi
@@ -855,6 +880,25 @@ step_openresty_patches() {
 
   echo "==> Clone nginx (Ziel bleibt $WORKDIR/nginx)"
   clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
+
+  if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
+    local nginx_source_version=""
+    local or_patch_version=""
+    nginx_source_version="$(extract_nginx_source_version "$WORKDIR/nginx")"
+    or_patch_version="$(basename "$OR_PATCH_DIR")"
+
+    echo "==> Nginx source version: $nginx_source_version"
+    echo "==> OpenResty nginx patch version: $or_patch_version"
+
+    if [[ "$nginx_source_version" != "$or_patch_version" ]]; then
+      echo "ERROR: nginx source version does not match OpenResty patch version" >&2
+      echo "ERROR: nginx=$nginx_source_version, openresty_patch=$or_patch_version" >&2
+      exit 1
+    fi
+
+    echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
+    cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
+  fi
 }
 
 step_modules_deps() {
