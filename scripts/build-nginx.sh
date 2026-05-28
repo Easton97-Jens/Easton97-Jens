@@ -354,7 +354,6 @@ log_patch_file() {
 extract_nginx_source_version() {
   local nginx_repo="$1"
   local nginx_h="$nginx_repo/src/core/nginx.h"
-  local ver_num=""
   local ver_str=""
 
   if [[ ! -f "$nginx_h" ]]; then
@@ -362,20 +361,74 @@ extract_nginx_source_version() {
     return 1
   fi
 
-  ver_num="$(awk '/^[[:space:]]*#define[[:space:]]+nginx_version[[:space:]]+[0-9]+/ {print $3; exit}' "$nginx_h")"
   ver_str="$(awk '/^[[:space:]]*#define[[:space:]]+NGINX_VERSION[[:space:]]+"/ {gsub(/"/,"",$3); print $3; exit}' "$nginx_h")"
-
-  if [[ -n "$ver_num" ]]; then
-    echo "$ver_num" | awk '{ printf "%d.%d.%d\n", int($1/1000000), int(($1%1000000)/1000), int($1%1000) }'
-    return 0
-  fi
 
   if [[ -n "$ver_str" ]]; then
     echo "$ver_str"
     return 0
   fi
 
-  echo "❌ Konnte nginx Version nicht aus $nginx_h lesen (nginx_version/NGINX_VERSION)" >&2
+  echo "❌ Konnte NGINX_VERSION nicht aus $nginx_h lesen" >&2
+  return 1
+}
+
+select_openresty_nginx_patch_dir() {
+  local patch_base="$1"
+  local nginx_version="$2"
+  local nginx_major="${nginx_version%%.*}"
+  local nginx_minor=""
+  local candidate=""
+  local -a available=()
+  local -a matches=()
+
+  if [[ ! "$nginx_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "❌ Unerwartetes NGINX_VERSION Format: $nginx_version" >&2
+    return 1
+  fi
+
+  nginx_minor="$(awk -F. '{print $1"."$2}' <<<"$nginx_version")"
+
+  mapfile -t available < <(
+    find "$patch_base" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V
+  )
+
+  if [[ -d "$patch_base/$nginx_version" ]]; then
+    OR_PATCH_DIR="$patch_base/$nginx_version"
+    OR_PATCH_VERSION="$nginx_version"
+    OR_PATCH_MATCH_MODE="exact"
+    return 0
+  fi
+
+  mapfile -t matches < <(
+    printf '%s\n' "${available[@]}" | awk -v mm="$nginx_minor" -F. '$1"."$2 == mm && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print}' | sort -V
+  )
+  if ((${#matches[@]} > 0)); then
+    candidate="${matches[-1]}"
+    OR_PATCH_DIR="$patch_base/$candidate"
+    OR_PATCH_VERSION="$candidate"
+    OR_PATCH_MATCH_MODE="major.minor"
+    return 0
+  fi
+
+  mapfile -t matches < <(
+    printf '%s\n' "${available[@]}" | awk -v major="$nginx_major" -F. '$1 == major && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print}' | sort -V
+  )
+  if ((${#matches[@]} > 0)); then
+    candidate="${matches[-1]}"
+    OR_PATCH_DIR="$patch_base/$candidate"
+    OR_PATCH_VERSION="$candidate"
+    OR_PATCH_MATCH_MODE="major"
+    return 0
+  fi
+
+  echo "ERROR: no OpenResty nginx patch directory matches Nginx source version $nginx_version" >&2
+  echo "ERROR: searched exact '$nginx_version', major+minor '$nginx_minor.x', major '$nginx_major.x.x' under: $patch_base" >&2
+  echo "Available OpenResty nginx patch versions:" >&2
+  if ((${#available[@]} > 0)); then
+    printf '  - %s\n' "${available[@]}" >&2
+  else
+    echo "  (none found)" >&2
+  fi
   return 1
 }
 
@@ -851,21 +904,8 @@ step_openresty_patches() {
 
     local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
     local OR_PATCH_DIR=""
-
-    if [[ -d "$OR_PATCH_BASE/1.29.4" ]]; then
-      OR_PATCH_DIR="$OR_PATCH_BASE/1.29.4"
-    else
-      local or_patch_candidate
-      or_patch_candidate="$(find "$OR_PATCH_BASE" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' 2>/dev/null | sort -V | tail -n 1 || true)"
-      if [[ -n "$or_patch_candidate" ]]; then
-        OR_PATCH_DIR="$OR_PATCH_BASE/$or_patch_candidate"
-      fi
-    fi
-
-    if [[ -z "$OR_PATCH_DIR" || ! -d "$OR_PATCH_DIR" ]]; then
-      echo "❌ Konnte keinen OpenResty Patch-Ordner finden unter: $OR_PATCH_BASE" >&2
-      exit 1
-    fi
+    local OR_PATCH_VERSION=""
+    local OR_PATCH_MATCH_MODE=""
   else
     echo "==> OpenResty patches disabled"
   fi
@@ -883,17 +923,21 @@ step_openresty_patches() {
 
   if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
     local nginx_source_version=""
-    local or_patch_version=""
     nginx_source_version="$(extract_nginx_source_version "$WORKDIR/nginx")"
-    or_patch_version="$(basename "$OR_PATCH_DIR")"
+
+    if ! select_openresty_nginx_patch_dir "$OR_PATCH_BASE" "$nginx_source_version"; then
+      exit 1
+    fi
 
     echo "==> Nginx source version: $nginx_source_version"
-    echo "==> OpenResty nginx patch version: $or_patch_version"
+    echo "==> OpenResty nginx patch version: $OR_PATCH_VERSION"
+    echo "==> Patch version match mode: $OR_PATCH_MATCH_MODE"
+    echo "==> OpenResty nginx patch dir: $OR_PATCH_DIR"
 
-    if [[ "$nginx_source_version" != "$or_patch_version" ]]; then
-      echo "ERROR: nginx source version does not match OpenResty patch version" >&2
-      echo "ERROR: nginx=$nginx_source_version, openresty_patch=$or_patch_version" >&2
-      exit 1
+    if [[ "$OR_PATCH_MATCH_MODE" == "major.minor" ]]; then
+      echo "==> OpenResty nginx patch fallback: using highest $OR_PATCH_VERSION patch from same major+minor series for Nginx $nginx_source_version"
+    elif [[ "$OR_PATCH_MATCH_MODE" == "major" ]]; then
+      echo "⚠️ OpenResty nginx patch fallback: using highest $OR_PATCH_VERSION patch from same major series for Nginx $nginx_source_version; this may not exactly match the Nginx source version"
     fi
 
     echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
