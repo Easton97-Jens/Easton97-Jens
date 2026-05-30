@@ -44,6 +44,7 @@ jobs:
       ENABLE_DYNAMIC_MAIL: "0"
       ENABLE_PIE_BINARY: "0"
       ENABLE_MODSECURITY_HARDENING: "1"
+      UPLOAD_CI_DEBUG: ${{ vars.UPLOAD_CI_DEBUG || '0' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -396,13 +397,18 @@ jobs:
           echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
           ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
 
-      - name: "Artifact: CI-Debug-Dateien (alles aus WORKDIR/ci)"
-        if: always()
+      - name: "Artifact: CI-Debug-Dateien (kleine Text-/Log-Dateien)"
+        if: failure() || env.UPLOAD_CI_DEBUG == '1'
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: nginx-${{ matrix.variant }}
-          path: ${{ env.WORKDIR }}/ci
+          path: |
+            ${{ env.WORKDIR }}/ci/**/*.txt
+            ${{ env.WORKDIR }}/ci/**/*.log
+            ${{ env.WORKDIR }}/ci/**/*.diff
+            ${{ env.WORKDIR }}/ci/**/*.err
+            !${{ env.WORKDIR }}/ci/**/nginx-binary
           if-no-files-found: warn
           retention-days: 1
 
