@@ -351,6 +351,23 @@ log_patch_file() {
   fi
 }
 
+patch_has_x509_openssl_risk() {
+  local patch_file="$1"
+  local risk_pattern='X509_get_subject_name|X509_NAME_get_entry|X509_NAME_ENTRY_get_data|X509_NAME[[:space:]]+\*|X509_NAME_ENTRY[[:space:]]+\*|ASN1_STRING[[:space:]]+\*|ngx_proxy_protocol\.c'
+
+  if [[ ! -f "$patch_file" ]]; then
+    return 1
+  fi
+
+  if grep -nE "$risk_pattern" "$patch_file"; then
+    echo "⚠️ Patch contains OpenSSL/X509 risk markers and will be skipped: $patch_file"
+    echo "⚠️ Risk markers: X509_get_subject_name, X509_NAME_get_entry, X509_NAME_ENTRY_get_data, X509_NAME *, X509_NAME_ENTRY *, ASN1_STRING *, ngx_proxy_protocol.c"
+    return 0
+  fi
+
+  return 1
+}
+
 extract_nginx_source_version() {
   local nginx_repo="$1"
   local nginx_h="$nginx_repo/src/core/nginx.h"
@@ -393,9 +410,9 @@ select_openresty_nginx_patch_dir() {
   )
 
   if [[ -d "$patch_base/$nginx_version" ]]; then
-    OR_PATCH_DIR="$patch_base/$nginx_version"
-    OR_PATCH_VERSION="$nginx_version"
-    OR_PATCH_MATCH_MODE="exact"
+    or_patch_dir="$patch_base/$nginx_version"
+    or_patch_version="$nginx_version"
+    or_patch_match_mode="exact"
     return 0
   fi
 
@@ -404,9 +421,9 @@ select_openresty_nginx_patch_dir() {
   )
   if ((${#matches[@]} > 0)); then
     candidate="${matches[-1]}"
-    OR_PATCH_DIR="$patch_base/$candidate"
-    OR_PATCH_VERSION="$candidate"
-    OR_PATCH_MATCH_MODE="major.minor"
+    or_patch_dir="$patch_base/$candidate"
+    or_patch_version="$candidate"
+    or_patch_match_mode="major.minor"
     return 0
   fi
 
@@ -415,9 +432,9 @@ select_openresty_nginx_patch_dir() {
   )
   if ((${#matches[@]} > 0)); then
     candidate="${matches[-1]}"
-    OR_PATCH_DIR="$patch_base/$candidate"
-    OR_PATCH_VERSION="$candidate"
-    OR_PATCH_MATCH_MODE="major"
+    or_patch_dir="$patch_base/$candidate"
+    or_patch_version="$candidate"
+    or_patch_match_mode="major"
     return 0
   fi
 
@@ -903,9 +920,9 @@ step_openresty_patches() {
     clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
 
     local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
-    local OR_PATCH_DIR=""
-    local OR_PATCH_VERSION=""
-    local OR_PATCH_MATCH_MODE=""
+    local or_patch_dir=""
+    local or_patch_version=""
+    local or_patch_match_mode=""
   else
     echo "==> OpenResty patches disabled"
   fi
@@ -930,18 +947,18 @@ step_openresty_patches() {
     fi
 
     echo "==> Nginx source version: $nginx_source_version"
-    echo "==> OpenResty nginx patch version: $OR_PATCH_VERSION"
-    echo "==> Patch version match mode: $OR_PATCH_MATCH_MODE"
-    echo "==> OpenResty nginx patch dir: $OR_PATCH_DIR"
+    echo "==> OpenResty nginx patch version: $or_patch_version"
+    echo "==> Patch version match mode: $or_patch_match_mode"
+    echo "==> OpenResty nginx patch dir: $or_patch_dir"
 
-    if [[ "$OR_PATCH_MATCH_MODE" == "major.minor" ]]; then
-      echo "==> OpenResty nginx patch fallback: using highest $OR_PATCH_VERSION patch from same major+minor series for Nginx $nginx_source_version"
-    elif [[ "$OR_PATCH_MATCH_MODE" == "major" ]]; then
-      echo "⚠️ OpenResty nginx patch fallback: using highest $OR_PATCH_VERSION patch from same major series for Nginx $nginx_source_version; this may not exactly match the Nginx source version"
+    if [[ "$or_patch_match_mode" == "major.minor" ]]; then
+      echo "==> OpenResty nginx patch fallback: using highest $or_patch_version patch from same major+minor series for Nginx $nginx_source_version"
+    elif [[ "$or_patch_match_mode" == "major" ]]; then
+      echo "⚠️ OpenResty nginx patch fallback: using highest $or_patch_version patch from same major series for Nginx $nginx_source_version; this may not exactly match the Nginx source version"
     fi
 
-    echo "==> Kopiere OpenResty nginx patches: $OR_PATCH_DIR -> $PATCH_DIR"
-    cp -a "$OR_PATCH_DIR"/. "$PATCH_DIR/"
+    echo "==> Kopiere OpenResty nginx patches: $or_patch_dir -> $PATCH_DIR"
+    cp -a "$or_patch_dir"/. "$PATCH_DIR/"
   fi
 }
 
@@ -1070,7 +1087,9 @@ step_apply_patches() {
     if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
       echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
       log_patch_file "$TLS_PATCH" "$WORKDIR/nginx" "optional"
-      if apply_patch "$TLS_PATCH" optional; then
+      if patch_has_x509_openssl_risk "$TLS_PATCH"; then
+        echo "⚠️ Optionaler TLS Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$TLS_PATCH")"
+      elif apply_patch "$TLS_PATCH" optional; then
         git -C "$WORKDIR/nginx" status --short || true
         git -C "$WORKDIR/nginx" diff --stat || true
       else
@@ -1123,6 +1142,12 @@ step_apply_patches() {
     local chosen="${candidates[-1]}"
     echo "==> Wähle Patch: $(basename "$chosen")"
     log_patch_file "$chosen" "$WORKDIR/nginx" "optional"
+
+    if patch_has_x509_openssl_risk "$chosen"; then
+      echo "⚠️ Optionaler Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$chosen")"
+      failed+=("$key (skipped x509/openssl risk)")
+      continue
+    fi
 
     if ! apply_patch "$chosen" optional; then
       echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$chosen")"
