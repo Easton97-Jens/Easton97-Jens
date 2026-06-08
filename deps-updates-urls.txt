@@ -19,6 +19,7 @@ https://github.com/openresty/lua-cjson.git
 https://github.com/openresty/lua-nginx-module.git
 https://github.com/openresty/lua-resty-core.git
 https://github.com/openresty/lua-resty-lrucache.git
+https://github.com/openresty/lua-resty-string.git
 https://github.com/openresty/lua-resty-websocket.git
 https://github.com/openresty/luajit2.git
 https://github.com/openresty/openresty.git

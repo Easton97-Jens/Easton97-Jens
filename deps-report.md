@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
+_Automatisch erzeugt: 2026-06-08 07:35:18 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -92,11 +92,11 @@ _Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
 - 🔢 Local HEAD: `0fb4aff98b4980cf6426697d5605c424e3d5bb60`
-- 🏷️ Local describe: `v3.0.15`
+- 🏷️ Local describe: `v4.0.0.0`
 - 🌿 Default branch: `v3/master`
 - ☁️ Remote HEAD: `0fb4aff98b4980cf6426697d5605c424e3d5bb60`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v3.0.15` (Commit `0fb4aff98b4980cf6426697d5605c424e3d5bb60`)
+- 🏷️ Neuester Tag (Git): `v4.0.0.0` (Commit `0fb4aff98b4980cf6426697d5605c424e3d5bb60`)
 - 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v3.0.15` (2026-04-28T17:48:05Z)
 - 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.15>
@@ -310,7 +310,7 @@ _Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
 - 🔢 Local HEAD: `4b21d8f5fd3cc94fd25c530b3a61405af9666d0b`
 - 🏷️ Local describe: `v0.10.31`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `56b461147bb9eee350f682b1d97e44867d49857d`
+- ☁️ Remote HEAD: `b9628d50862823a27dd52b8098e5b227dfc668ab`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.31rc5` (Commit `f67334379a84e1b11f085ba471cbb4c1b0c0c898`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -673,10 +673,10 @@ _Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-websocket.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-websocket`
-- 🔢 Local HEAD: `8b0469fc4c2e2bef62004f1c6a12f699387d2640`
-- 🏷️ Local describe: `v0.13-9-g8b0469f`
+- 🔢 Local HEAD: `3aef1aa8e3fb74acf5bf77fb644d54835c3db1f6`
+- 🏷️ Local describe: `v0.13-10-g3aef1aa`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `8b0469fc4c2e2bef62004f1c6a12f699387d2640`
+- ☁️ Remote HEAD: `3aef1aa8e3fb74acf5bf77fb644d54835c3db1f6`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.13` (Commit `54005878971567ef733f27b8b6b26ed0f85a1228`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -692,10 +692,10 @@ _Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-cjson.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-cjson`
-- 🔢 Local HEAD: `617164a0fe3bb647128178f9caefb304b8573bb6`
-- 🏷️ Local describe: `2.1.0.17`
+- 🔢 Local HEAD: `b97100852940cd7cd0ee187326778fa7c911d92f`
+- 🏷️ Local describe: `2.1.0.17-1-gb971008`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `617164a0fe3bb647128178f9caefb304b8573bb6`
+- ☁️ Remote HEAD: `b97100852940cd7cd0ee187326778fa7c911d92f`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `empty` (Commit `a336401403ed55ca1956c627a5413e456b1f87e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -712,13 +712,13 @@ _Automatisch erzeugt: 2026-06-06 08:51:29 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-string.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-string`
-- 🔢 Local HEAD: `e10c1cc2ca85ea277a8d759333444f37f77c884c`
-- 🏷️ Local describe: `v0.18`
+- 🔢 Local HEAD: `282590f58d4c927226492e0211b974d72b759329`
+- 🏷️ Local describe: `v0.18-1-g282590f`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `e10c1cc2ca85ea277a8d759333444f37f77c884c`
+- ☁️ Remote HEAD: `282590f58d4c927226492e0211b974d72b759329`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.18` (Commit `e10c1cc2ca85ea277a8d759333444f37f77c884c`)
-- 📌 Tag-Status: **Up to date**
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
