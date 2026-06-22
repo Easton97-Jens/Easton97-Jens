@@ -5258,6 +5258,9 @@ clang -c -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -
 	-o objs/src/core/ngx_murmurhash.o \
 	src/core/ngx_murmurhash.c
 clang -c -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -Werror -g -O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt -fPIC -Wno-deprecated-declarations -DNDK_SET_VAR -I src/core -I src/event -I src/event/modules -I src/event/quic -I src/os/unix -I objs/lib/nginx-rtmp-module -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I objs/lib/lua-nginx-module/src/api -I objs/lib/pcre/src/ -I objs/lib/openssl/.openssl/include -I objs/lib/zlib -I /usr/include/libxml2 -I objs \
+	-o objs/src/core/ngx_siphash.o \
+	src/core/ngx_siphash.c
+clang -c -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -Werror -g -O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt -fPIC -Wno-deprecated-declarations -DNDK_SET_VAR -I src/core -I src/event -I src/event/modules -I src/event/quic -I src/os/unix -I objs/lib/nginx-rtmp-module -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I objs/lib/lua-nginx-module/src/api -I objs/lib/pcre/src/ -I objs/lib/openssl/.openssl/include -I objs/lib/zlib -I /usr/include/libxml2 -I objs \
 	-o objs/src/core/ngx_md5.o \
 	src/core/ngx_md5.c
 clang -c -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -Werror -g -O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt -fPIC -Wno-deprecated-declarations -DNDK_SET_VAR -I src/core -I src/event -I src/event/modules -I src/event/quic -I src/os/unix -I objs/lib/nginx-rtmp-module -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I objs/lib/lua-nginx-module/src/api -I objs/lib/pcre/src/ -I objs/lib/openssl/.openssl/include -I objs/lib/zlib -I /usr/include/libxml2 -I objs \
@@ -5853,7 +5856,7 @@ cd objs/lib/njs/nginx/.. \
 && CFLAGS="-DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -Werror -g -O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt -fPIC -Wno-deprecated-declarations -DNDK_SET_VAR" CC="clang" ./configure --no-openssl \
 	--no-libxml2 --no-zlib --no-pcre --no-quickjs --ld-opt="-l:libzstd.a -l:libzstd.a -L/nginx_custom/luajit/lib -m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -fuse-ld=lld -Wl,-z,defs -Wl,-rpath,/nginx_custom/luajit/lib -L/nginx_custom/luajit/lib" \
 && make libnjs
-configuring for Linux 6.17.0-1015-azure x86_64
+configuring for Linux 6.17.0-1018-azure x86_64
 checking for C compiler: clang
  + using Clang C compiler
  + Ubuntu clang version 18.1.3 (1ubuntu1)
@@ -6189,156 +6192,156 @@ cargo rustc \
 	 
     Updating crates.io index
  Downloading crates ...
-  Downloaded http-serde v2.1.1
-  Downloaded anstyle v1.0.14
-  Downloaded async-task v4.7.1
-  Downloaded annotate-snippets v0.11.5
-  Downloaded httparse v1.10.1
-  Downloaded allocator-api2 v0.3.1
-  Downloaded openssl-macros v0.1.1
-  Downloaded lock_api v0.4.14
-  Downloaded aho-corasick v1.1.4
   Downloaded futures-core v0.3.32
-  Downloaded dunce v1.0.5
-  Downloaded libloading v0.8.9
-  Downloaded want v0.3.1
+  Downloaded anstyle v1.0.14
+  Downloaded http-body v1.0.1
   Downloaded try-lock v0.2.5
   Downloaded siphasher v1.0.2
-  Downloaded rustc-hash v2.1.2
-  Downloaded scopeguard v1.2.0
   Downloaded itoa v1.0.18
+  Downloaded want v0.3.1
   Downloaded atomic-waker v1.1.2
-  Downloaded foreign-types v0.3.2
-  Downloaded either v1.15.0
-  Downloaded cfg-if v1.0.4
-  Downloaded pkg-config v0.3.33
-  Downloaded zeroize v1.8.2
-  Downloaded http-body-util v0.1.3
-  Downloaded hyper v1.9.0
+  Downloaded openssl-macros v0.1.1
+  Downloaded thiserror v2.0.18
+  Downloaded thiserror-impl v2.0.18
   Downloaded zmij v1.0.21
-  Downloaded futures-channel v0.3.32
+  Downloaded smallvec v1.15.1
+  Downloaded bitflags v2.11.1
   Downloaded unicode-ident v1.0.24
-  Downloaded ngx v0.5.1
-  Downloaded serde_derive v1.0.228
-  Downloaded serde v1.0.228
   Downloaded serde_core v1.0.228
-  Downloaded minimal-lexical v0.2.1
-  Downloaded itertools v0.13.0
+  Downloaded prettyplease v0.2.37
+  Downloaded serde v1.0.228
   Downloaded regex v1.12.3
-  Downloaded serde_json v1.0.149
-  Downloaded iri-string v0.7.12
-  Downloaded memchr v2.8.0
-  Downloaded vcpkg v0.2.15
   Downloaded http v1.4.0
-  Downloaded unicode-width v0.2.2
+  Downloaded hyper v1.9.0
+  Downloaded serde_json v1.0.149
+  Downloaded vcpkg v0.2.15
+  Downloaded bindgen v0.72.1
   Downloaded syn v2.0.117
   Downloaded openssl v0.10.78
   Downloaded regex-syntax v0.8.10
-  Downloaded bindgen v0.72.1
+  Downloaded itertools v0.13.0
+  Downloaded iri-string v0.7.12
   Downloaded nom v7.1.3
   Downloaded cc v1.2.61
-  Downloaded base64 v0.22.1
-  Downloaded proc-macro2 v1.0.106
-  Downloaded bytes v1.11.1
-  Downloaded prettyplease v0.2.37
-  Downloaded bitflags v2.11.1
-  Downloaded log v0.4.29
-  Downloaded find-msvc-tools v0.1.9
-  Downloaded openssl-sys v0.9.114
-  Downloaded clang-sys v1.8.1
-  Downloaded smallvec v1.15.1
-  Downloaded once_cell v1.21.4
   Downloaded regex-automata v0.4.14
-  Downloaded cexpr v0.6.0
-  Downloaded thiserror-impl v2.0.18
-  Downloaded thiserror v2.0.18
-  Downloaded shlex v1.3.0
-  Downloaded quote v1.0.45
-  Downloaded pin-project-lite v0.2.17
-  Downloaded nginx-sys v0.5.0
-  Downloaded glob v0.3.3
-  Downloaded http-body v1.0.1
-  Downloaded foreign-types-shared v0.1.1
-  Downloaded errno v0.3.14
-  Downloaded constcat v0.6.1
-  Downloaded libc v0.2.186
+  Downloaded base64 v0.22.1
+  Downloaded bytes v1.11.1
   Downloaded tokio v1.52.1
+  Downloaded rustc-hash v2.1.2
+  Downloaded serde_derive v1.0.228
+  Downloaded once_cell v1.21.4
+  Downloaded libc v0.2.186
+  Downloaded minimal-lexical v0.2.1
+  Downloaded memchr v2.8.0
+  Downloaded aho-corasick v1.1.4
+  Downloaded openssl-sys v0.9.114
+  Downloaded ngx v0.5.1
+  Downloaded log v0.4.29
+  Downloaded allocator-api2 v0.3.1
+  Downloaded proc-macro2 v1.0.106
+  Downloaded annotate-snippets v0.11.5
+  Downloaded futures-channel v0.3.32
+  Downloaded async-task v4.7.1
+  Downloaded zeroize v1.8.2
+  Downloaded pin-project-lite v0.2.17
+  Downloaded libloading v0.8.9
+  Downloaded httparse v1.10.1
+  Downloaded clang-sys v1.8.1
+  Downloaded quote v1.0.45
+  Downloaded pkg-config v0.3.33
+  Downloaded nginx-sys v0.5.0
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded either v1.15.0
+  Downloaded shlex v1.3.0
+  Downloaded http-body-util v0.1.3
+  Downloaded glob v0.3.3
+  Downloaded cexpr v0.6.0
+  Downloaded lock_api v0.4.14
+  Downloaded http-serde v2.1.1
+  Downloaded errno v0.3.14
+  Downloaded dunce v1.0.5
+  Downloaded scopeguard v1.2.0
+  Downloaded constcat v0.6.1
+  Downloaded cfg-if v1.0.4
+  Downloaded foreign-types-shared v0.1.1
+  Downloaded foreign-types v0.3.2
+  Downloaded unicode-width v0.2.2
    Compiling proc-macro2 v1.0.106
-   Compiling quote v1.0.45
    Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
    Compiling memchr v2.8.0
    Compiling syn v2.0.117
    Compiling glob v0.3.3
    Compiling clang-sys v1.8.1
-   Compiling libc v0.2.186
    Compiling prettyplease v0.2.37
+   Compiling libc v0.2.186
    Compiling aho-corasick v1.1.4
    Compiling regex-syntax v0.8.10
    Compiling cfg-if v1.0.4
    Compiling minimal-lexical v0.2.1
    Compiling nom v7.1.3
-   Compiling libloading v0.8.9
    Compiling regex-automata v0.4.14
-   Compiling anstyle v1.0.14
+   Compiling libloading v0.8.9
    Compiling unicode-width v0.2.2
+   Compiling shlex v1.3.0
    Compiling bindgen v0.72.1
    Compiling either v1.15.0
-   Compiling shlex v1.3.0
-   Compiling itertools v0.13.0
+   Compiling anstyle v1.0.14
    Compiling annotate-snippets v0.11.5
+   Compiling itertools v0.13.0
    Compiling regex v1.12.3
    Compiling cexpr v0.6.0
-   Compiling log v0.4.29
    Compiling rustc-hash v2.1.2
    Compiling bitflags v2.11.1
+   Compiling log v0.4.29
    Compiling find-msvc-tools v0.1.9
    Compiling cc v1.2.61
    Compiling serde_core v1.0.228
-   Compiling itoa v1.0.18
    Compiling dunce v1.0.5
-   Compiling pkg-config v0.3.33
+   Compiling itoa v1.0.18
    Compiling vcpkg v0.2.15
-   Compiling serde v1.0.228
+   Compiling pkg-config v0.3.33
    Compiling bytes v1.11.1
    Compiling openssl-sys v0.9.114
    Compiling nginx-sys v0.5.0
+   Compiling serde v1.0.228
    Compiling http v1.4.0
    Compiling serde_derive v1.0.228
    Compiling pin-project-lite v0.2.17
+   Compiling zmij v1.0.21
    Compiling futures-core v0.3.32
    Compiling httparse v1.10.1
-   Compiling zmij v1.0.21
    Compiling http-body v1.0.1
    Compiling errno v0.3.14
+   Compiling openssl v0.10.78
+   Compiling foreign-types-shared v0.1.1
+   Compiling scopeguard v1.2.0
    Compiling ngx v0.5.1
    Compiling serde_json v1.0.149
    Compiling thiserror v2.0.18
    Compiling try-lock v0.2.5
-   Compiling scopeguard v1.2.0
-   Compiling foreign-types-shared v0.1.1
-   Compiling openssl v0.10.78
-   Compiling foreign-types v0.3.2
-   Compiling lock_api v0.4.14
    Compiling want v0.3.1
+   Compiling lock_api v0.4.14
+   Compiling foreign-types v0.3.2
    Compiling futures-channel v0.3.32
    Compiling allocator-api2 v0.3.1
    Compiling tokio v1.52.1
-   Compiling openssl-macros v0.1.1
    Compiling thiserror-impl v2.0.18
+   Compiling openssl-macros v0.1.1
+   Compiling nginx-acme v0.4.1 (/home/runner/work/Easton97-Jens/Easton97-Jens/src/nginx/objs/lib/nginx-acme)
+   Compiling smallvec v1.15.1
    Compiling async-task v4.7.1
    Compiling once_cell v1.21.4
-   Compiling smallvec v1.15.1
    Compiling atomic-waker v1.1.2
-   Compiling nginx-acme v0.4.1 (/home/runner/work/Easton97-Jens/Easton97-Jens/src/nginx/objs/lib/nginx-acme)
    Compiling hyper v1.9.0
    Compiling http-body-util v0.1.3
    Compiling http-serde v2.1.1
    Compiling iri-string v0.7.12
-   Compiling base64 v0.22.1
-   Compiling siphasher v1.0.2
    Compiling constcat v0.6.1
+   Compiling siphasher v1.0.2
    Compiling zeroize v1.8.2
-    Finished `ngx-debug` profile [unoptimized + debuginfo] target(s) in 55.06s
+   Compiling base64 v0.22.1
+    Finished `ngx-debug` profile [unoptimized + debuginfo] target(s) in 1m 04s
 clang -c -DZSTD_STATIC_LINKING_ONLY -I/nginx_custom/luajit/include/luajit-2.1  -pipe  -O -Wall -Wextra -Wpointer-arith -Wconditional-uninitialized -Wno-unused-parameter -Werror -g -O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt -fPIC -Wno-deprecated-declarations -DNDK_SET_VAR  -I src/core -I src/event -I src/event/modules -I src/event/quic -I src/os/unix -I objs/lib/nginx-rtmp-module -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I objs/lib/lua-nginx-module/src/api -I objs/lib/pcre/src/ -I objs/lib/openssl/.openssl/include -I objs/lib/zlib -I /usr/include/libxml2 -I objs -I src/http -I src/http/modules -I src/http/v2 -I src/http/v3 -I /usr/local/modsecurity/include -I objs/lib/njs/nginx/../src -I objs/lib/njs/nginx/../build -I objs/lib/ngx_devel_kit/src -I objs/lib/ngx_devel_kit/src -I objs/lib/ngx_devel_kit/objs -I objs/addon/ndk -I /nginx_custom/luajit/include/luajit-2.1 -I -DZSTD_STATIC_LINKING_ONLY -I -DZSTD_STATIC_LINKING_ONLY -I src/mail -I src/stream -I objs/lib/njs/nginx/../src -I objs/lib/njs/nginx/../build \
 	-o objs/addon/src/ngx_http_modsecurity_module.o \
 	objs/lib/ModSecurity-nginx/src/ngx_http_modsecurity_module.c
@@ -7013,6 +7016,7 @@ objs/src/core/ngx_inet.o \
 objs/src/core/ngx_file.o \
 objs/src/core/ngx_crc32.o \
 objs/src/core/ngx_murmurhash.o \
+objs/src/core/ngx_siphash.o \
 objs/src/core/ngx_md5.o \
 objs/src/core/ngx_sha1.o \
 objs/src/core/ngx_rbtree.o \
