@@ -41,3 +41,17 @@ python3 scripts/check-nginx-patches.py --write --report patch-report.md
 The sort keeps technical/header comments at the top, keeps CVE groups together, sorts active patches by category and name, and keeps optional/disabled patch entries at the end under `# Optional deaktivierte Patches:`.
 
 `patch-report.md` is intentionally gitignored and should not be committed. In GitHub Actions, it is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing, CVE patch entries cannot be recognized, or `deps/nginx-patches.conf` is not sorted. On non-PR failures only, the workflow creates or updates a single open issue titled `Nginx patch check failed`.
+
+## GitHub Actions version check
+
+The workflow `.github/workflows/check-actions-versions.yml` validates external `uses:` entries in `.github/workflows/*.yml` and `.github/workflows/*.yaml`.
+
+The checker script is `scripts/check-github-actions-versions.py`. It ignores local actions (`./...`) and Docker actions (`docker://...`), reports SHA-pinned actions without treating them as outdated, queries GitHub releases first and tags as fallback, and writes an ignored Markdown report to `actions-version-report.md`.
+
+Run it locally with:
+
+```sh
+python3 scripts/check-github-actions-versions.py --report actions-version-report.md --allow-outdated
+```
+
+Dependabot is configured in `.github/dependabot.yml` to check GitHub Actions weekly with up to 10 open pull requests.
