@@ -45,13 +45,24 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
 
+      - name: Add nginx patch report to summary
+        if: always()
+        run: |
+          if [ -f patch-report.md ]; then
+            cat patch-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "patch-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload patch report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: nginx-patch-report
           path: patch-report.md
-          if-no-files-found: error
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Create or update failure issue
         if: failure() && github.event_name != 'pull_request'
@@ -67,7 +78,7 @@ jobs:
               '',
               `Workflow run: ${runUrl}`,
               '',
-              'Please inspect the uploaded `nginx-patch-report` artifact and update `deps/nginx-patches.conf` or the patch files as needed.'
+              'Please inspect the GitHub Step Summary and, if available, the uploaded `nginx-patch-report` artifact. Then update `deps/nginx-patches.conf` or the patch files as needed.'
             ].join('\n');
             const {data: issues} = await github.rest.issues.listForRepo({
               owner, repo, state: 'open', labels: undefined, per_page: 100

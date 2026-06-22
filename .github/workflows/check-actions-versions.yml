@@ -47,13 +47,24 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/check-github-actions-versions.py --report actions-version-report.md
 
+      - name: Add actions version report to summary
+        if: always()
+        run: |
+          if [ -f actions-version-report.md ]; then
+            cat actions-version-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "actions-version-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload actions version report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: actions-version-report
           path: actions-version-report.md
-          if-no-files-found: error
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Create or update failure issue
         if: failure() && github.event_name != 'pull_request'
@@ -69,7 +80,7 @@ jobs:
               '',
               `Workflow run: ${runUrl}`,
               '',
-              'Please inspect the uploaded `actions-version-report` artifact and update outdated `uses:` entries.'
+              'Please inspect the GitHub Step Summary and, if available, the uploaded `actions-version-report` artifact. Then update outdated `uses:` entries.'
             ].join('\n');
             const {data: issues} = await github.rest.issues.listForRepo({
               owner, repo, state: 'open', per_page: 100
