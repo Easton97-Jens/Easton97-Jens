@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-06-22 09:00:43 UTC_
+_Automatisch erzeugt: 2026-06-22 20:59:42 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-06-22 09:00:43 UTC_
 - 🔢 Local HEAD: `11b7b6ea3b65a584e1d31408ed1bdb139465cffd`
 - 🏷️ Local describe: `openssl-4.0.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `b593fb151eb7373cb85f352e86bcb7225f9850d9`
+- ☁️ Remote HEAD: `bf41baa2bf3215625d44f7c0dc438ab1b2e3a3d0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -774,7 +774,7 @@ _Automatisch erzeugt: 2026-06-22 09:00:43 UTC_
 - 🔢 Local HEAD: `6f246af4cd1de8cee8c62d76139bcda299c1aa00`
 - 🏷️ Local describe: `v5.0.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `0b4e4ea1f8e54eb1b43ae879be7c11919b4fb23c`
+- ☁️ Remote HEAD: `864b432cd7bf8218289a14131e2bde817609e6d0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.0.0` (Commit `6f246af4cd1de8cee8c62d76139bcda299c1aa00`)
 - 📌 Tag-Status: **Up to date**
