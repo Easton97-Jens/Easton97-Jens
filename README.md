@@ -61,6 +61,6 @@ CI reports are written primarily to the GitHub Step Summary so they remain visib
 
 ## Dependency Review availability
 
-GitHub's Dependency Review action requires Dependency Graph support. Private repositories also need GitHub Advanced Security / Code Security features enabled. If those features are unavailable, `.github/workflows/dependency-review.yml` skips the Dependency Review step and writes the reason to the GitHub Step Summary instead of blocking pull requests.
+GitHub's Dependency Review action requires Dependency Graph support. Private repositories also need GitHub Code Security / GitHub Advanced Security for `actions/dependency-review-action` to run. If those features are unavailable, `.github/workflows/dependency-review.yml` skips the Dependency Review step and writes the reason to the GitHub Step Summary instead of blocking pull requests.
 
-Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling the required GitHub security features to run Dependency Review in private repositories. The custom `check-actions-versions` workflow is independent of Dependency Review and continues to check GitHub Actions versions even when Dependency Review is skipped.
+Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHub Code Security / GitHub Advanced Security to run Dependency Review in private repositories. Dependabot and the custom `check-actions-versions` workflow are independent of Dependency Review and continue to run when Dependency Review is skipped.

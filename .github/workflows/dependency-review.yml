@@ -27,6 +27,8 @@ jobs:
         run: |
           echo "## Dependency Review skipped" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Dependency Review skipped because this repository does not have Dependency Graph / GitHub Advanced Security enabled." >> "$GITHUB_STEP_SUMMARY"
+          echo "Dependency Review skipped because this private repository does not have GitHub Code Security / GitHub Advanced Security enabled." >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Set the repository variable ENABLE_DEPENDENCY_REVIEW=true after enabling the required GitHub security features to run dependency-review-action on private repositories." >> "$GITHUB_STEP_SUMMARY"
+          echo "This private repository does not have GitHub Code Security / GitHub Advanced Security enabled, so GitHub's dependency-review-action cannot run here." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Dependabot and the custom GitHub Actions version check still run independently." >> "$GITHUB_STEP_SUMMARY"
