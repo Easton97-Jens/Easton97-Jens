@@ -55,24 +55,48 @@ jobs:
             echo "patch-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Cleanup previous nginx patch report artifacts
+      - name: Delete previous artifact with same name
         if: always()
         continue-on-error: true
         uses: actions/github-script@v9
+        env:
+          ARTIFACT_NAME: nginx-patch-report
         with:
           github-token: ${{ github.token }}
           script: |
             const { owner, repo } = context.repo;
-            const artifactName = 'nginx-patch-report';
+            const artifactName = process.env.ARTIFACT_NAME;
+
+            if (!artifactName) {
+              core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
+              return;
+            }
+
             const artifacts = await github.paginate(
               github.rest.actions.listArtifactsForRepo,
-              { owner, repo, name: artifactName, per_page: 100 }
+              {
+                owner,
+                repo,
+                name: artifactName,
+                per_page: 100,
+              }
             );
-            artifacts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            for (const artifact of artifacts.slice(1)) {
-              await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: artifact.id });
+
+            let deleted = 0;
+            for (const artifact of artifacts) {
+              try {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                deleted++;
+              } catch (error) {
+                core.warning(`Failed to delete artifact ${artifact.id} (${artifact.name}): ${error.message}`);
+              }
             }
-            core.info(`Kept ${artifacts[0]?.id ?? 'none'} and deleted ${Math.max(artifacts.length - 1, 0)} old ${artifactName} artifact(s).`);
+
+            core.info(`Deleted ${deleted} existing artifact(s) named ${artifactName}.`);
 
       - name: Upload patch report
         if: always()

@@ -67,6 +67,8 @@ Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHu
 
 ## Artifact cleanup
 
-The workflow `.github/workflows/cleanup-artifacts.yml` runs daily and on demand to delete old GitHub Actions artifacts. It groups artifacts by name, keeps only the newest artifact per name, and writes a cleanup summary to the GitHub Step Summary.
+Every workflow artifact upload deletes existing artifacts with the exact same artifact name immediately before uploading the new artifact. Dynamic matrix artifact names are passed through the cleanup step environment after GitHub has rendered the expression, so the cleanup only targets that final name and never other artifact names.
 
-The report workflows also try to remove older artifacts with the same report name before uploading a new one. Reports remain primarily visible in the GitHub Step Summary; artifacts are supplemental and are retained for one day only.
+The workflow `.github/workflows/cleanup-artifacts.yml` remains active as an additional safety net. It runs daily and on demand to inspect all GitHub Actions artifacts, group them by name, keep only the newest artifact per name, delete older artifacts, and write a cleanup summary to the GitHub Step Summary.
+
+The long-term retention goal is that each artifact name keeps only the latest artifact. Reports remain primarily visible in the GitHub Step Summary; report artifacts are supplemental, best-effort uploads with one-day retention, and may be skipped by GitHub when artifact quota is exhausted without failing an otherwise successful check.

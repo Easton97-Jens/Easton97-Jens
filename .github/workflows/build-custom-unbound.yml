@@ -13,6 +13,7 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: read
+  actions: write
 
 jobs:
   build-custom-unbound:
@@ -86,6 +87,49 @@ jobs:
             --tls-provider "${{ matrix.tls_provider }}" \
             --keep-workdir
 
+      - name: Delete previous artifact with same name
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_NAME: custom-unbound-${{ matrix.tls_provider }}-${{ github.run_id }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const artifactName = process.env.ARTIFACT_NAME;
+
+            if (!artifactName) {
+              core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
+              return;
+            }
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              {
+                owner,
+                repo,
+                name: artifactName,
+                per_page: 100,
+              }
+            );
+
+            let deleted = 0;
+            for (const artifact of artifacts) {
+              try {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                deleted++;
+              } catch (error) {
+                core.warning(`Failed to delete artifact ${artifact.id} (${artifact.name}): ${error.message}`);
+              }
+            }
+
+            core.info(`Deleted ${deleted} existing artifact(s) named ${artifactName}.`);
+
       - name: Upload build artifacts and logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -97,3 +141,4 @@ jobs:
             .work/custom-unbound/${{ matrix.tls_provider }}/checkouts/unbound/config.log
             .deps/backups
           if-no-files-found: warn
+          retention-days: 1

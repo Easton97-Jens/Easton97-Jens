@@ -19,6 +19,7 @@ on:
         
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -396,6 +397,49 @@ jobs:
         run: |
           echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
           ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
+
+      - name: Delete previous artifact with same name
+        if: failure() || env.UPLOAD_CI_DEBUG == '1'
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_NAME: nginx-${{ matrix.variant }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const artifactName = process.env.ARTIFACT_NAME;
+
+            if (!artifactName) {
+              core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
+              return;
+            }
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              {
+                owner,
+                repo,
+                name: artifactName,
+                per_page: 100,
+              }
+            );
+
+            let deleted = 0;
+            for (const artifact of artifacts) {
+              try {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                deleted++;
+              } catch (error) {
+                core.warning(`Failed to delete artifact ${artifact.id} (${artifact.name}): ${error.message}`);
+              }
+            }
+
+            core.info(`Deleted ${deleted} existing artifact(s) named ${artifactName}.`);
 
       - name: "Artifact: CI-Debug-Dateien (kleine Text-/Log-Dateien)"
         if: failure() || env.UPLOAD_CI_DEBUG == '1'
