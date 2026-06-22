@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
@@ -35,9 +36,9 @@ class CheckNginxPatchesTests(unittest.TestCase):
         self.assertEqual(parsed.entries[1].cves, set())
         self.assertEqual(parsed.entries[-1].cves, set())
 
-    def test_cve_context_does_not_override_technical_category(self):
+    def test_cve_context_uses_security_category_for_sorted_sections(self):
         entry = mod.Entry(name="ssl_fix", line=1, state="active", raw="ssl_fix", cves={"CVE-2026-3256"})
-        self.assertEqual(mod.categorize(entry), "SSL / TLS")
+        self.assertEqual(mod.categorize(entry), "Security / CVE")
         proxy = mod.Entry(name="proxy_host_port_vars", line=2, state="active", raw="proxy_host_port_vars")
         self.assertEqual(mod.categorize(proxy), "Proxy")
         disabled = mod.Entry(name="proxy_host_port_vars", line=3, state="disabled", raw="#proxy_host_port_vars", cves={"CVE-2026-3256"})
@@ -97,8 +98,8 @@ class CheckNginxPatchesTests(unittest.TestCase):
             conf = Path(directory) / "nginx-patches.conf"
             conf.write_text("# header\n\nresolver_hosts\nCVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n", encoding="utf-8")
             rendered = mod.render_sorted_config(mod.parse_patch_conf(conf))
-        self.assertLess(rendered.index("ssl_fix"), rendered.index("resolver_hosts"))
-        self.assertIn("CVE-2026-3256\nssl_fix", rendered)
+        self.assertIn("# Security / CVE\n# CVE-2026-3256\nssl_fix", rendered)
+        self.assertIn("# Resolver / DNS\nresolver_hosts", rendered)
         self.assertIn("# Optional deaktivierte Patches:\n#disabled_patch\n", rendered)
 
     def test_patch_report_is_gitignored(self):
@@ -113,6 +114,38 @@ class CheckNginxPatchesTests(unittest.TestCase):
             conf.write_text(first, encoding="utf-8")
             second = mod.render_sorted_config(mod.parse_patch_conf(conf))
         self.assertEqual(first, second)
+
+    def test_category_headings_are_rendered_and_not_counted_as_patches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("# SSL / TLS\nssl_cert_cb_yield\n# Resolver / DNS\nresolver_hosts\n", encoding="utf-8")
+            parsed = mod.parse_patch_conf(conf)
+            rendered = mod.render_sorted_config(parsed)
+        self.assertEqual([entry.name for entry in parsed.entries], ["ssl_cert_cb_yield", "resolver_hosts"])
+        self.assertIn("# SSL / TLS\nssl_cert_cb_yield", rendered)
+        self.assertIn("# Resolver / DNS\nresolver_hosts", rendered)
+
+    def test_commented_cve_is_recognized_as_cve_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("# CVE-2026-9256\nbalancer_pool_max_retry\n", encoding="utf-8")
+            entries = mod.parse_patch_conf(conf).entries
+        self.assertEqual(entries[0].cves, {"CVE-2026-9256"})
+
+    def test_write_syncs_legacy_patch_config_copy(self):
+        old_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "deps").mkdir()
+            (root / ".deps").mkdir()
+            (root / "deps/nginx-patches.conf").write_text("# Optional deaktivierte Patches:\n#resolver_hosts\n", encoding="utf-8")
+            (root / ".deps/nginx-patches.conf").write_text("stale\n", encoding="utf-8")
+            try:
+                os.chdir(root)
+                self.assertEqual(mod.main(["--write"]), 0)
+            finally:
+                os.chdir(old_cwd)
+            self.assertEqual((root / "deps/nginx-patches.conf").read_text(encoding="utf-8"), (root / ".deps/nginx-patches.conf").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

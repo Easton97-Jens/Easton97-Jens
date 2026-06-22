@@ -19,11 +19,11 @@ LOCK_RE = re.compile(
 CONF_RE = re.compile(r"^\s*nginx\s+(?P<url>\S+)(?P<rest>.*)$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 CATEGORY_ORDER = [
-    "Security / CVE",
     "SSL / TLS",
     "Resolver / DNS",
     "Proxy",
     "Stream",
+    "Security / CVE",
     "Upstream / Balancer",
     "Process / Thread Pool",
     "Core / Nginx",
@@ -31,16 +31,16 @@ CATEGORY_ORDER = [
     "Optional / Disabled",
 ]
 CATEGORY_PATTERNS = [
-    ("Security / CVE", re.compile(r"\b(security|cve|vulnerab)\b", re.I)),
     ("SSL / TLS", re.compile(r"\b(ssl|tls|quic|cert|sess|client_hello)\b|(?:^|[_-])(ssl|tls|quic)(?:[_-]|$)", re.I)),
     ("Resolver / DNS", re.compile(r"\b(resolver|dns|hosts)\b", re.I)),
-    ("Proxy", re.compile(r"\bproxy\b|(?:^|[_-])proxy(?:[_-]|$)", re.I)),
     ("Stream", re.compile(r"\bstream\b|(?:^|[_-])stream(?:[_-]|$)", re.I)),
+    ("Proxy", re.compile(r"\bproxy\b|(?:^|[_-])proxy(?:[_-]|$)", re.I)),
     ("Upstream / Balancer", re.compile(r"\b(upstream|balancer)\b", re.I)),
-    ("Process / Thread Pool", re.compile(r"\b(process|thread|thread_pool|daemon|proc|reuseport|worker)\b", re.I)),
-    ("Core / Nginx", re.compile(r"\b(core|nginx|cycle|pool|hash|log|pcre|win32|http2|error|socket|uri|cache|posted)\b", re.I)),
+    ("Process / Thread Pool", re.compile(r"\b(process|thread_pool|proc)(?:\b|[_-])", re.I)),
+    ("Core / Nginx", re.compile(r"\b(core|nginx|cycle|pool|hash|log|pcre|win32|http2|error|socket|uri|cache|posted|daemon|reuseport|single_process|init)\b", re.I)),
 ]
 OPTIONAL_HEADER = "# Optional deaktivierte Patches:"
+CATEGORY_HEADERS = set(CATEGORY_ORDER) - {"Optional / Disabled"}
 
 
 @dataclass
@@ -110,6 +110,12 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
         is_comment = stripped.startswith("#")
         body = stripped[1:].strip() if is_comment else stripped
         cves = extract_cves(body)
+        if is_comment and body in CATEGORY_HEADERS:
+            seen_entry_or_cve = True
+            pending_cves = set()
+            optional_context = False
+            context = []
+            continue
         if cves and (body.upper().startswith("CVE-") or not is_patch_token(body)):
             seen_entry_or_cve = True
             pending_cves = cves
@@ -161,6 +167,8 @@ def categorize(entry: Entry) -> str:
     haystack = " ".join([entry.name, entry.comment])
     if entry.state != "active":
         return "Optional / Disabled"
+    if entry.cves:
+        return "Security / CVE"
     for category, pattern in CATEGORY_PATTERNS:
         if pattern.search(haystack) or pattern.search(haystack.replace("_", " ")):
             return category
@@ -173,26 +181,48 @@ def sorted_entries(entries: list[Entry]) -> list[Entry]:
     return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), e.name.lower(), e.line))
 
 
+def normalized_header_lines(header: list[str]) -> list[str]:
+    result: list[str] = []
+    for line in header:
+        if line.lstrip().startswith("#") and line.lstrip()[1:].startswith("  patch"):
+            result.append("#" + line.lstrip()[2:])
+        else:
+            result.append(line)
+    while result and not result[-1].strip():
+        result.pop()
+    return result
+
+
 def render_sorted_config(parsed: ParsedConfig) -> str:
-    header = list(parsed.header)
-    while header and not header[-1].strip():
-        header.pop()
+    header = normalized_header_lines(parsed.header)
     active = [entry for entry in parsed.entries if entry.state == "active"]
     disabled = [entry for entry in parsed.entries if entry.state != "active"]
+    grouped: dict[str, list[Entry]] = {category: [] for category in CATEGORY_ORDER}
+    for entry in sorted_entries(active):
+        grouped.setdefault(entry.category, []).append(entry)
     lines: list[str] = []
     lines.extend(header)
     if lines:
-        lines.extend(["", ""])
-    sorted_active = sorted_entries(active)
-    for index, entry in enumerate(sorted_active):
-        if entry.cves:
-            if lines and lines[-1].strip():
-                lines.append("")
-            lines.extend(sorted(entry.cves))
-        lines.append(entry.name)
-        next_entry = sorted_active[index + 1] if index + 1 < len(sorted_active) else None
-        if entry.cves and next_entry and not next_entry.cves:
+        lines.append("")
+    for category in CATEGORY_ORDER:
+        if category in {"Optional / Disabled", "Unknown"}:
+            continue
+        entries = grouped.get(category, [])
+        if not entries:
+            continue
+        if lines and lines[-1].strip():
             lines.append("")
+        lines.append(f"# {category}")
+        for entry in entries:
+            for cve in sorted(entry.cves):
+                lines.append(f"# {cve}")
+            lines.append(entry.name)
+    unknown_entries = grouped.get("Unknown", [])
+    if unknown_entries:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.append("# Unknown")
+        lines.extend(entry.name for entry in unknown_entries)
     if disabled:
         if lines and lines[-1].strip():
             lines.append("")
