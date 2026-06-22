@@ -42,6 +42,50 @@ CATEGORY_PATTERNS = [
 OPTIONAL_HEADER = "# Optional deaktivierte Patches:"
 CATEGORY_HEADERS = set(CATEGORY_ORDER) - {"Optional / Disabled"}
 
+SUBGROUPS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
+    "SSL / TLS": [
+        ("TLS transport / QUIC", ("initialize_quic_transport_id_variable",)),
+        ("TLS callbacks / Lua yield", ("proxy_ssl_verify_cb_yield", "quic_ssl_lua_yield", "ssl_cert_cb_yield", "ssl_client_hello_cb_yield", "ssl_sess_cb_yield")),
+        ("Stream SSL", ("stream_ssl_preread_no_skip",)),
+        ("Upstream SSL cleanup", ("upstream_ssl_session_cleanup",)),
+    ],
+    "Resolver / DNS": [
+        ("Resolver config parsing", ("resolver_conf_parsing",)),
+        ("Resolver host handling", ("resolver_hosts", "safe_resolver_ipv6_option")),
+    ],
+    "Proxy": [
+        ("HTTP proxy variables", ("proxy_host_port_vars",)),
+    ],
+    "Stream": [
+        ("Stream balancer", ("stream_balancer_export",)),
+        ("Stream proxy routing", ("stream_proxy_get_next_upstream_tries",)),
+        ("Stream proxy protocol", ("stream_proxy_protocol_v2",)),
+        ("Stream timeout handling", ("stream_proxy_timeout_fields",)),
+    ],
+    "Security / CVE": [
+        ("CVE patches", ("balancer_pool_max_retry",)),
+    ],
+    "Upstream / Balancer": [
+        ("Balancer behavior", ("balancer_status_code",)),
+        ("Upstream pipelining / timeouts", ("upstream_pipelining", "upstream_timeout_fields")),
+    ],
+    "Process / Thread Pool": [
+        ("Process lifecycle", ("proc_exit_handler", "single_process_graceful_exit")),
+    ],
+    "Core / Nginx": [
+        ("Cache / daemon lifecycle", ("cache_manager_exit", "daemon_destroy_pool")),
+        ("Event loop / posted events", ("delayed_posted_events", "http2_subreq_error_wakeup")),
+        ("Init / cycle cleanup", ("init_cycle_pool_release",)),
+        ("Error handling / logging", ("intercept_error_log", "log_escape_non_ascii")),
+        ("PCRE / regex config", ("pcre_conf_opt",)),
+        ("Sockets / file descriptors", ("reuseport_close_unused_fds", "socket_cloexec")),
+        ("Safety / overflow", ("hash_overflow",)),
+        ("Platform compatibility", ("win32_max_err_str",)),
+    ],
+}
+SUBGROUP_BY_PATCH = {patch: (category, subgroup, index) for category, groups in SUBGROUPS.items() for index, (subgroup, patches) in enumerate(groups) for patch in patches}
+SUBGROUP_HEADERS = {subgroup for groups in SUBGROUPS.values() for subgroup, _patches in groups} | {"Other"}
+
 
 @dataclass
 class Entry:
@@ -110,7 +154,7 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
         is_comment = stripped.startswith("#")
         body = stripped[1:].strip() if is_comment else stripped
         cves = extract_cves(body)
-        if is_comment and body in CATEGORY_HEADERS:
+        if is_comment and body in CATEGORY_HEADERS | SUBGROUP_HEADERS:
             seen_entry_or_cve = True
             pending_cves = set()
             optional_context = False
@@ -127,6 +171,9 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
             pending_cves = set()
             optional_context = True
             context = []
+            continue
+        if is_comment and not seen_entry_or_cve:
+            header.append(raw)
             continue
         token = body.split()[0] if body else ""
         if is_comment and not is_patch_token(body) and not re.match(r"^[A-Za-z0-9_.+/-]+\s+#", body):
@@ -175,10 +222,18 @@ def categorize(entry: Entry) -> str:
     return "Unknown"
 
 
+def subgroup_for(entry: Entry) -> str:
+    return SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))[1]
+
+
+def subgroup_index(entry: Entry) -> int:
+    return SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))[2]
+
+
 def sorted_entries(entries: list[Entry]) -> list[Entry]:
     for entry in entries:
         entry.category = categorize(entry)
-    return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), e.name.lower(), e.line))
+    return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), subgroup_index(e), e.name.lower(), e.line))
 
 
 def normalized_header_lines(header: list[str]) -> list[str]:
@@ -213,7 +268,17 @@ def render_sorted_config(parsed: ParsedConfig) -> str:
         if lines and lines[-1].strip():
             lines.append("")
         lines.append(f"# {category}")
+        current_subgroup: str | None = None
         for entry in entries:
+            subgroup = subgroup_for(entry)
+            if subgroup != current_subgroup:
+                if current_subgroup is not None and lines and lines[-1].strip():
+                    lines.append("")
+                if category == "Security / CVE" and entry.cves:
+                    current_subgroup = subgroup
+                else:
+                    lines.append(f"# {subgroup}")
+                    current_subgroup = subgroup
             for cve in sorted(entry.cves):
                 lines.append(f"# {cve}")
             lines.append(entry.name)
@@ -364,14 +429,14 @@ def markdown_escape(value: str) -> str:
 
 
 def table_for(entries: list[Entry], include_source: bool = False) -> list[str]:
-    headers = ["Status", "Patchname", "Kategorie", "CVE-ID"]
+    headers = ["Status", "Patchname", "Kategorie", "Untergruppe", "CVE-ID"]
     if include_source:
         headers.append("Quelle / Fundort")
     headers.append("Kommentar")
     lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
     for entry in entries:
         comment = entry.comment if entry.comment else "-"
-        values = [entry.status, f"`{markdown_escape(entry.name)}`", entry.category, ", ".join(sorted(entry.cves)) or "-"]
+        values = [entry.status, f"`{markdown_escape(entry.name)}`", entry.category, subgroup_for(entry), ", ".join(sorted(entry.cves)) or "-"]
         if include_source:
             values.append(markdown_escape(entry.source))
         values.append(markdown_escape(comment))
@@ -427,7 +492,7 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
         elif entry.state == "active":
             exists, source = upstream_patch_exists(entry.name, nginx_version, token)
             entry.source = source
-            if not exists:
+            if not exists and not source.startswith("upstream check failed"):
                 missing_active += 1
         else:
             entry.source = f"disabled in config line {entry.line}"
@@ -437,7 +502,9 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
             entry.status = "Optional"
         elif entry.state == "disabled":
             entry.status = "Disabled"
-        elif entry.source.startswith("upstream skipped") or entry.source.startswith("upstream check failed"):
+        elif entry.source.startswith("upstream check failed"):
+            entry.status = "Unknown"
+        elif entry.source.startswith("upstream skipped"):
             entry.status = "Missing"
         elif entry.state == "active" and "api.github.com" not in entry.source and not local:
             entry.status = "Missing"

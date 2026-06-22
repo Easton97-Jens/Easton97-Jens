@@ -99,7 +99,7 @@ class CheckNginxPatchesTests(unittest.TestCase):
             conf.write_text("# header\n\nresolver_hosts\nCVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n", encoding="utf-8")
             rendered = mod.render_sorted_config(mod.parse_patch_conf(conf))
         self.assertIn("# Security / CVE\n# CVE-2026-3256\nssl_fix", rendered)
-        self.assertIn("# Resolver / DNS\nresolver_hosts", rendered)
+        self.assertIn("# Resolver / DNS\n# Resolver host handling\nresolver_hosts", rendered)
         self.assertIn("# Optional deaktivierte Patches:\n#disabled_patch\n", rendered)
 
     def test_patch_report_is_gitignored(self):
@@ -122,8 +122,8 @@ class CheckNginxPatchesTests(unittest.TestCase):
             parsed = mod.parse_patch_conf(conf)
             rendered = mod.render_sorted_config(parsed)
         self.assertEqual([entry.name for entry in parsed.entries], ["ssl_cert_cb_yield", "resolver_hosts"])
-        self.assertIn("# SSL / TLS\nssl_cert_cb_yield", rendered)
-        self.assertIn("# Resolver / DNS\nresolver_hosts", rendered)
+        self.assertIn("# SSL / TLS\n# TLS callbacks / Lua yield\nssl_cert_cb_yield", rendered)
+        self.assertIn("# Resolver / DNS\n# Resolver host handling\nresolver_hosts", rendered)
 
     def test_commented_cve_is_recognized_as_cve_context(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -146,6 +146,25 @@ class CheckNginxPatchesTests(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
             self.assertEqual((root / "deps/nginx-patches.conf").read_text(encoding="utf-8"), (root / ".deps/nginx-patches.conf").read_text(encoding="utf-8"))
+
+    def test_check_sort_detects_missing_subgroup_headings(self):
+        old_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "deps").mkdir()
+            (root / "deps/nginx-patches.conf").write_text("# Resolver / DNS\nresolver_hosts\n", encoding="utf-8")
+            (root / "resolver_hosts.patch").write_text("patch content\n", encoding="utf-8")
+            try:
+                os.chdir(root)
+                self.assertEqual(mod.main(["--check-sort", "--report", "report.md"]), 1)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_report_contains_category_and_subgroup_columns(self):
+        entry = mod.Entry(name="resolver_hosts", line=1, state="active", raw="resolver_hosts", status="OK", category="Resolver / DNS")
+        report = mod.build_report([entry], mod.NginxInfo(version="1.31.2"), {"active patches": 1, "optional/disabled patches": 0, "CVE patches": 0, "missing patches": 0, "unknown categories": 0, "duplicate entries": 0}, [])
+        self.assertIn("| Status | Patchname | Kategorie | Untergruppe | CVE-ID | Kommentar |", report)
+        self.assertIn("| OK | `resolver_hosts` | Resolver / DNS | Resolver host handling | - | - |", report)
 
 
 if __name__ == "__main__":
