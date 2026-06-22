@@ -92,7 +92,7 @@ jobs:
         continue-on-error: true
         uses: actions/github-script@v9
         env:
-          ARTIFACT_NAME: custom-unbound-${{ matrix.tls_provider }}-${{ github.run_id }}
+          ARTIFACT_NAME: custom-unbound-${{ matrix.tls_provider }}
         with:
           github-token: ${{ github.token }}
           script: |
@@ -100,14 +100,24 @@ jobs:
             const artifactName = process.env.ARTIFACT_NAME;
             const errors = [];
             const deletedIds = new Set();
-            let deletedOldGlobal = 0;
-            let deletedSameName = 0;
+            let deletedSameGroup = 0;
+            let deletedOldGroups = 0;
+            let deletedEmergency = 0;
+
+            function artifactGroupName(name) {
+              return name
+                .replace(/-\d{8,}$/u, '')
+                .replace(/-\d{6,}-\d+$/u, '')
+                .replace(/-run-\d+$/u, '')
+                .replace(/-attempt-\d+$/u, '');
+            }
 
             if (!artifactName) {
               core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
               return;
             }
 
+            const uploadGroupName = artifactGroupName(artifactName);
             let artifacts = [];
             try {
               artifacts = await github.paginate(
@@ -117,18 +127,21 @@ jobs:
             } catch (error) {
               core.warning(`Failed to list artifacts: ${error.message}`);
               core.info('Found artifacts: 0');
-              core.info('Deleted old artifacts globally: 0');
-              core.info(`Deleted artifacts named ${artifactName}: 0`);
+              core.info('Logical groups: 0');
+              core.info(`Deleted artifacts in upload group ${uploadGroupName}: 0`);
+              core.info('Deleted older artifacts from other groups: 0');
+              core.info('Deleted artifacts by emergency limit: 0');
               core.info('Errors encountered: 1');
               return;
             }
 
-            const byName = new Map();
+            const byGroup = new Map();
             for (const artifact of artifacts) {
-              if (!byName.has(artifact.name)) {
-                byName.set(artifact.name, []);
+              const groupName = artifactGroupName(artifact.name);
+              if (!byGroup.has(groupName)) {
+                byGroup.set(groupName, []);
               }
-              byName.get(artifact.name).push(artifact);
+              byGroup.get(groupName).push(artifact);
             }
 
             async function deleteArtifact(artifact, reason) {
@@ -142,34 +155,51 @@ jobs:
                   artifact_id: artifact.id,
                 });
                 deletedIds.add(artifact.id);
-                core.info(`Deleted artifact #${artifact.id} (${artifact.name}) from ${artifact.created_at}: ${reason}`);
+                core.info(`Deleted artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}) from ${artifact.created_at}: ${reason}`);
                 return true;
               } catch (error) {
-                const message = `Failed to delete artifact #${artifact.id} (${artifact.name}): ${error.message}`;
+                const message = `Failed to delete artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}): ${error.message}`;
                 errors.push(message);
                 core.warning(message);
                 return false;
               }
             }
 
-            for (const group of byName.values()) {
+            const uploadGroup = byGroup.get(uploadGroupName) || [];
+            uploadGroup.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of uploadGroup) {
+              if (await deleteArtifact(artifact, 'same logical group as current upload')) {
+                deletedSameGroup++;
+              }
+            }
+
+            for (const [groupName, group] of byGroup.entries()) {
+              if (groupName === uploadGroupName) {
+                continue;
+              }
               group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
               for (const artifact of group.slice(1)) {
-                if (await deleteArtifact(artifact, 'older duplicate artifact name')) {
-                  deletedOldGlobal++;
+                if (await deleteArtifact(artifact, 'older artifact in logical group')) {
+                  deletedOldGroups++;
                 }
               }
             }
 
-            for (const artifact of artifacts.filter((item) => item.name === artifactName)) {
-              if (await deleteArtifact(artifact, 'same name as current upload')) {
-                deletedSameName++;
+            const remainingArtifacts = artifacts
+              .filter((artifact) => !deletedIds.has(artifact.id))
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of remainingArtifacts.slice(20)) {
+              if (await deleteArtifact(artifact, 'emergency limit: keep newest 20 artifacts overall')) {
+                deletedEmergency++;
               }
             }
 
             core.info(`Found artifacts: ${artifacts.length}`);
-            core.info(`Deleted old artifacts globally: ${deletedOldGlobal}`);
-            core.info(`Deleted artifacts named ${artifactName}: ${deletedSameName}`);
+            core.info(`Logical groups: ${byGroup.size}`);
+            core.info(`Upload artifact group: ${uploadGroupName}`);
+            core.info(`Deleted artifacts in upload group ${uploadGroupName}: ${deletedSameGroup}`);
+            core.info(`Deleted older artifacts from other groups: ${deletedOldGroups}`);
+            core.info(`Deleted artifacts by emergency limit: ${deletedEmergency}`);
             core.info(`Errors encountered: ${errors.length}`);
             if (errors.length > 0) {
               core.warning(`Artifact cleanup finished with ${errors.length} error(s).`);
@@ -180,7 +210,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: custom-unbound-${{ matrix.tls_provider }}-${{ github.run_id }}
+          name: custom-unbound-${{ matrix.tls_provider }}
           path: |
             .work/custom-unbound/${{ matrix.tls_provider }}/build
             .work/custom-unbound/${{ matrix.tls_provider }}/install
