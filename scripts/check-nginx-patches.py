@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Check the local OpenResty/nginx patch list and write a Markdown report."""
+"""Check and optionally sort the local OpenResty/nginx patch list."""
 from __future__ import annotations
 
 import argparse
 import json
 import os
 import re
-import sys
-import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
+ALLOWED_NGINX_REPO = "https://github.com/nginx/nginx.git"
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
 PATCH_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+/-]*(?:\.patch)?")
-NGINX_LOCK_RE = re.compile(r"^\s*git\s+nginx\s+(?P<url>\S+)\s+commit\s+(?P<commit>[0-9a-fA-F]{7,40})(?P<rest>.*)$")
-NGINX_CONF_RE = re.compile(r"^\s*nginx\s+(?P<url>\S+)(?P<rest>.*)$")
+LOCK_RE = re.compile(
+    r"^\s*git\s+nginx\s+(?P<url>\S+)\s+commit\s+(?P<commit>[0-9a-fA-F]{7,40})(?P<rest>.*)$"
+)
+CONF_RE = re.compile(r"^\s*nginx\s+(?P<url>\S+)(?P<rest>.*)$")
+SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 CATEGORY_ORDER = [
     "Security / CVE",
     "SSL / TLS",
@@ -26,30 +27,41 @@ CATEGORY_ORDER = [
     "Upstream / Balancer",
     "Process / Thread Pool",
     "Core / Nginx",
-    "Optional / Disabled",
     "Unknown",
+    "Optional / Disabled",
 ]
 CATEGORY_PATTERNS = [
     ("SSL / TLS", re.compile(r"\b(ssl|tls|quic|cert|sess|client_hello)\b|(?:^|[_-])(ssl|tls|quic)(?:[_-]|$)", re.I)),
     ("Resolver / DNS", re.compile(r"\b(resolver|dns|hosts)\b", re.I)),
     ("Proxy", re.compile(r"\bproxy\b|(?:^|[_-])proxy(?:[_-]|$)", re.I)),
-    ("Stream", re.compile(r"\sstream\b|(?:^|[_-])stream(?:[_-]|$)", re.I)),
+    ("Stream", re.compile(r"\bstream\b|(?:^|[_-])stream(?:[_-]|$)", re.I)),
     ("Upstream / Balancer", re.compile(r"\b(upstream|balancer)\b", re.I)),
     ("Process / Thread Pool", re.compile(r"\b(process|thread|thread_pool|daemon|proc|reuseport|worker)\b", re.I)),
-    ("Core / Nginx", re.compile(r"\b(core|nginx|cycle|pool|hash|log|pcre|win32|http2|error|socket|uri)\b", re.I)),
+    ("Core / Nginx", re.compile(r"\b(core|nginx|cycle|pool|hash|log|pcre|win32|http2|error|socket|uri|cache|posted)\b", re.I)),
 ]
+OPTIONAL_HEADER = "# Optional deaktivierte Patches:"
+
 
 @dataclass
 class Entry:
     name: str
     line: int
-    state: str  # active, optional, disabled
+    state: str
+    raw: str
     comment: str = ""
     context: list[str] = field(default_factory=list)
     cves: set[str] = field(default_factory=set)
     source: str = ""
     status: str = ""
     category: str = "Unknown"
+
+
+@dataclass
+class ParsedConfig:
+    path: Path
+    header: list[str]
+    entries: list[Entry]
+
 
 @dataclass
 class NginxInfo:
@@ -59,6 +71,7 @@ class NginxInfo:
     ref: str = "unknown"
     version: str = "unknown"
     version_source: str = "unknown"
+    error: str = ""
 
 
 def normalize_patch_name(token: str) -> str:
@@ -66,167 +79,260 @@ def normalize_patch_name(token: str) -> str:
     token = Path(token).name
     if token.endswith(".patch"):
         token = token[:-6]
-    m = re.match(r"nginx-[0-9][0-9.]*-(.+)$", token)
-    return m.group(1) if m else token
+    match = re.match(r"nginx-[0-9][0-9.]*-(.+)$", token)
+    return match.group(1) if match else token
 
 
 def extract_cves(text: str) -> set[str]:
-    return {m.upper() for m in CVE_RE.findall(text or "")}
+    return {match.upper() for match in CVE_RE.findall(text or "")}
 
 
-def parse_patch_conf(path: Path) -> list[Entry]:
+def is_patch_token(text: str) -> bool:
+    return bool(PATCH_TOKEN_RE.fullmatch(text.strip()))
+
+
+def parse_patch_conf(path: Path) -> ParsedConfig:
     if not path.exists():
         raise FileNotFoundError(f"patch config not found: {path}")
+    header: list[str] = []
     entries: list[Entry] = []
     context: list[str] = []
-    optional_context = False
     pending_cves: set[str] = set()
+    optional_context = False
+    seen_entry_or_cve = False
     for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         stripped = raw.strip()
         if not stripped:
+            if not seen_entry_or_cve:
+                header.append(raw)
             continue
         is_comment = stripped.startswith("#")
         body = stripped[1:].strip() if is_comment else stripped
         cves = extract_cves(body)
-        if cves and (body.upper().startswith("CVE-") or not PATCH_TOKEN_RE.fullmatch(body)):
+        if cves and (body.upper().startswith("CVE-") or not is_patch_token(body)):
+            seen_entry_or_cve = True
             pending_cves = cves
-            context.append(body)
+            optional_context = False
+            context = [body]
             continue
-        if is_comment and not PATCH_TOKEN_RE.fullmatch(body) and ("optional" in body.lower() or "deaktiv" in body.lower() or "disabled" in body.lower()):
+        if is_comment and not is_patch_token(body) and ("optional" in body.lower() or "deaktiv" in body.lower() or "disabled" in body.lower()):
+            seen_entry_or_cve = True
             optional_context = True
-            context.append(body)
+            context = [body]
             continue
         token = body.split()[0] if body else ""
-        # Commented patch entries are expected to be a single token plus an optional inline comment.
-        # Skip shell snippets and prose such as: # patch -p1 <...
-        if is_comment and not PATCH_TOKEN_RE.fullmatch(body) and not re.match(r"^[A-Za-z0-9_.+/-]+\s+#", body):
-            if body:
+        if is_comment and not is_patch_token(body) and not re.match(r"^[A-Za-z0-9_.+/-]+\s+#", body):
+            if not seen_entry_or_cve:
+                header.append(raw)
+            else:
+                pending_cves = set()
+                optional_context = False
+                context = [body]
+            continue
+        if not is_patch_token(token) or token.upper().startswith("CVE-"):
+            if not seen_entry_or_cve:
+                header.append(raw)
+            else:
                 context.append(body)
             continue
-        if not PATCH_TOKEN_RE.fullmatch(token) or token.upper().startswith("CVE-"):
-            if is_comment and body:
-                context.append(body)
-            continue
+        seen_entry_or_cve = True
         name = normalize_patch_name(token)
         state = "active"
         if is_comment:
-            state = "optional" if optional_context or "optional" in body.lower() else "disabled"
-        entry_cves = set(pending_cves) | extract_cves(body) | extract_cves(name) | extract_cves(" ".join(context[-3:]))
-        entries.append(Entry(name=name, line=lineno, state=state, comment=body[len(token):].strip(), context=context[-3:].copy(), cves=entry_cves))
-        # Keep CVE context for the following patch group until another comment/context changes it.
-    return entries
+            state = "optional" if optional_context else "disabled"
+        entries.append(
+            Entry(
+                name=name,
+                line=lineno,
+                state=state,
+                raw=raw,
+                comment=body[len(token):].strip(),
+                context=context.copy(),
+                cves=set(pending_cves) | extract_cves(body) | extract_cves(name) | extract_cves(" ".join(context)),
+            )
+        )
+    return ParsedConfig(path=path, header=header, entries=entries)
 
 
-def find_local_patch(name: str, root: Path) -> Path | None:
-    candidates = {name, f"{name}.patch"}
-    for path in root.rglob("*.patch"):
-        if ".git" in path.parts:
-            continue
-        stem = normalize_patch_name(path.name)
-        if path.name in candidates or stem == name:
-            return path
-    return None
+def categorize(entry: Entry) -> str:
+    haystack = " ".join([entry.name, entry.comment, *entry.context])
+    if entry.state != "active":
+        return "Optional / Disabled"
+    if entry.cves:
+        return "Security / CVE"
+    for category, pattern in CATEGORY_PATTERNS:
+        if pattern.search(haystack) or pattern.search(haystack.replace("_", " ")):
+            return category
+    return "Unknown"
 
 
-def fetch_url(url: str, token: str | None = None, timeout: int = 30) -> str:
+def sorted_entries(entries: list[Entry]) -> list[Entry]:
+    for entry in entries:
+        entry.category = categorize(entry)
+    return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), sorted(e.cves), e.name.lower(), e.line))
+
+
+def render_sorted_config(parsed: ParsedConfig) -> str:
+    header = list(parsed.header)
+    while header and not header[-1].strip():
+        header.pop()
+    active = [entry for entry in parsed.entries if entry.state == "active"]
+    disabled = [entry for entry in parsed.entries if entry.state != "active"]
+    lines: list[str] = []
+    lines.extend(header)
+    if lines:
+        lines.extend(["", ""])
+    last_cves: tuple[str, ...] = ()
+    for entry in sorted_entries(active):
+        cves = tuple(sorted(entry.cves)) if entry.category == "Security / CVE" else ()
+        if cves != last_cves:
+            if lines and lines[-1].strip():
+                lines.append("")
+            lines.extend(cves)
+            last_cves = cves
+        lines.append(entry.name)
+    if disabled:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.append(OPTIONAL_HEADER)
+        for entry in sorted(disabled, key=lambda e: e.name.lower()):
+            lines.append(f"#{entry.name}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def resolve_patch_config(root: Path, requested: Path) -> tuple[Path, list[str]]:
+    canonical = requested if requested.is_absolute() else root / requested
+    legacy = root / ".deps/nginx-patches.conf"
+    warnings: list[str] = []
+    if not canonical.exists():
+        raise FileNotFoundError(f"canonical patch config not found: {canonical.relative_to(root)}")
+    if legacy.exists():
+        if canonical.read_text(encoding="utf-8") != legacy.read_text(encoding="utf-8"):
+            warnings.append(".deps/nginx-patches.conf differs from canonical deps/nginx-patches.conf; run --write to sync both files")
+        else:
+            warnings.append("deps/nginx-patches.conf is canonical; .deps/nginx-patches.conf is kept in sync for existing build workflows")
+    return canonical, warnings
+
+
+def fetch_url(url: str, token: str | None = None, timeout: int = 20) -> str:
     headers = {"User-Agent": "nginx-patch-check", "Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = resp.read()
-    return data.decode("utf-8", errors="replace")
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read().decode("utf-8", errors="replace")
 
 
 def upstream_patch_exists(name: str, version: str, token: str | None) -> tuple[bool, str]:
     if version == "unknown":
         return False, "upstream skipped: unknown nginx version"
-    url = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/{version}?ref=master"
+    safe_version = re.sub(r"[^0-9.]", "", version)
+    if safe_version != version:
+        return False, f"upstream skipped: unsafe nginx version {version!r}"
+    url = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/{safe_version}?ref=master"
     try:
-        payload = json.loads(fetch_url(url, token))
-    except Exception as exc:
+        payload = json.loads(fetch_url(url, token=token))
+    except (OSError, TimeoutError, json.JSONDecodeError) as exc:
         return False, f"upstream check failed: {exc}"
-    prefix = f"nginx-{version}-"
     names = {normalize_patch_name(item.get("name", "")) for item in payload if item.get("name", "").endswith(".patch")}
     return name in names, url
 
 
+def validate_nginx_source(info: NginxInfo) -> NginxInfo:
+    if info.repo != ALLOWED_NGINX_REPO:
+        info.error = f"unsupported nginx repo URL: {info.repo}"
+        return info
+    if not SHA_RE.fullmatch(info.commit):
+        info.error = f"invalid nginx commit SHA: {info.commit}"
+        return info
+    return info
+
+
 def parse_nginx_dep(root: Path) -> NginxInfo:
-    lock = root / "deps.lock"
+    for dep_file in (root / "deps.lock", root / ".deps/deps.lock"):
+        if dep_file.exists():
+            for line in dep_file.read_text(encoding="utf-8").splitlines():
+                match = LOCK_RE.match(line.replace("\t", " "))
+                if match:
+                    ref = re.search(r"from:(\S+)", match.group("rest"))
+                    info = NginxInfo(
+                        source=str(dep_file.relative_to(root)),
+                        repo=match.group("url"),
+                        commit=match.group("commit"),
+                        ref=ref.group(1) if ref else "unknown",
+                    )
+                    return validate_nginx_source(info)
     conf = root / "deps.conf"
-    info = NginxInfo()
-    if lock.exists():
-        for line in lock.read_text(encoding="utf-8").splitlines():
-            m = NGINX_LOCK_RE.match(line)
-            if m:
-                info.source, info.repo, info.commit = "deps.lock", m.group("url"), m.group("commit")
-                ref = re.search(r"from:(\S+)", m.group("rest"))
-                info.ref = ref.group(1) if ref else "unknown"
-                return info
     if conf.exists():
         for line in conf.read_text(encoding="utf-8").splitlines():
-            m = NGINX_CONF_RE.match(line)
-            if m:
-                info.source, info.repo = "deps.conf", m.group("url")
-                rest = m.group("rest")
-                ref = re.search(r"(?:tag|branch):([^\s]+)", rest)
-                info.ref = ref.group(1) if ref else "unknown"
-                info.commit = info.ref
-                return info
-    return info
+            match = CONF_RE.match(line)
+            if match:
+                ref = re.search(r"(?:tag|branch):([^\s]+)", match.group("rest"))
+                return NginxInfo(
+                    source="deps.conf",
+                    repo=match.group("url"),
+                    commit="unknown",
+                    ref=ref.group(1) if ref else "unknown",
+                    error="deps.lock not found; cannot safely derive nginx.h from a pinned commit SHA",
+                )
+    return NginxInfo(error="nginx dependency not found")
 
 
 def find_nginx_h(root: Path) -> Path | None:
-    for p in root.rglob("src/core/nginx.h"):
-        if ".git" not in p.parts:
-            return p
+    for path in root.rglob("src/core/nginx.h"):
+        if ".git" not in path.parts:
+            return path
     return None
 
 
+def parse_nginx_version(header_text: str) -> str:
+    version_match = re.search(r'#define\s+NGINX_VERSION\s+"([^"]+)"', header_text)
+    if version_match:
+        return version_match.group(1)
+    numeric_match = re.search(r"#define\s+nginx_version\s+(\d+)", header_text)
+    if numeric_match:
+        value = int(numeric_match.group(1))
+        return f"{value // 1_000_000}.{value % 1_000_000 // 1_000}.{value % 1_000}"
+    return "unknown"
+
+
 def detect_nginx_version(root: Path, info: NginxInfo) -> NginxInfo:
-    text = None
-    local = find_nginx_h(root)
-    if local:
-        text = local.read_text(encoding="utf-8", errors="replace")
-        info.version_source = str(local.relative_to(root))
-    elif info.commit != "unknown":
-        ref = info.commit
-        url = f"https://raw.githubusercontent.com/nginx/nginx/{ref}/src/core/nginx.h"
-        try:
-            text = fetch_url(url)
-            info.version_source = url
-        except Exception as exc:
-            info.version_source = f"failed to fetch nginx.h: {exc}"
-    if text:
-        m = re.search(r'#define\s+NGINX_VERSION\s+"([^"]+)"', text)
-        if m:
-            info.version = m.group(1)
-        else:
-            n = re.search(r"#define\s+nginx_version\s+(\d+)", text)
-            if n:
-                v = n.group(1).zfill(7)
-                info.version = f"{int(v[:-6])}.{int(v[-6:-3])}.{int(v[-3:])}"
-    return info
+    local_header = find_nginx_h(root)
+    if local_header:
+        info.version = parse_nginx_version(local_header.read_text(encoding="utf-8", errors="replace"))
+        info.version_source = str(local_header.relative_to(root))
+        return info
+    if info.error:
+        info.version_source = info.error
+        return info
+    safe = validate_nginx_source(info)
+    if safe.error:
+        safe.version_source = safe.error
+        return safe
+    url = f"https://raw.githubusercontent.com/nginx/nginx/{safe.commit}/src/core/nginx.h"
+    try:
+        safe.version = parse_nginx_version(fetch_url(url, timeout=20))
+        safe.version_source = url
+    except (OSError, TimeoutError) as exc:
+        safe.version_source = f"failed to fetch nginx.h from allowed upstream: {exc}"
+    return safe
 
 
-def categorize(entry: Entry) -> str:
-    hay = " ".join([entry.name, entry.comment, *entry.context])
-    if entry.state in {"optional", "disabled"}:
-        return "Optional / Disabled"
-    if entry.cves:
-        return "Security / CVE"
-    for category, pattern in CATEGORY_PATTERNS:
-        if pattern.search(hay.replace("_", " ")) or pattern.search(hay):
-            return category
-    return "Unknown"
+def find_local_patch(name: str, root: Path) -> Path | None:
+    for path in root.rglob("*.patch"):
+        if ".git" in path.parts:
+            continue
+        if normalize_patch_name(path.name) == name:
+            return path
+    return None
 
 
-def markdown_escape(s: str) -> str:
-    return (s or "").replace("|", "\\|").replace("\n", " ")
+def markdown_escape(value: str) -> str:
+    return (value or "").replace("|", "\\|").replace("\n", " ")
 
 
-def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int]) -> str:
-    rows = sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category) if e.category in CATEGORY_ORDER else 99, e.name, e.line))
+def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int], warnings: list[str]) -> str:
+    rows = sorted_entries(entries)
     lines = [
         "# Nginx/OpenResty Patch Check Report", "",
         "## NGINX dependency", "",
@@ -235,83 +341,119 @@ def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int])
         f"- NGINX ref/from: `{info.ref}`",
         f"- erkannte NGINX_VERSION: `{info.version}`",
         f"- Quelle: `{info.source}`",
-        f"- Version source: `{info.version_source}`", "",
-        "## Summary", "",
+        f"- Version source: `{info.version_source}`",
     ]
-    for k, v in summary.items():
-        lines.append(f"- {k}: `{v}`")
-    lines += ["", "## Patch overview", "", "| Status | Patchname | Kategorie | CVE-ID | Quelle / Fundort | Kommentar |", "| --- | --- | --- | --- | --- | --- |"]
-    for e in rows:
-        lines.append(f"| {e.status} | `{markdown_escape(e.name)}` | {e.category} | {', '.join(sorted(e.cves)) or '-'} | {markdown_escape(e.source)} | {markdown_escape(e.comment or '; '.join(e.context))} |")
-    lines.append("")
-    return "\n".join(lines)
+    if info.error:
+        lines.append(f"- Dependency warning: `{info.error}`")
+    if warnings:
+        lines.extend(["", "## Warnings", ""])
+        lines.extend(f"- {warning}" for warning in warnings)
+    lines.extend(["", "## Summary", ""])
+    lines.extend(f"- {key}: `{value}`" for key, value in summary.items())
+    lines.extend(["", "## Patch overview", "", "| Status | Patchname | Kategorie | CVE-ID | Quelle / Fundort | Kommentar |", "| --- | --- | --- | --- | --- | --- |"])
+    for entry in rows:
+        comment = entry.comment or "; ".join(entry.context)
+        lines.append(
+            f"| {entry.status} | `{markdown_escape(entry.name)}` | {entry.category} | "
+            f"{', '.join(sorted(entry.cves)) or '-'} | {markdown_escape(entry.source)} | {markdown_escape(comment)} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | None) -> tuple[dict[str, int], int]:
+    counts: dict[str, int] = {}
+    for entry in entries:
+        counts[entry.name] = counts.get(entry.name, 0) + 1
+    local_patches_exist = any(path for path in root.rglob("*.patch") if ".git" not in path.parts)
+    missing_active = 0
+    cve_unrecognized = 0
+    for entry in entries:
+        entry.category = categorize(entry)
+        local = find_local_patch(entry.name, root) if local_patches_exist else None
+        if local:
+            entry.source = str(local.relative_to(root))
+            entry.cves |= extract_cves(local.read_text(encoding="utf-8", errors="replace"))
+        elif entry.state == "active":
+            exists, source = upstream_patch_exists(entry.name, nginx_version, token)
+            entry.source = source
+            if not exists:
+                missing_active += 1
+        else:
+            entry.source = f"disabled in config line {entry.line}"
+        if counts[entry.name] > 1:
+            entry.status = "Duplicate"
+        elif entry.state == "optional":
+            entry.status = "Optional"
+        elif entry.state == "disabled":
+            entry.status = "Disabled"
+        elif entry.source.startswith("upstream skipped") or entry.source.startswith("upstream check failed"):
+            entry.status = "Missing"
+        elif entry.state == "active" and "api.github.com" not in entry.source and not local:
+            entry.status = "Missing"
+        else:
+            entry.status = "OK"
+        if entry.state == "active" and entry.category == "Security / CVE" and not entry.cves:
+            cve_unrecognized += 1
+    summary = {
+        "active patches": sum(1 for entry in entries if entry.state == "active"),
+        "optional/disabled patches": sum(1 for entry in entries if entry.state != "active"),
+        "CVE patches": sum(1 for entry in entries if entry.cves),
+        "missing patches": missing_active,
+        "unknown categories": sum(1 for entry in entries if entry.category == "Unknown"),
+        "duplicate entries": sum(1 for entry in entries if counts[entry.name] > 1),
+    }
+    return summary, missing_active + cve_unrecognized
+
+
+def sync_legacy_if_present(root: Path, rendered: str) -> None:
+    legacy = root / ".deps/nginx-patches.conf"
+    if legacy.exists():
+        legacy.write_text(rendered, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--patch-conf", default="deps/nginx-patches.conf")
-    ap.add_argument("--report", default="patch-report.md")
-    ap.add_argument("--write", action="store_true", help="reserved for future non-default sorted rewrite mode")
-    args = ap.parse_args(argv)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--patch-conf", default="deps/nginx-patches.conf")
+    parser.add_argument("--report", default="patch-report.md")
+    parser.add_argument("--write", action="store_true", help="sort and rewrite the canonical patch config, syncing .deps copy when present")
+    parser.add_argument("--check-sort", action="store_true", help="fail if the patch config is not sorted")
+    args = parser.parse_args(argv)
+
     root = Path.cwd()
-    patch_conf = root / args.patch_conf
-    if not patch_conf.exists() and (root / ".deps/nginx-patches.conf").exists():
-        patch_conf = root / ".deps/nginx-patches.conf"
-    entries = parse_patch_conf(patch_conf)
+    patch_conf, warnings = resolve_patch_config(root, Path(args.patch_conf))
+    parsed = parse_patch_conf(patch_conf)
+    rendered = render_sorted_config(parsed)
+    current_text = patch_conf.read_text(encoding="utf-8")
+    sync_fail = int(any("differs from canonical" in warning for warning in warnings))
+    sort_fail = 0
+    if args.write:
+        patch_conf.write_text(rendered, encoding="utf-8")
+        sync_legacy_if_present(root, rendered)
+        parsed = parse_patch_conf(patch_conf)
+        current_text = rendered
+        warnings = ["deps/nginx-patches.conf is canonical; .deps/nginx-patches.conf was synced when present"]
+        sync_fail = 0
+    if args.check_sort and current_text != rendered:
+        print("ERROR: deps/nginx-patches.conf is not sorted. Run: python3 scripts/check-nginx-patches.py --write", flush=True)
+        sort_fail = 1
+
     info = detect_nginx_version(root, parse_nginx_dep(root))
-    counts: dict[str, int] = {}
-    for e in entries:
-        counts[e.name] = counts.get(e.name, 0) + 1
-    has_any_local_patches = any(p for p in root.rglob("*.patch") if ".git" not in p.parts)
-    token = os.environ.get("GITHUB_TOKEN")
-    active_missing = 0
-    cve_bad = 0
-    for e in entries:
-        e.category = categorize(e)
-        duplicate = counts[e.name] > 1
-        local = find_local_patch(e.name, root) if has_any_local_patches else None
-        if local:
-            e.source = str(local.relative_to(root))
-            content_cves = extract_cves(local.read_text(encoding="utf-8", errors="replace"))
-            e.cves |= content_cves
-        elif e.state == "active":
-            ok, source = upstream_patch_exists(e.name, info.version, token)
-            e.source = source
-            if not ok:
-                active_missing += 1
-        else:
-            e.source = f"{patch_conf.relative_to(root)}:{e.line}"
-        if e.state == "active" and e.category == "Security / CVE" and not e.cves:
-            cve_bad += 1
-        if duplicate:
-            e.status = "Duplicate"
-        elif e.state == "optional":
-            e.status = "Optional"
-        elif e.state == "disabled":
-            e.status = "Disabled"
-        elif not local and e.source.startswith("upstream check failed") or e.source.startswith("upstream skipped"):
-            e.status = "Missing"
-        elif e.state == "active" and not local and "api.github.com" not in e.source:
-            e.status = "Missing"
-        else:
-            e.status = "OK"
-    summary = {
-        "active patches": sum(1 for e in entries if e.state == "active"),
-        "optional/disabled patches": sum(1 for e in entries if e.state != "active"),
-        "CVE patches": sum(1 for e in entries if e.cves),
-        "missing patches": active_missing,
-        "unknown categories": sum(1 for e in entries if e.category == "Unknown"),
-        "duplicate entries": sum(1 for e in entries if counts[e.name] > 1),
-    }
-    report = build_report(entries, info, summary)
+    summary, validation_failures = analyze(parsed.entries, root, info.version, os.environ.get("GITHUB_TOKEN"))
+    report = build_report(parsed.entries, info, summary, warnings)
     Path(args.report).write_text(report, encoding="utf-8")
     print("Nginx/OpenResty patch check summary")
-    for k, v in summary.items():
-        print(f"{k}: {v}")
-    gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if gh_summary:
-        Path(gh_summary).write_text(report, encoding="utf-8")
-    return 1 if active_missing or cve_bad else 0
+    for key, value in summary.items():
+        print(f"{key}: {value}")
+    if warnings:
+        for warning in warnings:
+            print(f"WARNING: {warning}")
+    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if step_summary:
+        Path(step_summary).write_text(report, encoding="utf-8")
+    if sync_fail:
+        print("ERROR: .deps/nginx-patches.conf differs from canonical deps/nginx-patches.conf. Run: python3 scripts/check-nginx-patches.py --write", flush=True)
+    return 1 if validation_failures or sort_fail or sync_fail else 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

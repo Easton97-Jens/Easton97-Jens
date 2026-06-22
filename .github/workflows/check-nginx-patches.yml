@@ -6,6 +6,7 @@ on:
     - cron: '23 4 * * 1'
   pull_request:
   push:
+    branches: [ main ]
     paths:
       - 'deps/nginx-patches.conf'
       - '.deps/nginx-patches.conf'
@@ -18,6 +19,11 @@ on:
 permissions:
   contents: read
   issues: write
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check-nginx-patches:
@@ -26,10 +32,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.x'
 
@@ -37,11 +43,11 @@ jobs:
         id: patch-check
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-nginx-patches.py --report patch-report.md
+        run: python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
 
       - name: Upload patch report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nginx-patch-report
           path: patch-report.md
@@ -49,7 +55,7 @@ jobs:
 
       - name: Create or update failure issue
         if: failure() && github.event_name != 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ github.token }}
           script: |

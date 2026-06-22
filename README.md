@@ -4,18 +4,21 @@
 
 This repository contains a GitHub Actions workflow at `.github/workflows/check-nginx-patches.yml` that validates the Nginx/OpenResty patch list.
 
-The check runs on demand, weekly, on pull requests, and on pushes that touch the patch configuration, patch files, dependency metadata, workflow, or checker script.
+`deps/nginx-patches.conf` is the canonical patch list. The tracked `.deps/nginx-patches.conf` copy is kept in sync only for existing build workflows that still read from `.deps`.
+
+The check runs on demand, weekly, on pull requests, and on pushes to `main` that touch the patch configuration, patch files, dependency metadata, workflow, or checker script.
 
 The checker script is `scripts/check-nginx-patches.py`. By default it:
 
-- reads `deps/nginx-patches.conf` and falls back to `.deps/nginx-patches.conf` when needed;
+- reads `deps/nginx-patches.conf` as the canonical source and warns if the tracked `.deps` copy differs;
 - distinguishes active entries from commented optional/disabled entries;
-- detects CVE IDs from nearby comments, patch names, and local patch contents;
-- detects the pinned NGINX dependency from `deps.lock`, or `deps.conf` when no lock file exists;
-- derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx ref/commit;
+- detects CVE IDs from section comments, patch names, and local patch contents;
+- detects the pinned NGINX dependency from `deps.lock` or `.deps/deps.lock`, with `deps.conf` used only as a metadata fallback;
+- only fetches `src/core/nginx.h` from the allow-listed `https://github.com/nginx/nginx.git` dependency and a strictly validated hex commit SHA;
+- derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx commit;
 - verifies active patches locally first, then against OpenResty's upstream patch directory when no local patch file is present;
 - reports missing, duplicated, optional, disabled, unknown, and categorized patch entries;
-- writes a Markdown report to `patch-report.md` without rewriting `deps/nginx-patches.conf`.
+- writes a Markdown report to `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
 
 Run it locally with:
 
@@ -23,6 +26,18 @@ Run it locally with:
 python3 scripts/check-nginx-patches.py --report patch-report.md
 ```
 
-The `--write` flag is reserved for an explicit future rewrite/sort mode. The default mode is check-only and never modifies the patch configuration.
+To verify that the canonical patch list is already sorted exactly as CI expects:
 
-In GitHub Actions, `patch-report.md` is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing or CVE patch entries cannot be recognized. On non-PR failures, the workflow creates or updates a single open issue titled `Nginx patch check failed`.
+```sh
+python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
+```
+
+To sort the canonical patch list and sync the tracked `.deps` copy when present:
+
+```sh
+python3 scripts/check-nginx-patches.py --write --report patch-report.md
+```
+
+The sort keeps technical/header comments at the top, keeps CVE groups together, sorts active patches by category and name, and keeps optional/disabled patch entries at the end under `# Optional deaktivierte Patches:`.
+
+In GitHub Actions, `patch-report.md` is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing, CVE patch entries cannot be recognized, or `deps/nginx-patches.conf` is not sorted. On non-PR failures only, the workflow creates or updates a single open issue titled `Nginx patch check failed`.
