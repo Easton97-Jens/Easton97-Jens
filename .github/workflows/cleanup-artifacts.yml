@@ -1,0 +1,81 @@
+name: Cleanup old artifacts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  cleanup-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep only latest artifact per name
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+
+            const byName = new Map();
+            for (const artifact of artifacts) {
+              if (!byName.has(artifact.name)) {
+                byName.set(artifact.name, []);
+              }
+              byName.get(artifact.name).push(artifact);
+            }
+
+            const kept = [];
+            const deleted = [];
+            const errors = [];
+
+            for (const [name, group] of byName.entries()) {
+              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+              const latest = group[0];
+              kept.push(`${name}: kept #${latest.id} from ${latest.created_at}`);
+
+              for (const artifact of group.slice(1)) {
+                try {
+                  await github.rest.actions.deleteArtifact({
+                    owner,
+                    repo,
+                    artifact_id: artifact.id,
+                  });
+                  deleted.push(`${name}: deleted #${artifact.id} from ${artifact.created_at}`);
+                } catch (error) {
+                  errors.push(`${name}: failed to delete #${artifact.id}: ${error.message}`);
+                }
+              }
+            }
+
+            const summary = [];
+            summary.push('# Artifact cleanup');
+            summary.push('');
+            summary.push(`Found artifacts: ${artifacts.length}`);
+            summary.push(`Kept artifacts: ${kept.length}`);
+            summary.push(`Deleted artifacts: ${deleted.length}`);
+            summary.push(`Errors: ${errors.length}`);
+            summary.push('');
+            summary.push('## Kept');
+            summary.push(kept.length ? kept.map((item) => `- ${item}`).join('\n') : '- none');
+            summary.push('');
+            summary.push('## Deleted');
+            summary.push(deleted.length ? deleted.map((item) => `- ${item}`).join('\n') : '- none');
+            summary.push('');
+            summary.push('## Errors');
+            summary.push(errors.length ? errors.map((item) => `- ${item}`).join('\n') : '- none');
+            summary.push('');
+
+            await core.summary.addRaw(summary.join('\n')).write();
+
+            if (errors.length > 0) {
+              core.setFailed(`Failed to delete ${errors.length} artifact(s).`);
+            }

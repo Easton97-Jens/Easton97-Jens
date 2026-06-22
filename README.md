@@ -1,0 +1,72 @@
+# Repository maintenance checks
+
+## Nginx/OpenResty patch check
+
+This repository contains a GitHub Actions workflow at `.github/workflows/check-nginx-patches.yml` that validates the Nginx/OpenResty patch list.
+
+`deps/nginx-patches.conf` is the canonical patch list. The tracked `.deps/nginx-patches.conf` copy is kept in sync only for existing build workflows that still read from `.deps`.
+
+The check runs on demand, weekly, on pull requests, and on pushes to `main` that touch the patch configuration, patch files, dependency metadata, workflow, or checker script.
+
+The checker script is `scripts/check-nginx-patches.py`. By default it:
+
+- reads `deps/nginx-patches.conf` as the canonical source and warns if the tracked `.deps` copy differs;
+- distinguishes active entries from commented optional/disabled entries;
+- detects CVE IDs from section comments, patch names, and local patch contents;
+- detects the pinned NGINX dependency from `deps.lock` or `.deps/deps.lock`, with `deps.conf` used only as a metadata fallback;
+- only fetches `src/core/nginx.h` from the allow-listed `https://github.com/nginx/nginx.git` dependency and a strictly validated hex commit SHA;
+- derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx commit;
+- verifies active patches locally first, then against OpenResty's upstream patch directory when no local patch file is present;
+- reports missing, duplicated, optional, disabled, unknown, and categorized patch entries;
+- writes a local Markdown report to ignored `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
+
+Run it locally with:
+
+```sh
+python3 scripts/check-nginx-patches.py --report patch-report.md
+```
+
+To verify that the canonical patch list is already sorted exactly as CI expects:
+
+```sh
+python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
+```
+
+To sort the canonical patch list and sync the tracked `.deps` copy when present:
+
+```sh
+python3 scripts/check-nginx-patches.py --write --report patch-report.md
+```
+
+The sort keeps technical/header comments at the top, keeps CVE groups together, sorts active patches by category and name, and keeps optional/disabled patch entries at the end under `# Optional deaktivierte Patches:`.
+
+`patch-report.md` is intentionally gitignored and should not be committed. In GitHub Actions, it is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing, CVE patch entries cannot be recognized, or `deps/nginx-patches.conf` is not sorted. On non-PR failures only, the workflow creates or updates a single open issue titled `Nginx patch check failed`.
+
+## GitHub Actions version check
+
+The workflow `.github/workflows/check-actions-versions.yml` validates external `uses:` entries in `.github/workflows/*.yml` and `.github/workflows/*.yaml`.
+
+The checker script is `scripts/check-github-actions-versions.py`. It ignores local actions (`./...`) and Docker actions (`docker://...`), reports SHA-pinned actions without treating them as outdated, queries GitHub releases first and tags as fallback, and writes an ignored Markdown report to `actions-version-report.md`.
+
+Run it locally with:
+
+```sh
+python3 scripts/check-github-actions-versions.py --report actions-version-report.md --allow-outdated
+```
+
+Dependabot is configured in `.github/dependabot.yml` to check GitHub Actions weekly with up to 10 open pull requests.
+
+CI reports are written primarily to the GitHub Step Summary so they remain visible even when artifact storage is full. Report artifacts are best-effort only, use one-day retention, and may be skipped by GitHub when artifact quota is exhausted without failing an otherwise successful check.
+
+
+## Dependency Review availability
+
+GitHub's Dependency Review action requires Dependency Graph support. Private repositories also need GitHub Code Security / GitHub Advanced Security for `actions/dependency-review-action` to run. If those features are unavailable, `.github/workflows/dependency-review.yml` skips the Dependency Review step and writes the reason to the GitHub Step Summary instead of blocking pull requests.
+
+Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHub Code Security / GitHub Advanced Security to run Dependency Review in private repositories. Dependabot and the custom `check-actions-versions` workflow are independent of Dependency Review and continue to run when Dependency Review is skipped.
+
+## Artifact cleanup
+
+The workflow `.github/workflows/cleanup-artifacts.yml` runs daily and on demand to delete old GitHub Actions artifacts. It groups artifacts by name, keeps only the newest artifact per name, and writes a cleanup summary to the GitHub Step Summary.
+
+The report workflows also try to remove older artifacts with the same report name before uploading a new one. Reports remain primarily visible in the GitHub Step Summary; artifacts are supplemental and are retained for one day only.
