@@ -19,4 +19,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Dependency review
+        if: github.event.repository.visibility == 'public' || vars.ENABLE_DEPENDENCY_REVIEW == 'true'
         uses: actions/dependency-review-action@v5
+
+      - name: Dependency review skipped
+        if: github.event.repository.visibility != 'public' && vars.ENABLE_DEPENDENCY_REVIEW != 'true'
+        run: |
+          echo "## Dependency Review skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Dependency Review skipped because this repository does not have Dependency Graph / GitHub Advanced Security enabled." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Set the repository variable ENABLE_DEPENDENCY_REVIEW=true after enabling the required GitHub security features to run dependency-review-action on private repositories." >> "$GITHUB_STEP_SUMMARY"

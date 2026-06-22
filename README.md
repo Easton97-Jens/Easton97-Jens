@@ -57,3 +57,10 @@ python3 scripts/check-github-actions-versions.py --report actions-version-report
 Dependabot is configured in `.github/dependabot.yml` to check GitHub Actions weekly with up to 10 open pull requests.
 
 CI reports are written primarily to the GitHub Step Summary so they remain visible even when artifact storage is full. Report artifacts are best-effort only, use one-day retention, and may be skipped by GitHub when artifact quota is exhausted without failing an otherwise successful check.
+
+
+## Dependency Review availability
+
+GitHub's Dependency Review action requires Dependency Graph support. Private repositories also need GitHub Advanced Security / Code Security features enabled. If those features are unavailable, `.github/workflows/dependency-review.yml` skips the Dependency Review step and writes the reason to the GitHub Step Summary instead of blocking pull requests.
+
+Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling the required GitHub security features to run Dependency Review in private repositories. The custom `check-actions-versions` workflow is independent of Dependency Review and continues to check GitHub Actions versions even when Dependency Review is skipped.
