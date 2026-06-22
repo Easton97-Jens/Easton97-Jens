@@ -55,7 +55,7 @@ jobs:
             echo "patch-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Delete previous artifact with same name
+      - name: Cleanup artifacts before upload
         if: always()
         continue-on-error: true
         uses: actions/github-script@v9
@@ -66,37 +66,82 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const artifactName = process.env.ARTIFACT_NAME;
+            const errors = [];
+            const deletedIds = new Set();
+            let deletedOldGlobal = 0;
+            let deletedSameName = 0;
 
             if (!artifactName) {
               core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
               return;
             }
 
-            const artifacts = await github.paginate(
-              github.rest.actions.listArtifactsForRepo,
-              {
-                owner,
-                repo,
-                name: artifactName,
-                per_page: 100,
-              }
-            );
+            let artifacts = [];
+            try {
+              artifacts = await github.paginate(
+                github.rest.actions.listArtifactsForRepo,
+                { owner, repo, per_page: 100 }
+              );
+            } catch (error) {
+              core.warning(`Failed to list artifacts: ${error.message}`);
+              core.info('Found artifacts: 0');
+              core.info('Deleted old artifacts globally: 0');
+              core.info(`Deleted artifacts named ${artifactName}: 0`);
+              core.info('Errors encountered: 1');
+              return;
+            }
 
-            let deleted = 0;
+            const byName = new Map();
             for (const artifact of artifacts) {
+              if (!byName.has(artifact.name)) {
+                byName.set(artifact.name, []);
+              }
+              byName.get(artifact.name).push(artifact);
+            }
+
+            async function deleteArtifact(artifact, reason) {
+              if (deletedIds.has(artifact.id)) {
+                return true;
+              }
               try {
                 await github.rest.actions.deleteArtifact({
                   owner,
                   repo,
                   artifact_id: artifact.id,
                 });
-                deleted++;
+                deletedIds.add(artifact.id);
+                core.info(`Deleted artifact #${artifact.id} (${artifact.name}) from ${artifact.created_at}: ${reason}`);
+                return true;
               } catch (error) {
-                core.warning(`Failed to delete artifact ${artifact.id} (${artifact.name}): ${error.message}`);
+                const message = `Failed to delete artifact #${artifact.id} (${artifact.name}): ${error.message}`;
+                errors.push(message);
+                core.warning(message);
+                return false;
               }
             }
 
-            core.info(`Deleted ${deleted} existing artifact(s) named ${artifactName}.`);
+            for (const group of byName.values()) {
+              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+              for (const artifact of group.slice(1)) {
+                if (await deleteArtifact(artifact, 'older duplicate artifact name')) {
+                  deletedOldGlobal++;
+                }
+              }
+            }
+
+            for (const artifact of artifacts.filter((item) => item.name === artifactName)) {
+              if (await deleteArtifact(artifact, 'same name as current upload')) {
+                deletedSameName++;
+              }
+            }
+
+            core.info(`Found artifacts: ${artifacts.length}`);
+            core.info(`Deleted old artifacts globally: ${deletedOldGlobal}`);
+            core.info(`Deleted artifacts named ${artifactName}: ${deletedSameName}`);
+            core.info(`Errors encountered: ${errors.length}`);
+            if (errors.length > 0) {
+              core.warning(`Artifact cleanup finished with ${errors.length} error(s).`);
+            }
 
       - name: Upload patch report
         if: always()
