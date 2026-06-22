@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-06-20 20:02:08 UTC_
+_Automatisch erzeugt: 2026-06-22 09:00:43 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -71,10 +71,10 @@ _Automatisch erzeugt: 2026-06-20 20:02:08 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `dded8007d843a64f29bf42aa076600ad3b067f19`
-- 🏷️ Local describe: `v1.31.1.1-8-gdded800`
+- 🔢 Local HEAD: `ef42e5ac1f4238c9c1b652c4861402ea695be575`
+- 🏷️ Local describe: `v1.31.1.1-9-gef42e5a`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `dded8007d843a64f29bf42aa076600ad3b067f19`
+- ☁️ Remote HEAD: `ef42e5ac1f4238c9c1b652c4861402ea695be575`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.31.1.1` (Commit `7a494b66293629b09ea6374d2bd150c403e9022b`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -731,10 +731,10 @@ _Automatisch erzeugt: 2026-06-20 20:02:08 UTC_
 
 - 🌐 URL: `https://github.com/zmartzone/lua-resty-openidc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-openidc`
-- 🔢 Local HEAD: `4555cb89e27ef99c66c24b4424b5cf2fa1f93420`
-- 🏷️ Local describe: `v1.8.0-33-g4555cb8`
+- 🔢 Local HEAD: `cdc7c7a0125b117dd683e58d9485d7d4d12bc2ba`
+- 🏷️ Local describe: `v1.8.0-36-gcdc7c7a`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `4555cb89e27ef99c66c24b4424b5cf2fa1f93420`
+- ☁️ Remote HEAD: `cdc7c7a0125b117dd683e58d9485d7d4d12bc2ba`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.8.0` (Commit `4702769443c2c39be3014bd23242e1abec02dee1`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-06-20 20:02:08 UTC_
 - 🔢 Local HEAD: `11b7b6ea3b65a584e1d31408ed1bdb139465cffd`
 - 🏷️ Local describe: `openssl-4.0.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1eaf29ef6c49ff5c98430c143acf79b7e4d3630e`
+- ☁️ Remote HEAD: `b593fb151eb7373cb85f352e86bcb7225f9850d9`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -774,7 +774,7 @@ _Automatisch erzeugt: 2026-06-20 20:02:08 UTC_
 - 🔢 Local HEAD: `6f246af4cd1de8cee8c62d76139bcda299c1aa00`
 - 🏷️ Local describe: `v5.0.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `752b301bca7c0c72d57fa4f89d2d3b2e8d92f6ee`
+- ☁️ Remote HEAD: `0b4e4ea1f8e54eb1b43ae879be7c11919b4fb23c`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.0.0` (Commit `6f246af4cd1de8cee8c62d76139bcda299c1aa00`)
 - 📌 Tag-Status: **Up to date**
