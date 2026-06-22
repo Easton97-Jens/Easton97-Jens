@@ -20,52 +20,82 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
 
+            function artifactGroupName(name) {
+              return name
+                .replace(/-\d{8,}$/u, '')
+                .replace(/-\d{6,}-\d+$/u, '')
+                .replace(/-run-\d+$/u, '')
+                .replace(/-attempt-\d+$/u, '');
+            }
+
             const artifacts = await github.paginate(
               github.rest.actions.listArtifactsForRepo,
               { owner, repo, per_page: 100 }
             );
 
-            const byName = new Map();
+            const byGroup = new Map();
             for (const artifact of artifacts) {
-              if (!byName.has(artifact.name)) {
-                byName.set(artifact.name, []);
+              const groupName = artifactGroupName(artifact.name);
+              if (!byGroup.has(groupName)) {
+                byGroup.set(groupName, []);
               }
-              byName.get(artifact.name).push(artifact);
+              byGroup.get(groupName).push(artifact);
             }
 
-            const kept = [];
             const deleted = [];
             const errors = [];
+            const deletedIds = new Set();
 
-            for (const [name, group] of byName.entries()) {
-              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-              const latest = group[0];
-              kept.push(`${name}: kept #${latest.id} from ${latest.created_at}`);
-
-              for (const artifact of group.slice(1)) {
-                try {
-                  await github.rest.actions.deleteArtifact({
-                    owner,
-                    repo,
-                    artifact_id: artifact.id,
-                  });
-                  deleted.push(`${name}: deleted #${artifact.id} from ${artifact.created_at}`);
-                } catch (error) {
-                  errors.push(`${name}: failed to delete #${artifact.id}: ${error.message}`);
-                }
+            async function deleteArtifact(artifact, groupName, reason) {
+              if (deletedIds.has(artifact.id)) {
+                return false;
+              }
+              try {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                deletedIds.add(artifact.id);
+                deleted.push(`${artifact.name} (group ${groupName}): deleted #${artifact.id} from ${artifact.created_at}; ${reason}`);
+                return true;
+              } catch (error) {
+                errors.push(`${artifact.name} (group ${groupName}): failed to delete #${artifact.id}: ${error.message}`);
+                return false;
               }
             }
+
+            for (const [groupName, group] of byGroup.entries()) {
+              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+              for (const artifact of group.slice(1)) {
+                await deleteArtifact(artifact, groupName, 'older artifact in logical group');
+              }
+            }
+
+            const remainingArtifacts = artifacts
+              .filter((artifact) => !deletedIds.has(artifact.id))
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of remainingArtifacts.slice(20)) {
+              const groupName = artifactGroupName(artifact.name);
+              await deleteArtifact(artifact, groupName, 'emergency limit: keep newest 20 artifacts overall');
+            }
+
+            const finalKept = artifacts
+              .filter((artifact) => !deletedIds.has(artifact.id))
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+              .map((artifact) => `${artifact.name} (group ${artifactGroupName(artifact.name)}): kept #${artifact.id} from ${artifact.created_at}`);
 
             const summary = [];
             summary.push('# Artifact cleanup');
             summary.push('');
             summary.push(`Found artifacts: ${artifacts.length}`);
-            summary.push(`Kept artifacts: ${kept.length}`);
+            summary.push(`Logical groups: ${byGroup.size}`);
+            summary.push(`Kept artifacts: ${finalKept.length}`);
             summary.push(`Deleted artifacts: ${deleted.length}`);
             summary.push(`Errors: ${errors.length}`);
             summary.push('');
             summary.push('## Kept');
-            summary.push(kept.length ? kept.map((item) => `- ${item}`).join('\n') : '- none');
+            summary.push(finalKept.length ? finalKept.map((item) => `- ${item}`).join('\n') : '- none');
             summary.push('');
             summary.push('## Deleted');
             summary.push(deleted.length ? deleted.map((item) => `- ${item}`).join('\n') : '- none');
