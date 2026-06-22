@@ -31,6 +31,7 @@ CATEGORY_ORDER = [
     "Optional / Disabled",
 ]
 CATEGORY_PATTERNS = [
+    ("Security / CVE", re.compile(r"\b(security|cve|vulnerab)\b", re.I)),
     ("SSL / TLS", re.compile(r"\b(ssl|tls|quic|cert|sess|client_hello)\b|(?:^|[_-])(ssl|tls|quic)(?:[_-]|$)", re.I)),
     ("Resolver / DNS", re.compile(r"\b(resolver|dns|hosts)\b", re.I)),
     ("Proxy", re.compile(r"\bproxy\b|(?:^|[_-])proxy(?:[_-]|$)", re.I)),
@@ -117,8 +118,9 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
             continue
         if is_comment and not is_patch_token(body) and ("optional" in body.lower() or "deaktiv" in body.lower() or "disabled" in body.lower()):
             seen_entry_or_cve = True
+            pending_cves = set()
             optional_context = True
-            context = [body]
+            context = []
             continue
         token = body.split()[0] if body else ""
         if is_comment and not is_patch_token(body) and not re.match(r"^[A-Za-z0-9_.+/-]+\s+#", body):
@@ -148,18 +150,17 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
                 raw=raw,
                 comment=body[len(token):].strip(),
                 context=context.copy(),
-                cves=set(pending_cves) | extract_cves(body) | extract_cves(name) | extract_cves(" ".join(context)),
+                cves=set(pending_cves) | extract_cves(body) | extract_cves(name),
             )
         )
+        pending_cves = set()
     return ParsedConfig(path=path, header=header, entries=entries)
 
 
 def categorize(entry: Entry) -> str:
-    haystack = " ".join([entry.name, entry.comment, *entry.context])
+    haystack = " ".join([entry.name, entry.comment])
     if entry.state != "active":
         return "Optional / Disabled"
-    if entry.cves:
-        return "Security / CVE"
     for category, pattern in CATEGORY_PATTERNS:
         if pattern.search(haystack) or pattern.search(haystack.replace("_", " ")):
             return category
@@ -169,7 +170,7 @@ def categorize(entry: Entry) -> str:
 def sorted_entries(entries: list[Entry]) -> list[Entry]:
     for entry in entries:
         entry.category = categorize(entry)
-    return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), sorted(e.cves), e.name.lower(), e.line))
+    return sorted(entries, key=lambda e: (CATEGORY_ORDER.index(e.category), e.name.lower(), e.line))
 
 
 def render_sorted_config(parsed: ParsedConfig) -> str:
@@ -182,15 +183,16 @@ def render_sorted_config(parsed: ParsedConfig) -> str:
     lines.extend(header)
     if lines:
         lines.extend(["", ""])
-    last_cves: tuple[str, ...] = ()
-    for entry in sorted_entries(active):
-        cves = tuple(sorted(entry.cves)) if entry.category == "Security / CVE" else ()
-        if cves != last_cves:
+    sorted_active = sorted_entries(active)
+    for index, entry in enumerate(sorted_active):
+        if entry.cves:
             if lines and lines[-1].strip():
                 lines.append("")
-            lines.extend(cves)
-            last_cves = cves
+            lines.extend(sorted(entry.cves))
         lines.append(entry.name)
+        next_entry = sorted_active[index + 1] if index + 1 < len(sorted_active) else None
+        if entry.cves and next_entry and not next_entry.cves:
+            lines.append("")
     if disabled:
         if lines and lines[-1].strip():
             lines.append("")
@@ -331,11 +333,31 @@ def markdown_escape(value: str) -> str:
     return (value or "").replace("|", "\\|").replace("\n", " ")
 
 
+def table_for(entries: list[Entry], include_source: bool = False) -> list[str]:
+    headers = ["Status", "Patchname", "Kategorie", "CVE-ID"]
+    if include_source:
+        headers.append("Quelle / Fundort")
+    headers.append("Kommentar")
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
+    for entry in entries:
+        comment = entry.comment if entry.comment else "-"
+        values = [entry.status, f"`{markdown_escape(entry.name)}`", entry.category, ", ".join(sorted(entry.cves)) or "-"]
+        if include_source:
+            values.append(markdown_escape(entry.source))
+        values.append(markdown_escape(comment))
+        lines.append("| " + " | ".join(values) + " |")
+    return lines
+
+
 def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int], warnings: list[str]) -> str:
     rows = sorted_entries(entries)
+    active = [entry for entry in rows if entry.state == "active"]
+    optional = [entry for entry in rows if entry.state != "active"]
+    missing = [entry for entry in rows if entry.status == "Missing"]
     lines = [
         "# Nginx/OpenResty Patch Check Report", "",
-        "## NGINX dependency", "",
+        "Dieser Report wird automatisch erzeugt und dient nur zur Kontrolle.", "",
+        "## NGINX-Version", "",
         f"- NGINX repo: `{info.repo}`",
         f"- NGINX commit: `{info.commit}`",
         f"- NGINX ref/from: `{info.ref}`",
@@ -350,15 +372,14 @@ def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int],
         lines.extend(f"- {warning}" for warning in warnings)
     lines.extend(["", "## Summary", ""])
     lines.extend(f"- {key}: `{value}`" for key, value in summary.items())
-    lines.extend(["", "## Patch overview", "", "| Status | Patchname | Kategorie | CVE-ID | Quelle / Fundort | Kommentar |", "| --- | --- | --- | --- | --- | --- |"])
-    for entry in rows:
-        comment = entry.comment or "; ".join(entry.context)
-        lines.append(
-            f"| {entry.status} | `{markdown_escape(entry.name)}` | {entry.category} | "
-            f"{', '.join(sorted(entry.cves)) or '-'} | {markdown_escape(entry.source)} | {markdown_escape(comment)} |"
-        )
+    lines.extend(["", "## Active patches", ""])
+    lines.extend(table_for(active))
+    lines.extend(["", "## Optional/disabled patches", ""])
+    lines.extend(table_for(optional))
+    if missing:
+        lines.extend(["", "## Missing patches", ""])
+        lines.extend(table_for(missing, include_source=True))
     return "\n".join(lines) + "\n"
-
 
 def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | None) -> tuple[dict[str, int], int]:
     counts: dict[str, int] = {}

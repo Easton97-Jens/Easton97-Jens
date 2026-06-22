@@ -18,7 +18,7 @@ The checker script is `scripts/check-nginx-patches.py`. By default it:
 - derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx commit;
 - verifies active patches locally first, then against OpenResty's upstream patch directory when no local patch file is present;
 - reports missing, duplicated, optional, disabled, unknown, and categorized patch entries;
-- writes a Markdown report to `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
+- writes a local Markdown report to ignored `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
 
 Run it locally with:
 
@@ -40,4 +40,4 @@ python3 scripts/check-nginx-patches.py --write --report patch-report.md
 
 The sort keeps technical/header comments at the top, keeps CVE groups together, sorts active patches by category and name, and keeps optional/disabled patch entries at the end under `# Optional deaktivierte Patches:`.
 
-In GitHub Actions, `patch-report.md` is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing, CVE patch entries cannot be recognized, or `deps/nginx-patches.conf` is not sorted. On non-PR failures only, the workflow creates or updates a single open issue titled `Nginx patch check failed`.
+`patch-report.md` is intentionally gitignored and should not be committed. In GitHub Actions, it is uploaded as the `nginx-patch-report` artifact. The job fails when active patches are missing, CVE patch entries cannot be recognized, or `deps/nginx-patches.conf` is not sorted. On non-PR failures only, the workflow creates or updates a single open issue titled `Nginx patch check failed`.

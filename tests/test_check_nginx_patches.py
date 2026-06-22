@@ -19,8 +19,9 @@ class CheckNginxPatchesTests(unittest.TestCase):
                 "# patch command stays header\n\n"
                 "CVE-2026-3256\n"
                 "ssl_fix\n"
+                "resolver_hosts\n"
                 "# disabled_patch\n"
-                "# Optional disabled patches:\n"
+                "# Optional deaktivierte Patches:\n"
                 "#optional_patch\n",
                 encoding="utf-8",
             )
@@ -28,17 +29,37 @@ class CheckNginxPatchesTests(unittest.TestCase):
         self.assertEqual(parsed.header, ["# patch command stays header", ""])
         self.assertEqual(
             [(entry.name, entry.state) for entry in parsed.entries],
-            [("ssl_fix", "active"), ("disabled_patch", "disabled"), ("optional_patch", "optional")],
+            [("ssl_fix", "active"), ("resolver_hosts", "active"), ("disabled_patch", "disabled"), ("optional_patch", "optional")],
         )
         self.assertIn("CVE-2026-3256", parsed.entries[0].cves)
+        self.assertEqual(parsed.entries[1].cves, set())
+        self.assertEqual(parsed.entries[-1].cves, set())
 
-    def test_categorize_from_name_and_cve(self):
-        cve = mod.Entry(name="resolver_fix", line=1, state="active", raw="resolver_fix", cves={"CVE-2026-3256"})
-        self.assertEqual(mod.categorize(cve), "Security / CVE")
+    def test_cve_context_does_not_override_technical_category(self):
+        entry = mod.Entry(name="ssl_fix", line=1, state="active", raw="ssl_fix", cves={"CVE-2026-3256"})
+        self.assertEqual(mod.categorize(entry), "SSL / TLS")
         proxy = mod.Entry(name="proxy_host_port_vars", line=2, state="active", raw="proxy_host_port_vars")
         self.assertEqual(mod.categorize(proxy), "Proxy")
-        disabled = mod.Entry(name="proxy_host_port_vars", line=3, state="disabled", raw="#proxy_host_port_vars")
+        disabled = mod.Entry(name="proxy_host_port_vars", line=3, state="disabled", raw="#proxy_host_port_vars", cves={"CVE-2026-3256"})
         self.assertEqual(mod.categorize(disabled), "Optional / Disabled")
+
+    def test_optional_header_resets_cve_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("CVE-2026-3256\nssl_fix\n# Optional deaktivierte Patches:\n#optional_patch\n", encoding="utf-8")
+            entries = mod.parse_patch_conf(conf).entries
+        self.assertIn("CVE-2026-3256", entries[0].cves)
+        self.assertEqual(entries[1].cves, set())
+
+    def test_header_comment_is_not_repeated_as_patch_comment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text('# patch -p1 <"$WORKDIR/example.patch"\n\nresolver_hosts\n', encoding="utf-8")
+            parsed = mod.parse_patch_conf(conf)
+            summary = {"active patches": 1, "optional/disabled patches": 0, "CVE patches": 0, "missing patches": 0, "unknown categories": 0, "duplicate entries": 0}
+            report = mod.build_report(parsed.entries, mod.NginxInfo(version="1.31.2"), summary, [])
+        self.assertEqual(parsed.entries[0].comment, "")
+        self.assertEqual(report.count("patch -p1"), 0)
 
     def test_parse_deps_lock_allows_nginx_url_and_sha(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -64,26 +85,34 @@ class CheckNginxPatchesTests(unittest.TestCase):
         self.assertIn("unsupported nginx repo URL", info.error)
 
     def test_invalid_commit_sha_is_not_accepted(self):
-        info = mod.validate_nginx_source(
-            mod.NginxInfo(repo=mod.ALLOWED_NGINX_REPO, commit="not-a-sha", source="deps.lock")
-        )
+        info = mod.validate_nginx_source(mod.NginxInfo(repo=mod.ALLOWED_NGINX_REPO, commit="not-a-sha", source="deps.lock"))
         self.assertIn("invalid nginx commit SHA", info.error)
 
     def test_parse_nginx_version(self):
         self.assertEqual(mod.parse_nginx_version('#define NGINX_VERSION "1.31.2"\n'), "1.31.2")
         self.assertEqual(mod.parse_nginx_version("#define nginx_version 1031002\n"), "1.31.2")
 
-    def test_render_sorted_config_keeps_cve_group_and_optional_at_end(self):
+    def test_render_sorted_config_keeps_cve_near_patch_and_optional_at_end(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"
-            conf.write_text(
-                "# header\n\nresolver_hosts\nCVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n",
-                encoding="utf-8",
-            )
+            conf.write_text("# header\n\nresolver_hosts\nCVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n", encoding="utf-8")
             rendered = mod.render_sorted_config(mod.parse_patch_conf(conf))
-        self.assertLess(rendered.index("CVE-2026-3256"), rendered.index("ssl_fix"))
-        self.assertLess(rendered.index("ssl_fix"), rendered.index("proxy_fix"))
+        self.assertLess(rendered.index("ssl_fix"), rendered.index("resolver_hosts"))
+        self.assertIn("CVE-2026-3256\nssl_fix", rendered)
         self.assertIn("# Optional deaktivierte Patches:\n#disabled_patch\n", rendered)
+
+    def test_patch_report_is_gitignored(self):
+        gitignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
+        self.assertRegex(gitignore, r"(?m)^patch-report\.md$")
+
+    def test_render_sorted_config_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("resolver_hosts\nproxy_fix\n# Optional deaktivierte Patches:\n#disabled_patch\n", encoding="utf-8")
+            first = mod.render_sorted_config(mod.parse_patch_conf(conf))
+            conf.write_text(first, encoding="utf-8")
+            second = mod.render_sorted_config(mod.parse_patch_conf(conf))
+        self.assertEqual(first, second)
 
 
 if __name__ == "__main__":
