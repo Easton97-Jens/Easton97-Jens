@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
   issues: write
   pull-requests: read
 
@@ -55,6 +56,25 @@ jobs:
           else
             echo "actions-version-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Cleanup previous actions version report artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const artifactName = 'actions-version-report';
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, name: artifactName, per_page: 100 }
+            );
+            artifacts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of artifacts.slice(1)) {
+              await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: artifact.id });
+            }
+            core.info(`Kept ${artifacts[0]?.id ?? 'none'} and deleted ${Math.max(artifacts.length - 1, 0)} old ${artifactName} artifact(s).`);
 
       - name: Upload actions version report
         if: always()

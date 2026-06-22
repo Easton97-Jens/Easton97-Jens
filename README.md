@@ -64,3 +64,9 @@ CI reports are written primarily to the GitHub Step Summary so they remain visib
 GitHub's Dependency Review action requires Dependency Graph support. Private repositories also need GitHub Code Security / GitHub Advanced Security for `actions/dependency-review-action` to run. If those features are unavailable, `.github/workflows/dependency-review.yml` skips the Dependency Review step and writes the reason to the GitHub Step Summary instead of blocking pull requests.
 
 Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHub Code Security / GitHub Advanced Security to run Dependency Review in private repositories. Dependabot and the custom `check-actions-versions` workflow are independent of Dependency Review and continue to run when Dependency Review is skipped.
+
+## Artifact cleanup
+
+The workflow `.github/workflows/cleanup-artifacts.yml` runs daily and on demand to delete old GitHub Actions artifacts. It groups artifacts by name, keeps only the newest artifact per name, and writes a cleanup summary to the GitHub Step Summary.
+
+The report workflows also try to remove older artifacts with the same report name before uploading a new one. Reports remain primarily visible in the GitHub Step Summary; artifacts are supplemental and are retained for one day only.
