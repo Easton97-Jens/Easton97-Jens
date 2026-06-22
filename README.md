@@ -67,8 +67,10 @@ Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHu
 
 ## Artifact cleanup
 
-Every workflow artifact upload deletes existing artifacts with the exact same artifact name immediately before uploading the new artifact. Dynamic matrix artifact names are passed through the cleanup step environment after GitHub has rendered the expression, so the cleanup only targets that final name and never other artifact names.
+Before every workflow artifact upload, the workflow performs a global artifact cleanup. It lists all GitHub Actions artifacts for the repository, groups them by artifact name, keeps only the newest artifact in each name group, and deletes older artifacts to reduce repository-wide artifact storage pressure.
+
+Immediately before a new upload, the same cleanup step also deletes any remaining artifacts whose name exactly matches the artifact that is about to be uploaded. Dynamic matrix artifact names are passed through the cleanup step environment after GitHub has rendered the expression, so the newly uploaded artifact becomes the only artifact with that final name.
 
 The workflow `.github/workflows/cleanup-artifacts.yml` remains active as an additional safety net. It runs daily and on demand to inspect all GitHub Actions artifacts, group them by name, keep only the newest artifact per name, delete older artifacts, and write a cleanup summary to the GitHub Step Summary.
 
-The long-term retention goal is that each artifact name keeps only the latest artifact. Reports remain primarily visible in the GitHub Step Summary; report artifacts are supplemental, best-effort uploads with one-day retention, and may be skipped by GitHub when artifact quota is exhausted without failing an otherwise successful check.
+The long-term retention goal is that each artifact name keeps only the latest artifact. Reports and logs remain primarily visible in the GitHub Step Summary or checked-in CI files where applicable; their artifact uploads are supplemental, best-effort uploads with one-day retention. GitHub can recalculate artifact quota with a delay after deletions, so optional report and log uploads may still be skipped when quota is exhausted without failing an otherwise successful workflow.
