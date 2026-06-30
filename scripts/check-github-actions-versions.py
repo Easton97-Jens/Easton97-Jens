@@ -234,9 +234,35 @@ def render_report(results: list[CheckResult]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(root: Path, report: Path, allow_outdated: bool) -> int:
+def update_outdated_actions(root: Path, actions: list[ActionUse], results: list[CheckResult]) -> int:
+    updates = 0
+    for action, result in zip(actions, results):
+        if result.status != "Outdated" or not result.latest_ref:
+            continue
+        lines = action.workflow.read_text(encoding="utf-8").splitlines()
+        index = action.line - 1
+        if index < 0 or index >= len(lines):
+            continue
+        old_ref = action.action
+        new_ref = f"{result.action}@{result.latest_ref}"
+        if old_ref not in lines[index]:
+            continue
+        lines[index] = lines[index].replace(old_ref, new_ref, 1)
+        action.workflow.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        updates += 1
+        print(f"Updated {action.workflow.relative_to(root)}:{action.line}: {old_ref} -> {new_ref}")
+    return updates
+
+
+def run(root: Path, report: Path, allow_outdated: bool, write: bool) -> int:
     token = os.environ.get("GITHUB_TOKEN")
-    results = [check_action(action, root, token) for action in parse_action_uses(root)]
+    actions = parse_action_uses(root)
+    results = [check_action(action, root, token) for action in actions]
+    if write:
+        updates = update_outdated_actions(root, actions, results)
+        if updates:
+            actions = parse_action_uses(root)
+            results = [check_action(action, root, token) for action in actions]
     report.write_text(render_report(results), encoding="utf-8")
     summary = summarize(results)
     print("GitHub Actions version check summary")
@@ -252,8 +278,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", default="actions-version-report.md")
     parser.add_argument("--allow-outdated", action="store_true", help="write the report without failing on outdated actions")
+    parser.add_argument("--write", action="store_true", help="update outdated GitHub Actions uses references in workflow files")
     args = parser.parse_args(argv)
-    return run(Path.cwd(), Path(args.report), args.allow_outdated)
+    return run(Path.cwd(), Path(args.report), args.allow_outdated, args.write)
 
 
 if __name__ == "__main__":

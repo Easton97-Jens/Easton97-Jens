@@ -20,10 +20,10 @@ on:
       - '.github/dependabot.yaml'
 
 permissions:
-  contents: read
+  contents: write
   actions: write
   issues: write
-  pull-requests: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -46,7 +46,12 @@ jobs:
       - name: Run actions version check
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-github-actions-versions.py --report actions-version-report.md
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 scripts/check-github-actions-versions.py --write --allow-outdated --report actions-version-report.md
+          else
+            python3 scripts/check-github-actions-versions.py --report actions-version-report.md
+          fi
 
       - name: Add actions version report to summary
         if: always()
@@ -184,6 +189,28 @@ jobs:
           path: actions-version-report.md
           if-no-files-found: warn
           retention-days: 1
+
+
+      - name: Create pull request for updated GitHub Actions
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          branch: automation/update-github-actions
+          delete-branch: true
+          commit-message: 'chore: update GitHub Actions versions'
+          title: 'chore: update GitHub Actions versions'
+          body: |
+            This pull request was created automatically by the **Check GitHub Actions versions** workflow.
+
+            It updates outdated GitHub Actions `uses:` entries in files under `.github/workflows/` when the version check can determine newer versions.
+
+            Changed files are listed in the pull request diff. The check report is available in the workflow step summary and, when uploaded successfully, in the `actions-version-report` artifact.
+
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          labels: |
+            dependencies
+            automated-pr
 
       - name: Create or update failure issue
         if: failure() && github.event_name != 'pull_request'
