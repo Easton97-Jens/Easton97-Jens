@@ -65,7 +65,7 @@ jobs:
           unbound-anchor -h | head -n 2 || true
 
       - name: Cache DNSSEC trust anchor (root.key)
-        uses: actions/cache@v5
+        uses: actions/cache@v6.1.0
         with:
           path: .ci-cache/root.key
           key: dnssec-rootkey-${{ runner.os }}-v1

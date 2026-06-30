@@ -18,7 +18,7 @@ class CheckNginxPatchesTests(unittest.TestCase):
             conf = Path(directory) / "nginx-patches.conf"
             conf.write_text(
                 "# patch command stays header\n\n"
-                "CVE-2026-3256\n"
+                "# CVE-2026-3256\n"
                 "ssl_fix\n"
                 "resolver_hosts\n"
                 "# disabled_patch\n"
@@ -47,7 +47,7 @@ class CheckNginxPatchesTests(unittest.TestCase):
     def test_optional_header_resets_cve_context(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"
-            conf.write_text("CVE-2026-3256\nssl_fix\n# Optional deaktivierte Patches:\n#optional_patch\n", encoding="utf-8")
+            conf.write_text("# CVE-2026-3256\nssl_fix\n# Optional deaktivierte Patches:\n#optional_patch\n", encoding="utf-8")
             entries = mod.parse_patch_conf(conf).entries
         self.assertIn("CVE-2026-3256", entries[0].cves)
         self.assertEqual(entries[1].cves, set())
@@ -96,7 +96,7 @@ class CheckNginxPatchesTests(unittest.TestCase):
     def test_render_sorted_config_keeps_cve_near_patch_and_optional_at_end(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"
-            conf.write_text("# header\n\nresolver_hosts\nCVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n", encoding="utf-8")
+            conf.write_text("# header\n\nresolver_hosts\n# CVE-2026-3256\nssl_fix\n# Proxy section:\n#disabled_patch\nproxy_fix\n", encoding="utf-8")
             rendered = mod.render_sorted_config(mod.parse_patch_conf(conf))
         self.assertIn("# Security / CVE\n# CVE-2026-3256\nssl_fix", rendered)
         self.assertIn("# Resolver / DNS\n# Resolver host handling\nresolver_hosts", rendered)
@@ -131,6 +131,19 @@ class CheckNginxPatchesTests(unittest.TestCase):
             conf.write_text("# CVE-2026-9256\nbalancer_pool_max_retry\n", encoding="utf-8")
             entries = mod.parse_patch_conf(conf).entries
         self.assertEqual(entries[0].cves, {"CVE-2026-9256"})
+
+    def test_uncommented_cve_is_active_patch_entry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("CVE-2026-9256\nbalancer_pool_max_retry\n", encoding="utf-8")
+            parsed = mod.parse_patch_conf(conf)
+            rendered = mod.render_sorted_config(parsed)
+        self.assertEqual(
+            [(entry.name, entry.state, entry.cves) for entry in parsed.entries],
+            [("CVE-2026-9256", "active", {"CVE-2026-9256"}), ("balancer_pool_max_retry", "active", set())],
+        )
+        self.assertIn("# Security / CVE\nCVE-2026-9256", rendered)
+        self.assertIn("# Upstream / Balancer\n# Other\nbalancer_pool_max_retry", rendered)
 
     def test_write_syncs_legacy_patch_config_copy(self):
         old_cwd = Path.cwd()

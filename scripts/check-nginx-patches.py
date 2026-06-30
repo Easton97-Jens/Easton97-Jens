@@ -160,7 +160,7 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
             optional_context = False
             context = []
             continue
-        if cves and (body.upper().startswith("CVE-") or not is_patch_token(body)):
+        if cves and (is_comment or not is_patch_token(body)):
             seen_entry_or_cve = True
             pending_cves = cves
             optional_context = False
@@ -184,7 +184,7 @@ def parse_patch_conf(path: Path) -> ParsedConfig:
                 optional_context = False
                 context = [body]
             continue
-        if not is_patch_token(token) or token.upper().startswith("CVE-"):
+        if not is_patch_token(token):
             if not seen_entry_or_cve:
                 header.append(raw)
             else:
@@ -223,11 +223,13 @@ def categorize(entry: Entry) -> str:
 
 
 def subgroup_for(entry: Entry) -> str:
-    return SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))[1]
+    category, subgroup, _index = SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))
+    return subgroup if category == entry.category else "Other"
 
 
 def subgroup_index(entry: Entry) -> int:
-    return SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))[2]
+    category, _subgroup, index = SUBGROUP_BY_PATCH.get(entry.name, (entry.category, "Other", 999))
+    return index if category == entry.category else 999
 
 
 def sorted_entries(entries: list[Entry]) -> list[Entry]:
@@ -280,7 +282,8 @@ def render_sorted_config(parsed: ParsedConfig) -> str:
                     lines.append(f"# {subgroup}")
                     current_subgroup = subgroup
             for cve in sorted(entry.cves):
-                lines.append(f"# {cve}")
+                if cve != entry.name.upper():
+                    lines.append(f"# {cve}")
             lines.append(entry.name)
     unknown_entries = grouped.get("Unknown", [])
     if unknown_entries:
