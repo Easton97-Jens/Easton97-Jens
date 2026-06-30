@@ -47,6 +47,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             python3 scripts/check-nginx-patches.py --write --report patch-report.md
+            python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
           else
             python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
           fi
@@ -191,7 +192,7 @@ jobs:
 
       - name: Create pull request for updated Nginx/OpenResty patches
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8.1.1
         with:
           token: ${{ github.token }}
           branch: automation/update-nginx-patches

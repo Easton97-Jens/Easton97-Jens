@@ -48,7 +48,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python3 scripts/check-github-actions-versions.py --write --allow-outdated --report actions-version-report.md
+            python3 scripts/check-github-actions-versions.py --write --report actions-version-report.md
+            python3 scripts/check-github-actions-versions.py --report actions-version-report.md
           else
             python3 scripts/check-github-actions-versions.py --report actions-version-report.md
           fi
@@ -193,7 +194,7 @@ jobs:
 
       - name: Create pull request for updated GitHub Actions
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8.1.1
         with:
           token: ${{ github.token }}
           branch: automation/update-github-actions
