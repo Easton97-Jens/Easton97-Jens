@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
+_Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -71,10 +71,10 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `1bc3538b81c479c0574ca43456fe9bee32e5afb4`
-- 🏷️ Local describe: `v1.31.1.1-10-g1bc3538`
+- 🔢 Local HEAD: `7d46a4dd58d193b28896e6ecdf10766848c5beaf`
+- 🏷️ Local describe: `v1.31.1.1-12-g7d46a4d`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1bc3538b81c479c0574ca43456fe9bee32e5afb4`
+- ☁️ Remote HEAD: `7d46a4dd58d193b28896e6ecdf10766848c5beaf`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.31.1.1` (Commit `7a494b66293629b09ea6374d2bd150c403e9022b`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -91,15 +91,15 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `1c38a61d11be9b9c0ec48291cc2c7617c8edcb27`
-- 🏷️ Local describe: `v3.0.15-37-g1c38a61d`
+- 🔢 Local HEAD: `7ea9fefbe0ba409d8733b4d682c8c4c059cd028d`
+- 🏷️ Local describe: `v3.0.16`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `1c38a61d11be9b9c0ec48291cc2c7617c8edcb27`
+- ☁️ Remote HEAD: `7ea9fefbe0ba409d8733b4d682c8c4c059cd028d`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v3.0.15` (Commit `0fb4aff98b4980cf6426697d5605c424e3d5bb60`)
-- 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v3.0.15` (2026-04-28T17:48:05Z)
-- 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.15>
+- 🏷️ Neuester Tag (Git): `v3.0.16` (Commit `7ea9fefbe0ba409d8733b4d682c8c4c059cd028d`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v3.0.16` (2026-06-29T16:40:53Z)
+- 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.16>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -111,10 +111,10 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
-- 🔢 Local HEAD: `b411bec3ce550ef9968fc83bca094455cf812c1f`
-- 🏷️ Local describe: `v2.1-20260620`
+- 🔢 Local HEAD: `2802aafe24b7c3b2892e616c2bee97a61e9c026e`
+- 🏷️ Local describe: `v2.1-20260701`
 - 🌿 Default branch: `v2.1-agentzh`
-- ☁️ Remote HEAD: `b411bec3ce550ef9968fc83bca094455cf812c1f`
+- ☁️ Remote HEAD: `2802aafe24b7c3b2892e616c2bee97a61e9c026e`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v2.1.0-beta3` (Commit `8271c643c21d1b2f344e339f559f2de6f3663191`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -134,7 +134,7 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🔢 Local HEAD: `2fd01ed47a1fd2965754c83f53b33a789d0e07f1`
 - 🏷️ Local describe: `release-1.31.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `42f8df65b694fa193cc2519f91cedd08fbe38a2c`
+- ☁️ Remote HEAD: `29c23ad846787e8baa1390b2edca479eb63ea8d7`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.2` (Commit `2fd01ed47a1fd2965754c83f53b33a789d0e07f1`)
 - 📌 Tag-Status: **Up to date**
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `f078f14372ee789ea1435f35672407c13917b5e7`
-- 🏷️ Local describe: `1.0.0-3-gf078f143`
+- 🔢 Local HEAD: `e7eac4565bd0933e9ee066098109abbe6ce06650`
+- 🏷️ Local describe: `1.0.0-5-ge7eac456`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `f078f14372ee789ea1435f35672407c13917b5e7`
+- ☁️ Remote HEAD: `e7eac4565bd0933e9ee066098109abbe6ce06650`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `1.0.0` (Commit `ad60b62c3b4ca6339ca19c19ceed8c942dbe575d`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `01fbf5501a45a14530167e512c635995e7f860bf`
-- 🏷️ Local describe: `v1.2.0rc-73-g01fbf55`
+- 🔢 Local HEAD: `a9b7a6106966672e0ed18dbe65e8f7e278878ca4`
+- 🏷️ Local describe: `v1.2.0rc-75-ga9b7a61`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `01fbf5501a45a14530167e512c635995e7f860bf`
+- ☁️ Remote HEAD: `a9b7a6106966672e0ed18dbe65e8f7e278878ca4`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -312,8 +312,8 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `bbed32a6e500895b248df915a3b77b5a2d1b285e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v0.10.32rc1` (Commit `eb227caaef5ddd7d3823c14a397767c7e751a4a8`)
-- 📌 Tag-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `v0.10.32rc2` (Commit `bbed32a6e500895b248df915a3b77b5a2d1b285e`)
+- 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
 - 📌 Gewünschter Pin: `tag:v0.10.32rc1`
@@ -731,15 +731,15 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 
 - 🌐 URL: `https://github.com/zmartzone/lua-resty-openidc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-openidc`
-- 🔢 Local HEAD: `cdc7c7a0125b117dd683e58d9485d7d4d12bc2ba`
-- 🏷️ Local describe: `v1.8.0-36-gcdc7c7a`
+- 🔢 Local HEAD: `fbfcabf6f4593313a1784933332d03bcc6bfa4b8`
+- 🏷️ Local describe: `v1.9.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `cdc7c7a0125b117dd683e58d9485d7d4d12bc2ba`
+- ☁️ Remote HEAD: `fbfcabf6f4593313a1784933332d03bcc6bfa4b8`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v1.8.0` (Commit `4702769443c2c39be3014bd23242e1abec02dee1`)
-- 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v1.8.0` (2024-09-13T15:40:22Z)
-- 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.8.0>
+- 🏷️ Neuester Tag (Git): `v1.9.0` (Commit `fbfcabf6f4593313a1784933332d03bcc6bfa4b8`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v1.9.0` (2026-07-01T14:56:19Z)
+- 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.9.0>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🔢 Local HEAD: `11b7b6ea3b65a584e1d31408ed1bdb139465cffd`
 - 🏷️ Local describe: `openssl-4.0.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `b00f7b6c30f82a1bb2610f97d4349ed5d932c7d4`
+- ☁️ Remote HEAD: `f31510e95333b33a8765cbb81a147df7572c88b2`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -774,7 +774,7 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🔢 Local HEAD: `6f246af4cd1de8cee8c62d76139bcda299c1aa00`
 - 🏷️ Local describe: `v5.0.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `6283365b1d43abadfa9b997812cef06b095f7f04`
+- ☁️ Remote HEAD: `c2f5a007be94b46548bf161cd8b3e4296467f99c`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.1.0` (Commit `6283365b1d43abadfa9b997812cef06b095f7f04`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -794,7 +794,7 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🔢 Local HEAD: `75b6dba593d4fff000434cd64807c6ebd50bd244`
 - 🏷️ Local describe: `release-1.25.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1978add0cd70247b9873451deaba9302698f8a73`
+- ☁️ Remote HEAD: `ba4f8478e6f3fde903f33cc637cc4e0a07393e8b`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.25.1` (Commit `75b6dba593d4fff000434cd64807c6ebd50bd244`)
 - 📌 Tag-Status: **Up to date**
@@ -814,7 +814,7 @@ _Automatisch erzeugt: 2026-06-29 07:33:04 UTC_
 - 🔢 Local HEAD: `454390edaf6c954a101aa77961a939dd9e338ad2`
 - 🏷️ Local describe: `v1.23.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `3a38b10c6de82bfa3a870d8eb438406f7994b247`
+- ☁️ Remote HEAD: `7f44265182e591fee385fbf99405d84d155fa1e8`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.24.0` (Commit `956e7b4cfb6762312434ecdddb796baf0775f12a`)
 - 📌 Tag-Status: **UPDATE verfügbar**
