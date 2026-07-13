@@ -15,7 +15,6 @@ https://github.com/nginxinc/nginx-otel.git
 https://github.com/ngtcp2/ngtcp2.git
 https://github.com/ogarrett/nginx-fips-check-module.git
 https://github.com/openresty/lua-cjson.git
-https://github.com/openresty/lua-nginx-module.git
 https://github.com/openresty/lua-resty-lrucache.git
 https://github.com/openresty/luajit2.git
 https://github.com/openresty/openresty.git

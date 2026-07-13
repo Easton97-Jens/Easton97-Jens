@@ -3,10 +3,10 @@
 # format: git<TAB>name<TAB>url<TAB>commit<TAB>sha<TAB># from:<ref>
 git	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	commit	7ea9fefbe0ba409d8733b4d682c8c4c059cd028d	# from:default-branch
 git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	9eb44fd9ab0988756e1ab8ce5aa5548ddbe57846	# from:default-branch
-git	aws-lc	https://github.com/aws/aws-lc.git	commit	6f246af4cd1de8cee8c62d76139bcda299c1aa00	# from:tag:v5.0.0
+git	aws-lc	https://github.com/aws/aws-lc.git	commit	6283365b1d43abadfa9b997812cef06b095f7f04	# from:tag:v5.1.0
 git	headers-more-nginx-module	https://github.com/openresty/headers-more-nginx-module.git	commit	0bf283ff92017acd616814b0e5153e0ccf93e2c9	# from:default-branch
 git	lua-cjson	https://github.com/openresty/lua-cjson.git	commit	5ce46a80b10ef9d380a45c9e6cff9ecffbe71ebb	# from:default-branch
-git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	eb227caaef5ddd7d3823c14a397767c7e751a4a8	# from:tag:v0.10.32rc1
+git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	de7e57f4b6c12699b4c47b6abb70817f1124026f	# from:tag:v0.10.32rc3
 git	lua-resty-core	https://github.com/openresty/lua-resty-core.git	commit	be42297c57dc2393cdbb09d4597d9d4840a7c769	# from:tag:v0.1.35rc1
 git	lua-resty-lrucache	https://github.com/openresty/lua-resty-lrucache.git	commit	1c7cf6be055233a2de2057ad7f02fadd7fc84e97	# from:default-branch
 git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	fbfcabf6f4593313a1784933332d03bcc6bfa4b8	# from:default-branch
@@ -23,7 +23,7 @@ git	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	commit	e6724a
 git	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	commit	3da77b0cb30e517dfee01d7e7f7d649144d24051	# from:default-branch
 git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	e3b6c98b1556e4c82cec39acc7be91a62449fa84	# from:default-branch
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
-git	ngtcp2	https://github.com/ngtcp2/ngtcp2.git	commit	454390edaf6c954a101aa77961a939dd9e338ad2	# from:tag:v1.23.0
+git	ngtcp2	https://github.com/ngtcp2/ngtcp2.git	commit	956e7b4cfb6762312434ecdddb796baf0775f12a	# from:tag:v1.24.0
 git	ngx-fancyindex	https://github.com/aperezdc/ngx-fancyindex.git	commit	70311f239ec1e88ff79c669d126d08532ddb8554	# from:default-branch
 git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	8031b2b67f3e27788280bce5e9bc43f15e5095c3	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
@@ -35,7 +35,7 @@ git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201b
 git	njs	https://github.com/nginx/njs.git	commit	e7eac4565bd0933e9ee066098109abbe6ce06650	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	2f46293b32c58d5be250aa6d3bac0e4ba9260738	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	1734571eea98a2ffcc2716f9a4368637b3006644	# from:default-branch
-git	openssl	https://github.com/openssl/openssl.git	commit	11b7b6ea3b65a584e1d31408ed1bdb139465cffd	# from:tag:openssl-4.0.0
+git	openssl	https://github.com/openssl/openssl.git	commit	1e963a8680ec78ad2072792c7a1a71f3c530bd2e	# from:tag:openssl-4.0.1
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	11f9e38a20dc79783a9d793201d6ec399ff368e7	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	75b6dba593d4fff000434cd64807c6ebd50bd244	# from:tag:release-1.25.1

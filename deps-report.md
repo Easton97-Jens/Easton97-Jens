@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
+_Automatisch erzeugt: 2026-07-13 06:55:04 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -40,7 +40,7 @@ _Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openssl`: 18 Vulnerabilities – 🔴 18×CRITICAL – IDs: CVE-2026-34180,CVE-2026-34181,CVE-2026-34182,CVE-2026-34183,CVE-2026-35188,CVE-2026-42764,CVE-2026-42765,CVE-2026-42766,CVE-2026-42767,CVE-2026-42768,CVE-2026-42769,CVE-2026-42770,CVE-2026-42771,CVE-2026-45445,CVE-2026-45446,CVE-2026-45447,CVE-2026-7383,CVE-2026-9076
+- `openssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngtcp2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -307,16 +307,16 @@ _Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-nginx-module`
-- 🔢 Local HEAD: `eb227caaef5ddd7d3823c14a397767c7e751a4a8`
-- 🏷️ Local describe: `v0.10.32rc1`
+- 🔢 Local HEAD: `de7e57f4b6c12699b4c47b6abb70817f1124026f`
+- 🏷️ Local describe: `v0.10.32rc3`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `de7e57f4b6c12699b4c47b6abb70817f1124026f`
-- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.10.32rc3` (Commit `de7e57f4b6c12699b4c47b6abb70817f1124026f`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 📌 Gewünschter Pin: `tag:v0.10.32rc1`
+- 📌 Gewünschter Pin: `tag:v0.10.32rc3`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -751,8 +751,8 @@ _Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openssl`
-- 🔢 Local HEAD: `11b7b6ea3b65a584e1d31408ed1bdb139465cffd`
-- 🏷️ Local describe: `openssl-4.0.0`
+- 🔢 Local HEAD: `1e963a8680ec78ad2072792c7a1a71f3c530bd2e`
+- 🏷️ Local describe: `openssl-4.0.1`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `914ba181cec9ca2c41a5542c94018de0fea9e059`
 - 🔄 Branch-Status: **UPDATE verfügbar**
@@ -760,45 +760,28 @@ _Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `openssl-4.0.1` (2026-06-09T11:43:18Z)
 - 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-4.0.1>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:openssl-4.0.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:openssl-4.0.1`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-34180`: Heap Buffer Over-read in ASN.1 Content Parsing
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N) – `CVE-2026-34181`: PKCS#12 Files with PBMAC1 Are Accepted with Short HMAC Keys
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N) – `CVE-2026-34182`: CMS AuthEnvelopedData Processing May Accept Forged Messages
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-34183`: Unbounded Memory Growth in the QUIC PATH_CHALLENGE Handler
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L) – `CVE-2026-35188`: Double-free When Checking OCSP Stapled Response
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42764`: NULL Pointer Dereference in QUIC Server Initial Packet Handling
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42765`: NULL Dereference in Certificate Verification with OCSP Checking
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42766`: Possible NULL Dereference in Password-Based CMS Decryption
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42767`: NULL Pointer Dereference in CRMF EncryptedValue Decryption
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-42768`: Multi-RecipientInfo Bleichenbacher Oracle in CMS_decrypt() and PKCS7_decrypt()
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N) – `CVE-2026-42769`: Trust-Anchor Substitution via cert/issuer Typo in CMP rootCaKeyUpdate
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-42770`: FFC-DH Peer Validation Uses Attacker-Supplied q
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42771`: Possible Out of Bounds Read in X509_VERIFY_PARAM_set1_email()
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2026-45445`: AES-OCB IV Ignored on EVP_Cipher() Path
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N) – `CVE-2026-45446`: Incorrect Tag Processing for Empty Messages in AES-GCM-SIV and AES-SIV modes
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H) – `CVE-2026-45447`: Heap Use-After-Free in the PKCS7_verify() Function
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2026-7383`: Possible Heap Buffer Overflow in ASN.1 Multibyte String Conversion
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-9076`: Out-of-Bounds Read in CMS Password-Based Decryption
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
 ### `aws-lc`
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `6f246af4cd1de8cee8c62d76139bcda299c1aa00`
-- 🏷️ Local describe: `v5.0.0`
+- 🔢 Local HEAD: `6283365b1d43abadfa9b997812cef06b095f7f04`
+- 🏷️ Local describe: `v5.1.0`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `fa6a0b0ec3fb9144186f1c69e188ed7668d01006`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.1.0` (Commit `6283365b1d43abadfa9b997812cef06b095f7f04`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v5.1.0` (2026-06-26T22:50:03Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.1.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v5.0.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v5.1.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -828,17 +811,17 @@ _Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 
 - 🌐 URL: `https://github.com/ngtcp2/ngtcp2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngtcp2`
-- 🔢 Local HEAD: `454390edaf6c954a101aa77961a939dd9e338ad2`
-- 🏷️ Local describe: `v1.23.0`
+- 🔢 Local HEAD: `956e7b4cfb6762312434ecdddb796baf0775f12a`
+- 🏷️ Local describe: `v1.24.0`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `fcb5cdaba44a8fb1c821319af306e3f38f18e738`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.24.0` (Commit `956e7b4cfb6762312434ecdddb796baf0775f12a`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v1.24.0` (2026-06-28T07:28:22Z)
 - 🔗 Release-URL: <https://github.com/ngtcp2/ngtcp2/releases/tag/v1.24.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v1.23.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v1.24.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
