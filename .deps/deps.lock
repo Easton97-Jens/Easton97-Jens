@@ -25,7 +25,7 @@ git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	e3b6c98b1556e4c
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
 git	ngtcp2	https://github.com/ngtcp2/ngtcp2.git	commit	454390edaf6c954a101aa77961a939dd9e338ad2	# from:tag:v1.23.0
 git	ngx-fancyindex	https://github.com/aperezdc/ngx-fancyindex.git	commit	70311f239ec1e88ff79c669d126d08532ddb8554	# from:default-branch
-git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	a9b7a6106966672e0ed18dbe65e8f7e278878ca4	# from:default-branch
+git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	8031b2b67f3e27788280bce5e9bc43f15e5095c3	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	afb50796c16a2a8cdebfdd86ebb8806b05db3a35	# from:default-branch
@@ -34,7 +34,7 @@ git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
 git	njs	https://github.com/nginx/njs.git	commit	e7eac4565bd0933e9ee066098109abbe6ce06650	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	2f46293b32c58d5be250aa6d3bac0e4ba9260738	# from:default-branch
-git	openresty	https://github.com/openresty/openresty.git	commit	7d46a4dd58d193b28896e6ecdf10766848c5beaf	# from:default-branch
+git	openresty	https://github.com/openresty/openresty.git	commit	1734571eea98a2ffcc2716f9a4368637b3006644	# from:default-branch
 git	openssl	https://github.com/openssl/openssl.git	commit	11b7b6ea3b65a584e1d31408ed1bdb139465cffd	# from:tag:openssl-4.0.0
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	11f9e38a20dc79783a9d793201d6ec399ff368e7	# from:default-branch

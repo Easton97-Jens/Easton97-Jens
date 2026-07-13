@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
+_Automatisch erzeugt: 2026-07-13 06:19:06 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -40,7 +40,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `openssl`: 18 Vulnerabilities – 🔴 18×CRITICAL – IDs: CVE-2026-34180,CVE-2026-34181,CVE-2026-34182,CVE-2026-34183,CVE-2026-35188,CVE-2026-42764,CVE-2026-42765,CVE-2026-42766,CVE-2026-42767,CVE-2026-42768,CVE-2026-42769,CVE-2026-42770,CVE-2026-42771,CVE-2026-45445,CVE-2026-45446,CVE-2026-45447,CVE-2026-7383,CVE-2026-9076
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngtcp2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -71,10 +71,10 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `7d46a4dd58d193b28896e6ecdf10766848c5beaf`
-- 🏷️ Local describe: `v1.31.1.1-12-g7d46a4d`
+- 🔢 Local HEAD: `1734571eea98a2ffcc2716f9a4368637b3006644`
+- 🏷️ Local describe: `v1.31.1.1-13-g1734571`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `7d46a4dd58d193b28896e6ecdf10766848c5beaf`
+- ☁️ Remote HEAD: `1734571eea98a2ffcc2716f9a4368637b3006644`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.31.1.1` (Commit `7a494b66293629b09ea6374d2bd150c403e9022b`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -134,7 +134,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `2fd01ed47a1fd2965754c83f53b33a789d0e07f1`
 - 🏷️ Local describe: `release-1.31.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `29c23ad846787e8baa1390b2edca479eb63ea8d7`
+- ☁️ Remote HEAD: `18ccebb1a889eb6989c64754f4f9b2512d58a491`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.2` (Commit `2fd01ed47a1fd2965754c83f53b33a789d0e07f1`)
 - 📌 Tag-Status: **Up to date**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `a9b7a6106966672e0ed18dbe65e8f7e278878ca4`
-- 🏷️ Local describe: `v1.2.0rc-75-ga9b7a61`
+- 🔢 Local HEAD: `8031b2b67f3e27788280bce5e9bc43f15e5095c3`
+- 🏷️ Local describe: `v1.2.0rc-77-g8031b2b`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `a9b7a6106966672e0ed18dbe65e8f7e278878ca4`
+- ☁️ Remote HEAD: `8031b2b67f3e27788280bce5e9bc43f15e5095c3`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -310,9 +310,9 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `eb227caaef5ddd7d3823c14a397767c7e751a4a8`
 - 🏷️ Local describe: `v0.10.32rc1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `bbed32a6e500895b248df915a3b77b5a2d1b285e`
+- ☁️ Remote HEAD: `de7e57f4b6c12699b4c47b6abb70817f1124026f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v0.10.32rc2` (Commit `bbed32a6e500895b248df915a3b77b5a2d1b285e`)
+- 🏷️ Neuester Tag (Git): `v0.10.32rc3` (Commit `de7e57f4b6c12699b4c47b6abb70817f1124026f`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `11b7b6ea3b65a584e1d31408ed1bdb139465cffd`
 - 🏷️ Local describe: `openssl-4.0.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `f31510e95333b33a8765cbb81a147df7572c88b2`
+- ☁️ Remote HEAD: `914ba181cec9ca2c41a5542c94018de0fea9e059`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -765,7 +765,24 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-34180`: Heap Buffer Over-read in ASN.1 Content Parsing
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N) – `CVE-2026-34181`: PKCS#12 Files with PBMAC1 Are Accepted with Short HMAC Keys
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N) – `CVE-2026-34182`: CMS AuthEnvelopedData Processing May Accept Forged Messages
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-34183`: Unbounded Memory Growth in the QUIC PATH_CHALLENGE Handler
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L) – `CVE-2026-35188`: Double-free When Checking OCSP Stapled Response
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42764`: NULL Pointer Dereference in QUIC Server Initial Packet Handling
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42765`: NULL Dereference in Certificate Verification with OCSP Checking
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42766`: Possible NULL Dereference in Password-Based CMS Decryption
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42767`: NULL Pointer Dereference in CRMF EncryptedValue Decryption
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-42768`: Multi-RecipientInfo Bleichenbacher Oracle in CMS_decrypt() and PKCS7_decrypt()
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N) – `CVE-2026-42769`: Trust-Anchor Substitution via cert/issuer Typo in CMP rootCaKeyUpdate
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-42770`: FFC-DH Peer Validation Uses Attacker-Supplied q
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-42771`: Possible Out of Bounds Read in X509_VERIFY_PARAM_set1_email()
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N) – `CVE-2026-45445`: AES-OCB IV Ignored on EVP_Cipher() Path
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N) – `CVE-2026-45446`: Incorrect Tag Processing for Empty Messages in AES-GCM-SIV and AES-SIV modes
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H) – `CVE-2026-45447`: Heap Use-After-Free in the PKCS7_verify() Function
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H) – `CVE-2026-7383`: Possible Heap Buffer Overflow in ASN.1 Multibyte String Conversion
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-9076`: Out-of-Bounds Read in CMS Password-Based Decryption
 
 ### `aws-lc`
 
@@ -774,7 +791,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `6f246af4cd1de8cee8c62d76139bcda299c1aa00`
 - 🏷️ Local describe: `v5.0.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `c2f5a007be94b46548bf161cd8b3e4296467f99c`
+- ☁️ Remote HEAD: `fa6a0b0ec3fb9144186f1c69e188ed7668d01006`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.1.0` (Commit `6283365b1d43abadfa9b997812cef06b095f7f04`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -794,7 +811,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `75b6dba593d4fff000434cd64807c6ebd50bd244`
 - 🏷️ Local describe: `release-1.25.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ba4f8478e6f3fde903f33cc637cc4e0a07393e8b`
+- ☁️ Remote HEAD: `ad9b12a8636dced8f7188a8e063ddc2c36c9de84`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.25.1` (Commit `75b6dba593d4fff000434cd64807c6ebd50bd244`)
 - 📌 Tag-Status: **Up to date**
@@ -814,7 +831,7 @@ _Automatisch erzeugt: 2026-07-06 07:18:24 UTC_
 - 🔢 Local HEAD: `454390edaf6c954a101aa77961a939dd9e338ad2`
 - 🏷️ Local describe: `v1.23.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `7f44265182e591fee385fbf99405d84d155fa1e8`
+- ☁️ Remote HEAD: `fcb5cdaba44a8fb1c821319af306e3f38f18e738`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.24.0` (Commit `956e7b4cfb6762312434ecdddb796baf0775f12a`)
 - 📌 Tag-Status: **UPDATE verfügbar**
