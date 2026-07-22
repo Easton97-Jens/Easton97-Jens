@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
+_Automatisch erzeugt: 2026-07-22 18:46:02 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -131,17 +131,17 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `2fd01ed47a1fd2965754c83f53b33a789d0e07f1`
-- 🏷️ Local describe: `release-1.31.2`
+- 🔢 Local HEAD: `073ab5db06ec5f5079280a60a28f450b8f1ac504`
+- 🏷️ Local describe: `release-1.31.3`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `95a24d1b9cdd89608c601748e2fdfe94fb81e7b3`
+- ☁️ Remote HEAD: `eaac3d771b21adf4e3ca6cd79bdb398f973a1047`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.3` (Commit `073ab5db06ec5f5079280a60a28f450b8f1ac504`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.31.3` (2026-07-15T18:00:58Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.3>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.31.2`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.31.3`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -310,7 +310,7 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 - 🔢 Local HEAD: `de7e57f4b6c12699b4c47b6abb70817f1124026f`
 - 🏷️ Local describe: `v0.10.32rc3`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `3ec01dcc9ebec31ef27373d9f0961a86a8cbc6ab`
+- ☁️ Remote HEAD: `1731f3509917984c89acf4dc65704e9925e21004`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.32rc3` (Commit `de7e57f4b6c12699b4c47b6abb70817f1124026f`)
 - 📌 Tag-Status: **Up to date**
@@ -656,7 +656,7 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 - 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
 - 🏷️ Local describe: `v0.4.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `3f2d2eba8ef08d92ded7f319030790b58260c4f2`
+- ☁️ Remote HEAD: `aabca6b28f91ee11d22bdfa52f07e6f0ae74e9fe`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
 - 📌 Tag-Status: **Up to date**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 - 🔢 Local HEAD: `1e963a8680ec78ad2072792c7a1a71f3c530bd2e`
 - 🏷️ Local describe: `openssl-4.0.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ba569d08ed7ba946aaa1285c9e540b91d451a5bd`
+- ☁️ Remote HEAD: `ba2f3b557a660cbe2a0fc0e99b1830cb930a090f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -771,17 +771,17 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `6283365b1d43abadfa9b997812cef06b095f7f04`
-- 🏷️ Local describe: `v5.1.0`
+- 🔢 Local HEAD: `970583b1061b407d09b5fc1f18bbba38690e1684`
+- 🏷️ Local describe: `v5.3.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `aba09cb0553d0c02c5b8d74c95156bb64abf863e`
+- ☁️ Remote HEAD: `b06d89bf25b8d94fc01c2d92bfd23195b35348f0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.3.0` (Commit `970583b1061b407d09b5fc1f18bbba38690e1684`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v5.3.0` (2026-07-17T21:30:06Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.3.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v5.1.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v5.3.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -791,17 +791,17 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 
 - 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
-- 🔢 Local HEAD: `75b6dba593d4fff000434cd64807c6ebd50bd244`
-- 🏷️ Local describe: `release-1.25.1`
+- 🔢 Local HEAD: `c33ad1b1a21e48bfe4f140e90252a9be1b0c5745`
+- 🏷️ Local describe: `release-1.25.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ad9b12a8636dced8f7188a8e063ddc2c36c9de84`
+- ☁️ Remote HEAD: `914dbfea4e8de887c4c7ecc0bace2faf3ecc0247`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `release-1.25.1` (Commit `75b6dba593d4fff000434cd64807c6ebd50bd244`)
+- 🏷️ Neuester Tag (Git): `release-1.25.2` (Commit `c33ad1b1a21e48bfe4f140e90252a9be1b0c5745`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `release-1.25.1` (2026-05-20T09:17:20Z)
-- 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.25.1>
+- 🚀 Neuester Release (GitHub): `release-1.25.2` (2026-07-22T09:18:40Z)
+- 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.25.2>
 - 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:release-1.25.1`
+- 📌 Gewünschter Pin: `tag:release-1.25.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -814,7 +814,7 @@ _Automatisch erzeugt: 2026-07-20 06:20:30 UTC_
 - 🔢 Local HEAD: `956e7b4cfb6762312434ecdddb796baf0775f12a`
 - 🏷️ Local describe: `v1.24.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `589e241a2480702e380ffcdbe23f075dac0167d2`
+- ☁️ Remote HEAD: `1770f476d0dfc7b69a365b3c0f95544461d13cd8`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.24.0` (Commit `956e7b4cfb6762312434ecdddb796baf0775f12a`)
 - 📌 Tag-Status: **Up to date**
