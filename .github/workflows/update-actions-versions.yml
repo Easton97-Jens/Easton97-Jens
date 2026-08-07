@@ -6,8 +6,7 @@ on:
     - cron: '42 5 * * 1'
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: update-github-actions-versions
@@ -23,66 +22,108 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
           python-version: '3.x'
+          check-latest: false
 
-      - name: Update GitHub Actions
+      - name: Verify workflow update token
+        env:
+          WORKFLOW_UPDATE_TOKEN: ${{ secrets.WORKFLOW_UPDATE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "${WORKFLOW_UPDATE_TOKEN:-}" ]; then
+            echo "::error::Repository secret WORKFLOW_UPDATE_TOKEN is not configured."
+            exit 1
+          fi
+
+          echo "WORKFLOW_UPDATE_TOKEN is configured."
+
+      - name: Update GitHub Actions versions
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           python3 scripts/check-github-actions-versions.py \
             --write \
             --report actions-version-report.md
 
-      - name: Verify updated versions
+      - name: Verify updated GitHub Actions versions
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           python3 scripts/check-github-actions-versions.py \
             --report actions-version-report.md
 
       - name: Add report to workflow summary
         if: always()
+        shell: bash
         run: |
           if [ -f actions-version-report.md ]; then
             cat actions-version-report.md >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "No actions-version-report.md generated." \
+            echo "No actions-version-report.md was generated." \
               >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Create update pull request
+        id: create-pull-request
         uses: peter-evans/create-pull-request@v8.1.1
         with:
-          token: ${{ github.token }}
+          token: ${{ secrets.WORKFLOW_UPDATE_TOKEN }}
+          branch-token: ${{ secrets.WORKFLOW_UPDATE_TOKEN }}
+
+          base: main
           branch: automation/update-github-actions
           delete-branch: true
 
-          commit-message: |
-            chore: update GitHub Actions versions
-
-          title: |
-            chore: update GitHub Actions versions
+          commit-message: 'chore: update GitHub Actions versions'
+          title: 'chore: update GitHub Actions versions'
 
           body: |
-            Automated update of GitHub Actions used in:
+            This pull request was created automatically by the
+            **Update GitHub Actions versions** workflow.
 
-            `.github/workflows/`
+            It updates outdated external GitHub Actions references in:
 
-            The workflow checked all `.yml` and `.yaml`
-            workflow files and updated versions where supported.
+            - `.github/workflows/*.yml`
+            - `.github/workflows/*.yaml`
+
+            The generated version report is available in the workflow
+            step summary.
 
             Workflow run:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-          labels: |
-            dependencies
-            automated-pr
-
           add-paths: |
             .github/workflows/*.yml
             .github/workflows/*.yaml
+
+      - name: Write pull request result
+        if: always()
+        shell: bash
+        env:
+          PR_NUMBER: ${{ steps.create-pull-request.outputs.pull-request-number }}
+          PR_URL: ${{ steps.create-pull-request.outputs.pull-request-url }}
+          PR_OPERATION: ${{ steps.create-pull-request.outputs.pull-request-operation }}
+        run: |
+          {
+            echo
+            echo "## Pull request result"
+            echo
+            echo "- Operation: \`${PR_OPERATION:-none}\`"
+            echo "- Pull request: \`${PR_NUMBER:-none}\`"
+            echo "- URL: ${PR_URL:-not-created}"
+          } >> "$GITHUB_STEP_SUMMARY"
