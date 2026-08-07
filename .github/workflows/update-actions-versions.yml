@@ -111,19 +111,33 @@ jobs:
             .github/workflows/*.yml
             .github/workflows/*.yaml
 
-      - name: Write pull request result
-        if: always()
-        shell: bash
-        env:
-          PR_NUMBER: ${{ steps.create-pull-request.outputs.pull-request-number }}
-          PR_URL: ${{ steps.create-pull-request.outputs.pull-request-url }}
-          PR_OPERATION: ${{ steps.create-pull-request.outputs.pull-request-operation }}
-        run: |
-          {
-            echo
-            echo "## Pull request result"
-            echo
-            echo "- Operation: \`${PR_OPERATION:-none}\`"
-            echo "- Pull request: \`${PR_NUMBER:-none}\`"
-            echo "- URL: ${PR_URL:-not-created}"
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Create update pull request
+        id: create-pull-request
+        uses: peter-evans/create-pull-request@v8.1.1
+        with:
+          token: ${{ secrets.WORKFLOW_UPDATE_TOKEN }}
+          branch-token: ${{ secrets.WORKFLOW_UPDATE_TOKEN }}
+
+          base: main
+          branch: automation/update-github-actions
+          delete-branch: true
+
+          commit-message: 'chore: update GitHub Actions versions'
+          title: 'chore: update GitHub Actions versions'
+
+          body: |
+            This pull request was created automatically by the
+            **Update GitHub Actions versions** workflow.
+
+            It updates outdated external GitHub Actions references in:
+
+            - `.github/workflows/`
+
+            The generated version report is available in the workflow
+            step summary.
+
+            Workflow run:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          add-paths: |
+            .github/workflows
