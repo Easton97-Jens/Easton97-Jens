@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-08-07 18:33:43 UTC_
+_Automatisch erzeugt: 2026-08-10 04:32:17 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -154,7 +154,7 @@ _Automatisch erzeugt: 2026-08-07 18:33:43 UTC_
 - 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
 - 🏷️ Local describe: `pcre2-10.47`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `ff92e0b9cea5b5ae3af12ba930d03556684f098b`
+- ☁️ Remote HEAD: `907738c99186c3c96c9f08c10b2602cec781fc14`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.47` (Commit `f454e231fe5006dd7ff8f4693fd2b8eb94333429`)
 - 📌 Tag-Status: **Up to date**
@@ -460,15 +460,15 @@ _Automatisch erzeugt: 2026-08-07 18:33:43 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `14a4aed08156442530d4a3061ca1aea302019e8d`
-- 🏷️ Local describe: `v0.2.6-42-g14a4aed`
+- 🔢 Local HEAD: `611f7997dce48e2489079288a16b8581554fb4a6`
+- 🏷️ Local describe: `v0.2.7-9-g611f799`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `14a4aed08156442530d4a3061ca1aea302019e8d`
+- ☁️ Remote HEAD: `611f7997dce48e2489079288a16b8581554fb4a6`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v0.2.6` (Commit `4875eef7767940528c60ffd293fb2348232d8a62`)
+- 🏷️ Neuester Tag (Git): `v0.2.7` (Commit `38b8612527ecb003ea15cefe934f302cf1a7c27e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v0.2.6` (2026-07-29T14:21:56Z)
-- 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.6>
+- 🚀 Neuester Release (GitHub): `v0.2.7` (2026-08-08T23:30:35Z)
+- 🔗 Release-URL: <https://github.com/vozlt/nginx-module-vts/releases/tag/v0.2.7>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-08-07 18:33:43 UTC_
 - 🔢 Local HEAD: `1e963a8680ec78ad2072792c7a1a71f3c530bd2e`
 - 🏷️ Local describe: `openssl-4.0.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `cb1e161353deaea65fb0f5484aab06d1d76dc2d0`
+- ☁️ Remote HEAD: `7fba23f197791b95f72d30ef6adee0f42c43bdaf`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
