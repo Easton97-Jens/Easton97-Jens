@@ -29,12 +29,12 @@ git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	d6c43d74f5
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	afb50796c16a2a8cdebfdd86ebb8806b05db3a35	# from:default-branch
-git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git	commit	02d98b02306d69a35866e4b8eab62183c6dc96bb	# from:default-branch
+git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git	commit	658990e20a5f1cefbf760eb427741ce95b6eebc9	# from:default-branch
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	f510eb561ce7c9b7e30fe5897a668bf0c744f803	# from:default-branch
 git	ngx_waf	https://github.com/Easton97-Jens/ngx_waf.git	commit	458b6a62e26c201bc72e1366e87e775fab7d9efa	# from:default-branch
-git	njs	https://github.com/nginx/njs.git	commit	bcc0a663b0991a5d46279a884e69639357da97aa	# from:default-branch
-git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	2f46293b32c58d5be250aa6d3bac0e4ba9260738	# from:default-branch
-git	openresty	https://github.com/openresty/openresty.git	commit	a1ba01b400a28aac36f46c410c26d7fb2d5e922e	# from:default-branch
+git	njs	https://github.com/nginx/njs.git	commit	3e02ae0fae030cd802075f42b7037fe3df96e2f6	# from:default-branch
+git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4c88f6389e301fd1958b0448f0e0ce01888a20c5	# from:default-branch
+git	openresty	https://github.com/openresty/openresty.git	commit	e448980827390dfdb286460df61141c0b4f3ff58	# from:default-branch
 git	openssl	https://github.com/openssl/openssl.git	commit	1e963a8680ec78ad2072792c7a1a71f3c530bd2e	# from:tag:openssl-4.0.1
 git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	f454e231fe5006dd7ff8f4693fd2b8eb94333429	# from:tag:pcre2-10.47
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	9344b4d0ca09429db9ec450660654b31a7b4470b	# from:default-branch
