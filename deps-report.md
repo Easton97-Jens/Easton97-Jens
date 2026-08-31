@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-08-27 08:43:37 UTC_
+_Automatisch erzeugt: 2026-08-31 09:26:37 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -71,10 +71,10 @@ _Automatisch erzeugt: 2026-08-27 08:43:37 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `092a9e454ae29516cc3b23f845ce81514aeb8a98`
-- 🏷️ Local describe: `v1.31.1.1-22-g092a9e4`
+- 🔢 Local HEAD: `d47d98d6c8039582e5ec5165f87798d07e41eead`
+- 🏷️ Local describe: `v1.31.1.1-23-gd47d98d`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `092a9e454ae29516cc3b23f845ce81514aeb8a98`
+- ☁️ Remote HEAD: `d47d98d6c8039582e5ec5165f87798d07e41eead`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.31.1.1` (Commit `7a494b66293629b09ea6374d2bd150c403e9022b`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -111,10 +111,10 @@ _Automatisch erzeugt: 2026-08-27 08:43:37 UTC_
 
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
-- 🔢 Local HEAD: `fbfc558aacd57a54623df0ced4c31a28f81f8ff2`
-- 🏷️ Local describe: `v2.1-20260824`
+- 🔢 Local HEAD: `1b3e6c0bb78f1edfeaa895816ec6fec9d7a11a6b`
+- 🏷️ Local describe: `v2.1-20260824-1-g1b3e6c0b`
 - 🌿 Default branch: `v2.1-agentzh`
-- ☁️ Remote HEAD: `fbfc558aacd57a54623df0ced4c31a28f81f8ff2`
+- ☁️ Remote HEAD: `1b3e6c0bb78f1edfeaa895816ec6fec9d7a11a6b`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v2.1.0-beta3` (Commit `8271c643c21d1b2f344e339f559f2de6f3663191`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-08-27 08:43:37 UTC_
 - 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
 - 🏷️ Local describe: `openssl-4.0.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `6a7fec3fe5052b2db441afd699e2610e610392f9`
+- ☁️ Remote HEAD: `acde7bc05a9979abce12c4f92d2a0aa0a3d61175`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -774,13 +774,13 @@ _Automatisch erzeugt: 2026-08-27 08:43:37 UTC_
 - 🔢 Local HEAD: `991e67ff4cf04df4dd89e407f8b920c6936cb56a`
 - 🏷️ Local describe: `v5.5.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `408de5ef2cfca137ded81190156822102135e4d7`
+- ☁️ Remote HEAD: `51cbeccf8ea55db59a5e53f405e17a5468d9f62b`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v5.5.0` (Commit `991e67ff4cf04df4dd89e407f8b920c6936cb56a`)
-- 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v5.5.0` (2026-08-05T19:01:00Z)
-- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.5.0>
-- 📦 Release-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `v5.6.0` (Commit `51cbeccf8ea55db59a5e53f405e17a5468d9f62b`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `v5.6.0` (2026-08-27T12:18:53Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.6.0>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:v5.5.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
