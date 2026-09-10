@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
+_Automatisch erzeugt: 2026-09-10 12:00:14 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -131,17 +131,17 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `39ffdd8ece695aeb3874c7d3eaf863dc64e82482`
-- 🏷️ Local describe: `release-1.31.4`
+- 🔢 Local HEAD: `231a60ee3e90a43b829b9ca0a3013a8359b98d7e`
+- 🏷️ Local describe: `release-1.31.5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `231a60ee3e90a43b829b9ca0a3013a8359b98d7e`
+- ☁️ Remote HEAD: `df5269cc425f4cb1288fb8ca9f7e22166103feee`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.5` (Commit `231a60ee3e90a43b829b9ca0a3013a8359b98d7e`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.31.5` (2026-09-02T14:31:46Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.5>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.31.4`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.31.5`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -151,8 +151,8 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 
 - 🌐 URL: `https://github.com/PCRE2Project/pcre2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/pcre2`
-- 🔢 Local HEAD: `f454e231fe5006dd7ff8f4693fd2b8eb94333429`
-- 🏷️ Local describe: `pcre2-10.47`
+- 🔢 Local HEAD: `7978954dbd2efc6f2196869290553cf1871b4ce6`
+- 🏷️ Local describe: `pcre2-10.48`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `aac57f978e38fb4a04899d623b68e0fbb5bcaf6c`
 - 🔄 Branch-Status: **UPDATE verfügbar**
@@ -160,8 +160,8 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `pcre2-10.48` (2026-08-31T18:01:37Z)
 - 🔗 Release-URL: <https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.48>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:pcre2-10.47`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:pcre2-10.48`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `71e09e9cdbf0a6626da3cec8f02cd637bbf8ae0e`
-- 🏷️ Local describe: `1.0.1-22-g71e09e9c`
+- 🔢 Local HEAD: `c837f4c511c014131dd47626c59231cbd6b7910b`
+- 🏷️ Local describe: `1.0.1-35-gc837f4c5`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `71e09e9cdbf0a6626da3cec8f02cd637bbf8ae0e`
+- ☁️ Remote HEAD: `c837f4c511c014131dd47626c59231cbd6b7910b`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `1.0.1` (Commit `1b648f8805596c95368f8fa428a5c38c5d279857`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -656,7 +656,7 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 - 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
 - 🏷️ Local describe: `v0.4.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `aabca6b28f91ee11d22bdfa52f07e6f0ae74e9fe`
+- ☁️ Remote HEAD: `4cd30f4744f7ba71a9f4e6f62475e708e80ea11d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
 - 📌 Tag-Status: **Up to date**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 - 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
 - 🏷️ Local describe: `openssl-4.0.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1935d215b5c6bc8619342e6271cfd52837517112`
+- ☁️ Remote HEAD: `92b20ad864510e361092b866de1750c867567b99`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -771,17 +771,17 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `991e67ff4cf04df4dd89e407f8b920c6936cb56a`
-- 🏷️ Local describe: `v5.5.0`
+- 🔢 Local HEAD: `a3d1e685552f05a9ad04a2946962c03e97bdecac`
+- 🏷️ Local describe: `v5.8.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `254c4cf5a18247a1eef5bfb3d99d48b6c2cff5c4`
+- ☁️ Remote HEAD: `e4117b4adeb813aaebb418521328c04044b2d571`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.8.0` (Commit `a3d1e685552f05a9ad04a2946962c03e97bdecac`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v5.8.0` (2026-09-03T15:00:47Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.8.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v5.5.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v5.8.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -794,7 +794,7 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 - 🔢 Local HEAD: `a45da353d3feb5d8fc00685fa1ceda3816d5108f`
 - 🏷️ Local describe: `release-1.26.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2df646e05f135c45348dc71ef1722aca0c906287`
+- ☁️ Remote HEAD: `b8577a9c04ef65871643255b7928b40d63fd9c4f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.26.0rc1` (Commit `a45da353d3feb5d8fc00685fa1ceda3816d5108f`)
 - 📌 Tag-Status: **Up to date**
@@ -814,7 +814,7 @@ _Automatisch erzeugt: 2026-09-07 08:00:42 UTC_
 - 🔢 Local HEAD: `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`
 - 🏷️ Local describe: `v1.25.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `3b0b91c3e2e27cbb51400daa09cf1d33647f5042`
+- ☁️ Remote HEAD: `2cd46ea324d0cf9fbdaefc5c8d977444fa9bba1d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.25.0` (Commit `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`)
 - 📌 Tag-Status: **Up to date**
