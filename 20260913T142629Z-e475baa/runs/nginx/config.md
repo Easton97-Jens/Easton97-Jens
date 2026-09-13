@@ -1,0 +1,5 @@
+# Configuration
+
+The initial attempt reached path validation and exited 77: the harness assigned worker-state/server-log paths to `nobody`, while `runtime_path_utils` rejected non-root-owned paths beneath `/var/tmp` (FND-PARENT-1099).
+
+A focused retry used direct mode-0700 root `/var/tmp/codex/ModSecurity-conector/n-e475`, worker `www-data:www-data` (UID/GID 33), and a previously prepared runtime component snapshot (`SKIP_RUNTIME_COMPONENT_PREPARE=1`). Snapshot/component resolution passed. The retry then failed before configuration parsing in `prepare_nginx_worker_paths`: `chown` to `www-data` returned `EINVAL`. Disposable probes showed the same `EINVAL` for `daemon:daemon` and `nobody` with its actual primary group on this filesystem. The wrapper/stage command returned 1; a child config-load exit was not separately captured. No root worker was used. Therefore this retry did not establish whether the shorter root or alternate supported identity resolves the later validator conflict; the earlier exit-77 observation remains historical evidence, while the retry exposed an earlier filesystem ownership boundary.

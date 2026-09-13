@@ -1,0 +1,3 @@
+# Evidence record — FND-RUN-008
+
+Run `20260913T142629Z-e475baa`. The approved-wrapper Sonar issue query is recorded in `22-test-and-command-evidence.md` and summarized in `13-sonarqube-quality-state.md`: Parent returned two open issues and Framework one. The report identifies Parent HAProxy `c:S924` as MAJOR at line 5817 and Framework `python:S1192` as CRITICAL at line 112; the same Framework issue is mirrored in the nested Parent analysis scope. The severity label is not treated as a security validation. Exact issue keys, source file paths, and raw API records were not attached to the packet, so owner/source triage remains necessary.

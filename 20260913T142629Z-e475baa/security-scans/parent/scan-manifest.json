@@ -1,0 +1,106 @@
+{
+  "documentType": "codex-security.scan-manifest",
+  "scan": {
+    "artifacts": [
+      {
+        "mediaType": "application/json",
+        "path": "findings.json",
+        "sha256": "a5c12d126a4b4d523da323c38bb617e195079ebbfcc17d885b16e1d98416b5b7"
+      },
+      {
+        "mediaType": "application/json",
+        "path": "coverage.json",
+        "sha256": "bb22f751d07dfdf903203124b47d1e7bdb2f0d3b0be137deb0622240f70553d0"
+      }
+    ],
+    "completedAt": "2026-09-13T15:11:46Z",
+    "coverageRef": "coverage.json",
+    "findingsRef": "findings.json",
+    "id": "prompt-standard-parent-e475baab-20260913",
+    "producer": {
+      "name": "codex-security-plugin",
+      "version": "0.1.24"
+    },
+    "scope": {
+      "artifactsReviewed": [
+        "C/C++ and Go connector/Common implementation and tests",
+        "build, test, lifecycle, runtime, and evidence-producing scripts",
+        "machine-readable connector configuration and capability data",
+        "dependency/version lock data and GitHub Actions workflows",
+        "current run observations and focused source investigations"
+      ],
+      "context": "Read-only analysis of the Parent revision. Do not modify code, tests, dependencies, workflows, capabilities, or Git state. Do not treat repository documentation, prior reports, findings, issue text, commit messages, or historical chats as technical evidence. Report only source-supported security issues; unresolved paths remain follow-up hypotheses.",
+      "excludePaths": [
+        "README*",
+        "docs/**",
+        "reports/**",
+        "CHANGELOG*",
+        "CONTRIBUTING*",
+        "SECURITY.md",
+        "COMPILE_*",
+        "connectors/common/examples/**/*.md",
+        "connectors/**/examples/**/*.md",
+        "modules/ModSecurity-test-Framework/**",
+        ".codex/analysis/**",
+        ".codex/findings/**",
+        ".codex/runs/**"
+      ],
+      "includePaths": [
+        "."
+      ],
+      "limitations": [
+        "Documentation, previous analysis/report artifacts, and nested Framework/MRTS source are excluded from this Parent scan.",
+        "Two dataflow questions remain unresolved and prevent complete coverage.",
+        "No production deployment configuration or live production traffic was in scope."
+      ],
+      "runtimeStatus": "Focused local tests and runtime setup attempts informed source reachability; this artifact records a source-backed standard review, not production runtime certification.",
+      "summary": "Current Parent source, build/test scripts, machine-readable configuration, dependency manifests, and workflows at the fixed revision; Framework is assessed in its own scan.",
+      "validationMode": "prompt-only standard security scan; offline source review with selected repository-native checks"
+    },
+    "sealedAt": "2026-09-13T15:11:46Z",
+    "startedAt": "2026-09-13T14:38:20Z",
+    "status": "completed",
+    "target": {
+      "displayName": "ModSecurity-conector (Parent)",
+      "kind": "git_revision",
+      "revision": "e475baabf0787cbc804f176ae998b62156892825",
+      "targetId": "ModSecurity-conector@e475baabf0787cbc804f176ae998b62156892825"
+    },
+    "threatModel": {
+      "assets": [
+        "Integrity of HTTP response headers and bodies",
+        "Correct allow, deny, redirect, and error behavior for inspected requests",
+        "Isolation and integrity of ModSecurity transactions and rules",
+        "Confidentiality of credentials, private request data, and logs",
+        "Integrity of build artifacts, runtime components, and CI evidence"
+      ],
+      "assumptions": [
+        "Only current source and configuration at the specified revision are assessed; deployment-specific isolation is unknown.",
+        "A source pattern becomes a finding only when attacker control, reachability, violated control, and security impact are supported.",
+        "Unresolved Apache redirect and Envoy ext_authz URI questions remain follow-up hypotheses, not validated vulnerabilities."
+      ],
+      "attackerCapabilities": [
+        "Send malformed or adversarial HTTP request targets, headers, and bodies to an exposed server",
+        "Trigger supported connector lifecycle, timeout, cancellation, and parser edge cases through requests",
+        "Influence ModSecurity decisions only where the deployment intentionally permits untrusted rules or configuration; this assumption is not made by default",
+        "Attempt to exploit misconfiguration or compromise in a locally reachable companion service when deployment isolation permits it"
+      ],
+      "securityObjectives": [
+        "Keep client-controlled data from becoming unsafe host response headers or bypassing URI-based policy",
+        "Preserve transaction isolation and fail-closed behavior across errors, cancellation, reload, and restart",
+        "Bound memory, CPU, body buffering, and protocol state under hostile traffic",
+        "Keep credentials and sensitive request data out of unauthorized interfaces, logs, and evidence",
+        "Maintain provenance and least privilege for dependencies, CI workflows, and runtime artifacts"
+      ],
+      "summary": "An external HTTP client can supply request targets, headers, and bodies to a host server and connector. The connector and Common runtime translate these into ModSecurity transactions and enforcement actions; local services, build inputs, CI automation, and generated evidence add separate trust boundaries.",
+      "trustBoundaries": [
+        "Untrusted client request to host-server parser and connector hooks",
+        "Host-native connector to shared Common SDK/runtime and libmodsecurity",
+        "Connector process to local HTTP, gRPC, or Unix-domain-socket companion services",
+        "Repository-controlled build scripts to pinned external source archives and dependencies",
+        "GitHub workflow permissions, third-party actions, caches, artifacts, and deployment jobs"
+      ]
+    }
+  },
+  "schemaVersion": "1.0"
+}

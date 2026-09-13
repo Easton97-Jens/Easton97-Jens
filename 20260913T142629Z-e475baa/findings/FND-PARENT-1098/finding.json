@@ -1,0 +1,85 @@
+{
+  "id": "FND-PARENT-1098",
+  "title": "Apache full-profile body marker is rejected before expected rule block",
+  "title_de": "Apache weist Body-Marker im Vollprofil vor erwartetem Regelblock ab",
+  "category": "runtime_defect",
+  "repository": "Parent",
+  "ownership": "parent",
+  "priority": "P1",
+  "severity": "not_applicable",
+  "confidence": "reproduced",
+  "status": "validated",
+  "release_blocker": true,
+  "security_relevant": false,
+  "connector": "apache",
+  "protocol": "HTTP request body inspection",
+  "profile": "Apache full profile",
+  "affected_files": [
+    "connectors/apache2/",
+    "connectors/apache2/src/msc_filters.c",
+    "apache-exec/runs/apache/apache-full-lifecycle-20260913T1531Z/host-runtime/apache-runtime/deny_request_body_marker_403/result.json"
+  ],
+  "affected_symbols": [
+    "AP_FILTER_ERROR (-102) terminal filter error",
+    "Apache request-body prefetch / connector body inspection"
+  ],
+  "observed_behavior": "deny_request_body_marker_403 returned HTTP 413 rather than expected 403, no audit log; Apache logged proxy:error (-102) Unknown error -102 ... AH01095: prefetch request body failed. P1/P3 passed.",
+  "expected_behavior": "Bounded marker request reaches rule, returns 403 and produces correlated audit evidence.",
+  "impact": "Request-body block path differs from policy expectation; premature body-read failure prevents expected status/audit behavior.",
+  "preconditions": [
+    "Pinned Apache host",
+    "Full-profile body marker rule and runtime configuration"
+  ],
+  "reproduction": [
+    "Run deny_request_body_marker_403 and inspect result JSON and Apache host log."
+  ],
+  "evidence": [
+    {
+      "run_id": "20260913T142629Z-e475baa",
+      "artifact_path": "/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/apache-exec/runs/apache/apache-full-lifecycle-20260913T1531Z/host-runtime/apache-runtime/deny_request_body_marker_403/result.json",
+      "artifact_type": "runtime_result_json",
+      "sha256": "0053506437eabd37173934ff98288fe82c1ca0b2cd4a1295e69bbddc126512ea",
+      "command": "Apache full-profile deny_request_body_marker_403 runtime case",
+      "working_directory": "/root/git/ModSecurity-conector",
+      "exit_code": 1,
+      "observed_at": "2026-09-13",
+      "retention_status": "raw_file_removed_with_exact_registered_root_after_hash_consolidation; hash_retained; raw_bytes_unavailable"
+    }
+  ],
+  "root_cause": "The status path maps AP_FILTER_ERROR=-102 after terminal filter error to mod_proxy prefetch AH01095 and client 413. The original filter error trigger and rule interaction remain untraced.",
+  "proposed_remediation": "Trace the terminal filter error and prefetch interaction; correlate logs and repair only proven boundary while preserving limits/fail-closed behavior.",
+  "acceptance_criteria": [
+    "Same bounded marker request reaches rule, returns 403 and has audit evidence.",
+    "P1/P3 remain passing.",
+    "Oversized/malformed body controls fail safely."
+  ],
+  "validation_plan": [
+    "Rerun full profile and correlate status/audit.",
+    "Trace AP_FILTER_ERROR origin and test body boundaries, follow-up and host recovery.",
+    "Resolve separate P4 runner output-root gap before claiming full P4 coverage."
+  ],
+  "regression_tests": [
+    "deny_request_body_marker_403",
+    "Body size boundary tests"
+  ],
+  "legitimate_control_tests": [
+    "P1/P3 pass",
+    "Oversized/malformed bodies remain safely handled"
+  ],
+  "dependencies": [
+    "Trace terminal filter error",
+    "Audit path correlation"
+  ],
+  "blocked_by": [
+    "Original filter error trigger remains unproven",
+    "Separate P4 output-root mismatch leaves that phase evidence incomplete"
+  ],
+  "duplicates": [],
+  "related_findings": [],
+  "source_run_ids": [
+    "20260913T142629Z-e475baa"
+  ],
+  "created_at": "2026-09-13",
+  "updated_at": "2026-09-13",
+  "final_disposition": null
+}

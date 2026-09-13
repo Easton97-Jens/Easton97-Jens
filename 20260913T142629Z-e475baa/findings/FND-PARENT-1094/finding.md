@@ -1,0 +1,12 @@
+# FND-PARENT-1094 — pinned ModSecurity 3.0.16 has conditional high-advisory exposure
+
+- Category `dependency_risk`; repository/ownership: Framework / `framework`; priority P1; severity `high`; confidence `candidate`; status `triaged`; release blocker: yes pending applicability review; security-relevant: yes.
+- Observed: the selected ModSecurity version is 3.0.16. The official GHSA-qrjc-3jpc-3h2g describes a high-impact `t:hexDecode` query-triggered crash and does not list a fixed release. The separate multipart advisory is fixed in 3.0.16. Expected: the selected engine version is outside every applicable known high-impact affected range, or an explicit mitigation/exposure decision is documented.
+- Impact: if the advisory's affected conditions match the built/runtime engine and an attacker can reach the relevant rule/transform, a crafted query may cause a crash/availability loss. Applicability, reachable configuration, and exploitability have not been demonstrated here; this record is not a confirmed exploit finding.
+- Affected files/symbols: Framework runtime component pin/lock for ModSecurity 3.0.16; upstream `t:hexDecode` implementation and rule reachability remain to be traced.
+- Preconditions/reproduction: compare pinned version with official advisory affected range; then reproduce with the exact engine build and controlled rule/query after safe isolated harness setup. Official reference: `https://github.com/owasp-modsecurity/ModSecurity/security/advisories/GHSA-qrjc-3jpc-3h2g`.
+- Root cause: unresolved conditional version/advisory overlap; runtime reachability is unknown.
+- Proposed remediation: establish exact applicability and reachability; if affected, upgrade to an upstream fixed commit when available or disable/mitigate the transform on attacker-controlled inputs with explicit review.
+- Acceptance: advisory range and engine commit are reconciled; reachable vulnerable behavior is either absent by rerun or a reviewed mitigation blocks the trigger and preserves legitimate decoding behavior.
+- Validation/regression: pinned-engine reproduction, safe/non-crashing controls, CRS rule path, and availability/recovery tests. Legitimate control: valid hexDecode transformation remains correct for allowed inputs.
+- Dependencies/blockers: authoritative affected-version range and reachability trace. Related findings: none. Residual risk: potentially high if the conditional path is reachable. History: run `20260913T142629Z-e475baa`.

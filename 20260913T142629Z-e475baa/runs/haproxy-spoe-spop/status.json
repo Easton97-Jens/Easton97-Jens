@@ -1,0 +1,1 @@
+{"path":"haproxy-spoe-spop","disposition":"partial_capability_sweep_with_explicit_response_boundary","build":"selftests_passed","config":"response_companion_absent","runtime":"51_of_54_observations_passed","recovery":"selftest_passed_live_recovery_unassessed","production_ready":false}

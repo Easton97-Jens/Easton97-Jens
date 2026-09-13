@@ -1,0 +1,3 @@
+# Cleanup
+
+No server, broker, worker, listener, or socket was started. The temporary execute-only ACL from the initial attempt was restored. During the retry, the runtime lock was released, port 18081 was free afterward, and disposable ownership-probe directories were removed. The registered NGINX retry root and raw initial build/harness evidence were removed with the main run root after durable evidence consolidation at `2026-09-13T17:25:51Z`; `test ! -e` passed for the retry root. Raw bytes are unavailable. Exact retry start/end timestamps and a standalone stdout/status artifact were not captured in the delegated record. The final global check found no relevant connector process, run-assigned TCP port, or UDS.

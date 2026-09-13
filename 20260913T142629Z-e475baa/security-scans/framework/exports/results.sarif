@@ -1,0 +1,43 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "prompt-standard-framework-d4f7b69d-20260913"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": [
+            {
+              "level": "warning",
+              "message": {
+                "text": "Framework-local tests cannot establish whether attacker-controlled ModSecurity redirect values reach the Parent Apache Location assignment or how the exact host serializes CR/LF. Resolve in the Parent-owned adapter source and pinned runtime."
+              }
+            },
+            {
+              "level": "warning",
+              "message": {
+                "text": "The /auth ext_authz path-prefix configuration is Parent-owned and not present in the Framework source scope. The callback URI evaluated by Common remains unverified; resolve in the Parent configuration/service path and pinned Envoy runtime."
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "codexSecurityCoverageCompleteness": "partial",
+        "codexSecuritySchemaVersion": "1.0",
+        "codexSecurityTargetKind": "git_revision"
+      },
+      "results": [],
+      "tool": {
+        "driver": {
+          "name": "Codex Security",
+          "rules": [],
+          "version": "0.1.24"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

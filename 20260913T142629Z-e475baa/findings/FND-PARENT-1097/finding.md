@@ -1,0 +1,13 @@
+# FND-PARENT-1097 — component preparation leaves build objects in the Parent checkout
+
+- Category `storage_cleanup`; repository/ownership: Parent / `parent`; priority P2; severity `not_applicable`; confidence `confirmed`; status `validated`; release blocker: no; security-relevant: no.
+- Observed: runtime component preparation generated four untracked artifacts in the authoritative Parent checkout: `connectors/.libs/profile_registry.o`, `connectors/profile_registry.lo`, `connectors/profile_registry.o`, and `connectors/profile_registry.slo`. Exact path, stat, and hash evidence was recorded before all four were moved to registered task-owned temporary quarantine. The Parent checkout is now clean.
+- Impact: the generated outputs polluted the authoritative checkout and could have confused review or cleanup. The immediate artifacts are contained; recurrence remains possible because the output-root cause has not been fixed or retested.
+- Affected files/symbols: the four paths above; Apache connector build output configuration for `profile_registry.c`.
+- Preconditions/reproduction: run the runtime-component/Apache build path with the run's external roots; inspect `git status --short` and the exact output paths. The producing compile command is captured in the Apache build log.
+- Root cause: at least one build invocation resolved libtool/object output paths to the authoritative checkout despite external output-root configuration; exact variable/target propagation needs confirmation.
+- Proposed remediation: correct output-root propagation for the build target, then rebuild from registered external roots and verify outputs remain outside the checkout.
+- Acceptance: the exact artifact quarantine is verified and the Parent checkout remains clean; additionally, after correcting the output-root cause, a repeat build with external outputs creates no checkout artifacts and leaves tracked files and gitlinks unchanged. The latter remains outstanding.
+- Validation/regression: exact path/stat/hash comparison and absence from Parent were verified after quarantine; no tracked source diff remains. Inspect the compiler command and repeat the build after the root-cause correction. Legitimate control: normal source tree remains unchanged.
+- Dependencies/blockers: diagnose output-root propagation and rerun an isolated external-output build. Related findings: none. Residual risk: the unresolved cause may recreate checkout artifacts. History: run `20260913T142629Z-e475baa`; cleanup verified, cause open and not retested.
+- Retention: the exact registered run tree and quarantined artifact bytes were removed after durable evidence consolidation at `2026-09-13T17:25:51Z`. Full hashes and derived records remain; raw artifact/log bytes are unavailable.

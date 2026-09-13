@@ -1,0 +1,3 @@
+# Evidence record — FND-RUN-004
+
+Run `20260913T142629Z-e475baa`. A fresh read-only command, `git -C modules/ModSecurity-test-Framework worktree list --porcelain`, returned four `prunable` registrations under `/var/tmp/codex/ModSecurity-conector/worktrees/framework/`: `detectiononly-apache-haproxy-20260826`, `framework-defensive-security-audit-pr`, `merge-pr360-pr115-master`, and `pr344-runtime-input`. The registered directories were absent, as reported in `03-git-and-submodule-state.md`. No prune or other Git write was performed. Commit ownership/reachability remains to be reviewed before cleanup.

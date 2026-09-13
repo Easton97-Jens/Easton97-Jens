@@ -1,0 +1,3 @@
+# Source resolution
+
+Pinned Envoy 1.39.1, ext_authz service, and response-observer were built. SHA-256 values: Envoy `002c6e1c69ed0fa0ea381887247cadadfaec9481375fa8d8d2b1731eeabf40b8`; ext_authz service `943b306b919898b825300feab0425fd025413451b6ae6b72820ee7a623d244bc`; response-observer `36a8addaf65e978f3d777bcdc43c048b76b0b800a29e617ceb81413cbeef6812`. External build evidence is under `/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/envoy-exec`. The original long-root attempt and the two direct-root retries are separate execution attempts; see `summary.md`, `commands.tsv`, and the corresponding registered temporary roots.

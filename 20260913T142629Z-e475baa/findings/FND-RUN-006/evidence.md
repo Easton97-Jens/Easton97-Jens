@@ -1,0 +1,3 @@
+# Evidence record — FND-RUN-006
+
+Run `20260913T142629Z-e475baa`. The wrapper-authenticated SCA/dependency-risk attempt is recorded in `22-test-and-command-evidence.md` and `13-sonarqube-quality-state.md`: temporary exact-revision copies were used for Parent and Framework, and both queries returned `blocked_external_dependency`, exit 1, because the current connection lacked the required plan entitlement. The approved local authentication path is `/usr/local/bin/sonar-with-env`; no credentials are stored here. No usable SCA result was returned, so this evidence supports an assessment blocker, not a clean dependency result. Raw query output was not attached to the run-local packet.

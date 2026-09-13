@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "run_id": "20260913T142629Z-e475baa",
+  "owner": "general-state-analysis-20260913T142629Z-e475baa",
+  "created_at_utc": "2026-09-13T14:26:29Z",
+  "entries": [
+    {
+      "path": "/root/git/ModSecurity-conector/.codex/analysis/general-state/20260913T142629Z-e475baa",
+      "type": "durable_analysis_run",
+      "purpose": "retained reports, bounded evidence indexes, matrices, and run-local findings",
+      "created_at_utc": "2026-09-13T14:26:29Z",
+      "expected_removal": false,
+      "evidence_relevance": "canonical durable output for this user request",
+      "status": "retained"
+    },
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa",
+      "type": "task_owned_external_runtime_root",
+      "purpose": "source copies, builds, caches, runtime state, bounded logs, transient evidence, and quarantined Parent build artifacts",
+      "created_at_utc": "2026-09-13T14:40:00Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; selected sanitized evidence will be indexed into the durable run",
+      "status": "removed_after_durable_evidence_consolidation; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/n-e475",
+      "type": "task_owned_short_nginx_runtime_root",
+      "purpose": "focused NGINX config, start, and traffic retry with the supported www-data worker identity",
+      "registered_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized command and result evidence will be retained in the durable NGINX path report",
+      "status": "not_created; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/e-e475-a",
+      "type": "task_owned_short_envoy_runtime_root",
+      "purpose": "first focused Envoy ext_authz config and end-to-end traffic retry with Unix socket paths below the platform limit",
+      "registered_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized command and result evidence will be retained in the durable Envoy ext_authz path report",
+      "status": "not_created; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/e-e475-b",
+      "type": "task_owned_short_envoy_runtime_root",
+      "purpose": "independent Envoy ext_authz repeat when the first focused retry passes",
+      "registered_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized repeat evidence will be retained in the durable Envoy ext_authz path report",
+      "status": "not_created; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/n-e475",
+      "type": "task_owned_short_nginx_runtime_root",
+      "purpose": "focused NGINX config, start, and traffic retry with the supported www-data worker identity",
+      "created_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized command and result evidence will be retained in the durable NGINX path report",
+      "status": "removed_after_durable_evidence_consolidation; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/e-e475-a",
+      "type": "task_owned_short_envoy_runtime_root",
+      "purpose": "first focused Envoy ext_authz config and end-to-end traffic retry with Unix socket paths below the platform limit",
+      "created_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized command and result evidence will be retained in the durable Envoy ext_authz path report",
+      "status": "removed_after_durable_evidence_consolidation; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    },
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/e-e475-b",
+      "type": "task_owned_short_envoy_runtime_root",
+      "purpose": "independent Envoy ext_authz repeat when the first focused retry passes",
+      "created_at_utc": "2026-09-13T16:54:06Z",
+      "expected_removal": true,
+      "evidence_relevance": "transient; sanitized repeat evidence will be retained in the durable Envoy ext_authz path report",
+      "status": "removed_after_durable_evidence_consolidation; test_not_exists_passed_at_2026-09-13T17:25:51Z"
+    }
+  ],
+  "prohibited_cleanup": [
+    "git clean",
+    "git reset --hard",
+    "unregistered, broad, or force removal without exact-path authorization and verification",
+    "foreign process or path removal",
+    "original Parent/Framework/MRTS checkout removal"
+  ],
+  "final_reconciliation": {
+    "completed_at_utc": "2026-09-13T17:25:51Z",
+    "parent_artifacts": {
+      "status": "removed_with_registered_task_root_after_hashes_and_paths_were_retained",
+      "quarantine_path": "/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/cleanup-quarantine/parent-connectors",
+      "items": [
+        {"source": "connectors/.libs/profile_registry.o", "sha256": "1f2743b1af8b6fc08f72c274e5fa07cd406f8c4c4c725beac1a8af0b40c90f43"},
+        {"source": "connectors/profile_registry.lo", "sha256": "ff9abaddd6ee6c2707a8397f852514ed225d84b477372dce31dd82caf1712258"},
+        {"source": "connectors/profile_registry.o", "sha256": "1f2743b1af8b6fc08f72c274e5fa07cd406f8c4c4c725beac1a8af0b40c90f43"},
+        {"source": "connectors/profile_registry.slo", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+      ],
+      "empty_parent_directory": "connectors/.libs removed with rmdir after its only file was moved",
+      "raw_artifacts_available": false
+    },
+    "parent_checkout_status": "clean_on_original_revision_e475baabf0787cbc804f176ae998b62156892825",
+    "framework_mrts_status": "clean_on_original_revisions; gitlinks_match; foreign_prunable_worktrees_untouched",
+    "connector_process_listener_socket_check": "no_relevant_connector_process; no_run_assigned_tcp_port_or_uds_present",
+    "registered_external_roots": "exact_task_root_and_three_created_short_roots_removed; all_four_test_not_exists_passed",
+    "uncreated_alternative_roots": "three_paths_never_created; all_three_test_not_exists_passed",
+    "raw_runtime_evidence": "removed_with_registered_roots_after_durable_hash_and_summary_consolidation; raw_bytes_unavailable",
+    "haproxy_lane_cleanup": "included_in_removed_registered_task_root; prior lane report recorded no processes, 56 ports free, and no UDS; RSS/FD sample not collected",
+    "task_root_removal": "complete_after_durable_evidence_consolidation_and_final_process_listener_checkout_reconciliation"
+  }
+}

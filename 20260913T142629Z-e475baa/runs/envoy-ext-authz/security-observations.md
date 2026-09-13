@@ -1,0 +1,3 @@
+# Security observations
+
+Short-root live requests confirmed a rule-based request block (403) and the supplemental run confirmed response-header P3 blocking (403) plus a P4 log-only decision (upstream response remained 200). The built-in P3 mismatch is explained by its missing expected response header, rather than treated as proof of an enforcement failure. The callback URI is logged with `/auth`; the corresponding original pre-prefix URI was not independently retained, leaving authorization URI equivalence unproven. No bypass or URI-confusion defect was demonstrated. Supplemental rules were mode `0600` task-local input, not product policy. Response-body enforcement and fail-mode behavior under transport failure remain untested.

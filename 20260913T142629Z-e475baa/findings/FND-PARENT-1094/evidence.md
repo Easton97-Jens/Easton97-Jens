@@ -1,0 +1,3 @@
+# Evidence record — FND-PARENT-1094
+
+Run: `20260913T142629Z-e475baa`. The run owner reports the Framework runtime pin as ModSecurity `3.0.16` and the official advisory `GHSA-qrjc-3jpc-3h2g` as high impact for a `t:hexDecode` query-triggered crash, with no fixed version listed at review time. The owner separately reports the multipart advisory as fixed in `3.0.16`. Official primary source: https://github.com/owasp-modsecurity/ModSecurity/security/advisories/GHSA-qrjc-3jpc-3h2g . This record captures conditional advisory exposure only; it does not establish vulnerable code reachability or exploitability.

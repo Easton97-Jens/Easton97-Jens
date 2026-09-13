@@ -1,0 +1,109 @@
+{
+  "id": "FND-PARENT-1096",
+  "title": "Envoy ext_authz fixture mismatch and URI-correlation gap",
+  "title_de": "Envoy-ext_authz-Fixtureabweichung und URI-Korrelationslücke",
+  "category": "test_gap",
+  "repository": "Host environment",
+  "ownership": "host_environment",
+  "priority": "P2",
+  "severity": "not_applicable",
+  "confidence": "reproduced",
+  "status": "validated",
+  "release_blocker": false,
+  "security_relevant": true,
+  "connector": "envoy",
+  "protocol": "ext_authz over UDS",
+  "profile": "Envoy ext_authz host fixture and URI correlation",
+  "affected_files": [
+    "connectors/envoy/harness/run_envoy_connector_runtime.sh",
+    "Envoy ext_authz test rules and fixture",
+    "UDS path setup"
+  ],
+  "affected_symbols": [
+    "native response rule condition X-Modsec-Upstream=block",
+    "authorization URI mapping",
+    "UDS socket path construction"
+  ],
+  "observed_behavior": "The original long-root attempt derived a 147-149-byte UDS path against a 108-byte limit and did not start. Direct user-authorized roots e-e475-a and e-e475-b derived 77- and 79-byte paths and started successfully. Native rules yielded Allow 200 and request Block 403; the built-in P3 expected 403 but returned 200 twice because the fixture omits the response header required by its rule. With a supplemental task-local rule file and unchanged runtime runner, Allow 200, request Block 403, P3 Block 403, and P4 safe/log-only 200 were observed. Callback URIs were recorded, but the original pre-prefix URI was not separately captured. Response-body enforcement remains unverified.",
+  "expected_behavior": "The native fixture and configured rule exercise the same response condition, and event evidence records both the original protected URI and callback URI so URI mapping can be assessed directly.",
+  "impact": "The built-in P3 result is ambiguous until fixture and rule conditions align. Security-relevant /auth URI equivalence remains an evidence gap; no bypass, URI confusion, or response enforcement defect has been demonstrated.",
+  "preconditions": [
+    "Pinned Envoy 1.39.1 and ext_authz service",
+    "Task-owned direct short roots",
+    "Local loopback/private-UDS runtime"
+  ],
+  "reproduction": [
+    "Run the native ext_authz configuration and runtime harness using a direct short root; observe Allow 200 and request rule 1000001 Block 403.",
+    "Exercise the native /phase3-block case; expected 403 is observed as 200 twice because its rule requires a response header not emitted by the fixture.",
+    "Run the unchanged native runner with the recorded task-local supplemental rules; observe Allow 200, request Block 403, P3 Block 403, and P4 safe/log-only 200."
+  ],
+  "evidence": [
+    {
+      "run_id": "20260913T142629Z-e475baa",
+      "artifact_path": ".codex/analysis/general-state/20260913T142629Z-e475baa/runs/envoy-ext-authz/summary.md",
+      "artifact_type": "runtime_summary",
+      "sha256": null,
+      "command": "See per-path commands.tsv for initial long-root attempt and native/supplemental short-root runs",
+      "working_directory": "/root/git/ModSecurity-conector",
+      "exit_code": null,
+      "observed_at": "2026-09-13",
+      "retention_status": "retained_in_run"
+    },
+    {
+      "run_id": "20260913T142629Z-e475baa",
+      "artifact_path": "/var/tmp/codex/ModSecurity-conector/e-e475-a/events.jsonl",
+      "artifact_type": "native_event_log",
+      "sha256": "46cce1e2ed03745dfb0c81054f6137eadaa0c45a68b2702c6b63ed824050ebf9",
+      "command": "Native-rule Envoy ext_authz runtime harness; direct short root e-e475-a",
+      "working_directory": "/root/git/ModSecurity-conector",
+      "exit_code": 1,
+      "observed_at": "2026-09-13",
+      "retention_status": "raw_file_removed_with_exact_registered_root_after_hash_consolidation; hash_retained; raw_bytes_unavailable"
+    },
+    {
+      "run_id": "20260913T142629Z-e475baa",
+      "artifact_path": "/var/tmp/codex/ModSecurity-conector/e-e475-b/events.jsonl",
+      "artifact_type": "supplemental_event_log",
+      "sha256": "63f7267cf7b3d7444287bc46382717c55ecaeb140181e27c13ded0d5e8929c41",
+      "command": "Unchanged native runtime runner with task-local supplemental rules; direct short root e-e475-b",
+      "working_directory": "/root/git/ModSecurity-conector",
+      "exit_code": 0,
+      "observed_at": "2026-09-13",
+      "retention_status": "raw_file_removed_with_exact_registered_root_after_hash_consolidation; hash_retained; raw_bytes_unavailable"
+    }
+  ],
+  "root_cause": "The original UDS path-length blocker is resolved for this task using authorized direct short roots. The reproduced native P3 discrepancy is a test fixture/rule mismatch: the rule requires response header X-Modsec-Upstream=block, while the fixture does not emit it. URI equivalence remains unproven because the original pre-prefix URI was not separately captured.",
+  "proposed_remediation": "Align the checked-in runtime fixture with the intended native response rule and retain original-path/callback-path correlation in a future run. Exercise encoded paths, query strings, prefix boundaries, and fail-closed handling.",
+  "acceptance_criteria": [
+    "Native P3 returns its expected decision with the intended checked-in rule.",
+    "A real trace records original and callback URI values.",
+    "Ordinary, encoded, query, and prefix-boundary cases preserve the intended authorization decision.",
+    "Invalid or mismatched URI handling is shown to fail safely."
+  ],
+  "validation_plan": [
+    "Repeat native configuration, start, Allow, Block, and P3 cases.",
+    "Verify native P3 rule conditions against fixture response headers.",
+    "Run URI mapping cases and inspect correlated observer/event records.",
+    "Repeat process, listener, socket, and PID cleanup checks."
+  ],
+  "regression_tests": [
+    "Envoy ext_authz URI equivalence",
+    "UDS startup on supported private short root",
+    "Native P3 response-rule fixture alignment"
+  ],
+  "legitimate_control_tests": [
+    "Ordinary protected URI gets the same decision through ext_authz.",
+    "Request Block remains 403.",
+    "P3 and P4 response controls retain expected status and correlated observer events."
+  ],
+  "dependencies": [],
+  "blocked_by": [
+    "Original pre-prefix URI was not captured, so equivalence cannot be established from this run."
+  ],
+  "duplicates": [],
+  "related_findings": [],
+  "source_run_ids": ["20260913T142629Z-e475baa"],
+  "created_at": "2026-09-13",
+  "updated_at": "2026-09-13",
+  "final_disposition": null
+}

@@ -1,0 +1,89 @@
+{
+  "id": "FND-PARENT-1099",
+  "title": "NGINX runtime harness rejects its own non-root-owned test paths",
+  "title_de": "NGINX-Runtime-Harness weist seine eigenen nicht-root-eigenen Testpfade ab",
+  "category": "test_failure",
+  "repository": "Parent",
+  "ownership": "parent",
+  "priority": "P1",
+  "severity": "not_applicable",
+  "confidence": "validated",
+  "status": "blocked",
+  "release_blocker": true,
+  "security_relevant": false,
+  "connector": "nginx",
+  "protocol": "HTTP runtime harness path validation",
+  "profile": "NGINX runtime validation",
+  "affected_files": [
+    "connectors/nginx/",
+    "validate-nginx-harness-paths.py",
+    "runtime_path_utils"
+  ],
+  "affected_symbols": [
+    "worker-state/allow_without_marker ownership validation",
+    "server-log path validation"
+  ],
+  "observed_behavior": "NGINX 1.31.5 and module build pass. Initial config-load exits 77 after the harness assigns worker/log paths to nobody and validate-nginx-harness-paths.py/runtime_path_utils rejects non-root-owned paths beneath /var/tmp. Focused retry uses direct mode-0700 root /var/tmp/codex/ModSecurity-conector/n-e475 and supported worker www-data:www-data (UID/GID 33); snapshot/component resolution passes with SKIP_RUNTIME_COMPONENT_PREPARE=1, but prepare_nginx_worker_paths fails before config parsing because chown returns EINVAL. Disposable probes for daemon:daemon and nobody with its actual primary group return EINVAL on this filesystem. Retry does not reach the later owner validator and therefore does not reproduce or disprove the initial self-conflict. No root worker is used.",
+  "expected_behavior": "Accept exact validated harness-owned path/identity tuple and continue rejecting unsafe paths.",
+  "impact": "Config/start/traffic/reload/soak remain unassessed. The initial attempt validates a harness/validator self-conflict; the focused retry adds an earlier filesystem ownership boundary preventing evaluation of the short-root/alternate-user workaround. Neither result establishes an NGINX connector behavior defect.",
+  "preconditions": [
+    "Pass NGINX build and target preparation",
+    "Run initial runtime harness through chown and ACL restoration",
+    "For focused retry, use recorded direct short root and www-data:www-data identity"
+  ],
+  "reproduction": [
+    "Initial attempt: run config-load after harness chown/ACL restoration; exit 77 on non-root-owned /var/tmp paths.",
+    "Focused retry: prepare_nginx_worker_paths stops before config parsing with chown EINVAL. Exact environment appears in NGINX commands.tsv; command start/end and child config-load exit are unavailable."
+  ],
+  "evidence": [
+    {
+      "run_id": "20260913T142629Z-e475baa",
+      "artifact_path": ".codex/analysis/general-state/20260913T142629Z-e475baa/findings/FND-PARENT-1099/evidence.md",
+      "artifact_type": "delegated_harness_observation_record",
+      "sha256": "d1997303a9d965ef6f539612f9519e6dc7c1d79b0c3e7a6dc80147ba33bd315d",
+      "command": "Initial NGINX runtime harness config-load and focused short-root/www-data retry; exact retry environment and command in NGINX commands.tsv",
+      "working_directory": "/root/git/ModSecurity-conector",
+      "exit_code": 1,
+      "observed_at": "2026-09-13",
+      "retention_status": "durable_evidence_retained; raw_runtime_root_removed_at_2026-09-13T17:25:51Z; raw_bytes_unavailable"
+    }
+  ],
+  "root_cause": "Validated initial-attempt cause: harness creates non-root-owned paths that its validator categorically rejects; ownership policy and validator invariant conflict. Separate focused-retry observation: required chown calls return EINVAL on the authorized filesystem before reaching that validator; this does not replace or negate the initial cause.",
+  "proposed_remediation": "Align harness and validator contract; narrowly allow exact validated path/identity tuple while preserving containment, symlink, mode and ACL checks. Repeat short-root validation on a filesystem that supports the harness-required chown operations.",
+  "acceptance_criteria": [
+    "Config-load succeeds on the same fixture.",
+    "Start, allow/block traffic, reload and soak complete.",
+    "Wrong owner, escaped path, symlink and ACL drift remain rejected."
+  ],
+  "validation_plan": [
+    "Reproduce initial exit 77.",
+    "Test the exact allowed owner tuple and rejection controls.",
+    "Repeat focused short-root retry where required chown operations are supported.",
+    "Rerun complete NGINX runtime ladder."
+  ],
+  "regression_tests": [
+    "NGINX harness owner/path contract",
+    "NGINX full runtime ladder"
+  ],
+  "legitimate_control_tests": [
+    "Exact temporary ACL restoration",
+    "Secure non-root execution"
+  ],
+  "dependencies": [
+    "Reconcile harness ownership and validator contract",
+    "Provide a filesystem/runtime setup that supports harness-required chown operations before repeating the short-root test"
+  ],
+  "blocked_by": [
+    "Initial run: validator/harness self-conflict.",
+    "Focused retry: chown returns EINVAL before configuration parsing."
+  ],
+  "duplicates": [],
+  "related_findings": [],
+  "source_run_ids": [
+    "20260913T142629Z-e475baa"
+  ],
+  "created_at": "2026-09-13",
+  "updated_at": "2026-09-13",
+  "final_disposition": null,
+  "raw_runtime_retention": "Exact registered run and NGINX retry roots removed after durable evidence consolidation at 2026-09-13T17:25:51Z; raw bytes unavailable, hashes and summarized evidence retained"
+}

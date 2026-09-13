@@ -1,0 +1,1 @@
+{"path":"envoy-ext-authz","disposition":"short_root_runtime_partial_native_fixture_gap","build":"passed","config":"passed","start":"passed_on_direct_short_roots","traffic":"partial_native_and_supplemental_runs","finding":"FND-PARENT-1096"}

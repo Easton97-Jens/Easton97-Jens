@@ -1,0 +1,40 @@
+{
+  "path": "nginx-native",
+  "build": "passed",
+  "component_resolution": "passed_with_SKIP_RUNTIME_COMPONENT_PREPARE=1",
+  "config": "retry_blocked_before_config_by_chown_einval",
+  "start": "not_reached",
+  "runtime": "not_reached",
+  "exit_codes": {
+    "build": 0,
+    "initial_config_load": 77,
+    "short_root_retry_wrapper": 1
+  },
+  "repetitions": {
+    "initial_config_load": 1,
+    "short_root_retry": 1
+  },
+  "observations": [
+    "Initial config-load reached the harness path validator, which rejected non-root-owned worker/log paths beneath /var/tmp after the harness assigned them to nobody.",
+    "Focused retry used direct mode-0700 root /var/tmp/codex/ModSecurity-conector/n-e475 and supported worker identity www-data:www-data (UID/GID 33). Component snapshot/resolution passed with SKIP_RUNTIME_COMPONENT_PREPARE=1.",
+    "Retry failed before configuration parsing in prepare_nginx_worker_paths because chown to www-data returned EINVAL; child config-load exit was not separately captured.",
+    "Disposable ownership probes for daemon:daemon and nobody with its actual primary group also returned EINVAL on this filesystem.",
+    "No root worker was used. No NGINX, broker, listener, or socket started. Attempted harness port 18081 was free afterward; lock released; disposable probe directories removed.",
+    "Task-owned retry state and the main raw evidence tree were removed after durable evidence consolidation at 2026-09-13T17:25:51Z; raw bytes are unavailable."
+  ],
+  "cleanup": "no service process started; probe directories removed; registered short and main roots removed; final global process/port/socket check clean",
+  "raw_evidence_retention": "raw bytes unavailable after exact registered-root removal; binary hashes and summarized evidence retained",
+  "finding": "FND-PARENT-1099",
+  "artifacts": [
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/verified/cache-v2/shared/builds/connectors/nginx/58c2e2fde86f94a4aa720a979414ee26bb279407238eee2bf2e592b524dac86d/nginx/modules/ngx_http_modsecurity_module.so",
+      "sha256": "6825f6a2f99a2db0e444dd8988fb434ca25207b60532a085e1ea8a9f9fd0b56b",
+      "retention": "path was under removed registered root; hash retained"
+    },
+    {
+      "path": "/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/verified/cache-v2/shared/builds/connectors/nginx/58c2e2fde86f94a4aa720a979414ee26bb279407238eee2bf2e592b524dac86d/nginx/sbin/nginx",
+      "sha256": "e315a24f2adb3c52a11a7841ab5346b03bf9a9947a36c65bc2f091ca519ef039",
+      "retention": "path was under removed registered root; hash retained"
+    }
+  ]
+}

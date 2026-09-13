@@ -1,0 +1,3 @@
+# Source resolution
+
+Pinned NGINX 1.31.5 and the connector module source resolved and built through registered runtime provisioning. In the focused retry, direct short root `/var/tmp/codex/ModSecurity-conector/n-e475` with `SKIP_RUNTIME_COMPONENT_PREPARE=1` reused the prepared snapshot and component resolution passed. Binary SHA-256: `e315a24f2adb3c52a11a7841ab5346b03bf9a9947a36c65bc2f091ca519ef039`; module SHA-256: `6825f6a2f99a2db0e444dd8988fb434ca25207b60532a085e1ea8a9f9fd0b56b`. Provenance remains in the registered NGINX build tree under `/var/tmp/codex/ModSecurity-conector/runs/general-state/20260913T142629Z-e475baa/verified/`.

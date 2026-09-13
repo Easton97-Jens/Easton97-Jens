@@ -1,0 +1,1 @@
+{"path":"haproxy-htx","disposition":"local_smoke_demonstrated_with_profile_limits","build":"passed","config":"passed","start":"passed","runtime":"3_repetitions_passed","cleanup":"registered_roots_removed_and_absence_verified","production_ready":false}

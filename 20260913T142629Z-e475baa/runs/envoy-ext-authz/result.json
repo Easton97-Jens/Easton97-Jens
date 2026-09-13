@@ -1,0 +1,53 @@
+{
+  "path": "envoy-ext-authz",
+  "build": "passed",
+  "config": "passed",
+  "start": "passed_on_direct_short_roots",
+  "runtime": "partial_with_reproduced_native_fixture_mismatch",
+  "exit_codes": {
+    "build": 0,
+    "native_config": 0,
+    "short_root_config": 0,
+    "initial_smoke": 1,
+    "native_runtime_first": 1,
+    "native_runtime_repeat": 1,
+    "supplemental_runtime": 0
+  },
+  "repetitions": {"initial_long_root_startup": 1, "native_short_root_p3": 2, "supplemental_short_root_runtime": 1},
+  "observations": {
+    "initial_uds_path_bytes": "147-149",
+    "platform_uds_limit_bytes": 108,
+    "short_root_socket_path_bytes": [77, 79],
+    "native_allow": 200,
+    "native_request_block": 403,
+    "native_request_block_rule_id": 1000001,
+    "native_request_event_uri": "/auth/blocked",
+    "native_p3_expected": 403,
+    "native_p3_observed": 200,
+    "native_p3_reproduced": true,
+    "native_p3_fixture_rule_mismatch": "fixture omits response header X-Modsec-Upstream=block required by native response rule",
+    "supplemental_allow": 200,
+    "supplemental_request_block": 403,
+    "supplemental_p3_block": 403,
+    "supplemental_p4_safe_log_only": 200,
+    "supplemental_p3_p4_events_correlated": true,
+    "terminal_authz_marker_stripped": true,
+    "response_observer_active": true,
+    "response_body_verified": false,
+    "callback_uris": ["/auth/blocked", "/auth/phase3-block", "/auth/phase4-marker"],
+    "original_pre_prefix_uri_captured": false,
+    "uri_equivalence": "inconclusive",
+    "processes_stopped": true,
+    "remaining_processes_listeners_sockets_pid_files": false
+  },
+  "recovery": "Both short-root runs completed cleanup; no Envoy, service, upstream, or observer process, listener, socket, or PID file remained.",
+  "finding": "FND-PARENT-1096",
+  "artifacts": {
+    "envoy_sha256": "002c6e1c69ed0fa0ea381887247cadadfaec9481375fa8d8d2b1731eeabf40b8",
+    "service_sha256": "943b306b919898b825300feab0425fd025413451b6ae6b72820ee7a623d244bc",
+    "response_observer_sha256": "36a8addaf65e978f3d777bcdc43c048b76b0b800a29e617ceb81413cbeef6812",
+    "supplemental_rule_sha256": "e7d6cd4dcc715face0d7b1cccb54fe2ac8be494c4462a0fb3ab79773adfc6560",
+    "native_event_log_sha256": "46cce1e2ed03745dfb0c81054f6137eadaa0c45a68b2702c6b63ed824050ebf9",
+    "supplemental_event_log_sha256": "63f7267cf7b3d7444287bc46382717c55ecaeb140181e27c13ded0d5e8929c41"
+  }
+}

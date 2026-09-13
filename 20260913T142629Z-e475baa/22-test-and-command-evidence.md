@@ -1,0 +1,75 @@
+# Test- und Kommandoevidenz
+
+## Leseregeln und Stand
+
+Dieser Bericht fasst tatsächlich beobachtete Kommandoergebnisse zusammen. Die frühe Kommandochronik steht in `command-log.tsv` (Sequenzen 1–23); spätere Ergebnisse sind dort als delegierte Laufzeitzusammenfassungen mit kenntlich gemachter Herkunft ergänzt. Wo eine Koordinationszusammenfassung weder den exakten Aufruf noch den UTC-Zeitstempel enthielt, ist das ausdrücklich angegeben. Alle Angaben zu Framework-Tests beziehen sich auf eine temporäre Kopie bzw. einen echten temporären Klon mit dem festgehaltenen Framework-Commit, nicht auf Schreibzugriffe in den ursprünglichen Framework-Checkout.
+
+## Parent- und Common-Prüfungen
+
+| Prüfgruppe | Kommando bzw. Ziele | Ergebnis | Bedeutung und Grenze |
+|---|---|---|---|
+| Common SDK / C17 / Sicherheitsverträge | `make check-common-helpers-c17 check-common-sdk-contract check-common-security-contract check-common-memory-safety check-common-flow-integrity check-http-authorization-service-timeout check-adapter-contracts check-directive-parity` mit externen Output-/Cachepfaden | `passed`, Exit 0 | Common-C17, SDK- und Sicherheitsverträge, Memory-/Flow-Prüfungen sowie echte Loopback-Timeout-, Admission-, Cancel- und Cleanupfälle bestanden. Das ist kein Hostserver- oder Connector-Laufzeitnachweis. |
+| Apache-/NGINX-Connectorziele, erster Aufruf | `make check-apache-common-adoption check-apache-c17 ...` mit Root-Defaultpfaden | `blocked_permissions`, Exit 2 | Apache-Adoption lief; der Standardpfad `/var/tmp/ModSecurity-conector-verified` war nicht beschreibbar. Dieser Versuch zählt nicht als C17-Ergebnis. |
+| Apache-C17 und Cleanup / NGINX-Adoption | `make check-apache-c17 check-apache-intervention-cleanup check-apache-request-transaction-cleanup check-apache-ruleset-cleanup check-nginx-common-adoption check-nginx-c17 ...` mit korrigiertem externen `APACHE_C_STANDARDS_OUT` | Apache-Zielgruppe `passed`; Gesamtkommando `blocked_missing_prerequisite`, Exit 2 | Apache-C17 sowie Intervention-, Request-/Transaction- und Ruleset-Cleanup liefen erfolgreich. NGINX-Common-Adoption bestand; NGINX-C17 endete mit Exit 77, weil die erforderlichen NGINX-Quellheader zu diesem Zeitpunkt nicht vorhanden waren. |
+| Parent-Evidenztests, Gruppe A | `connector_capabilities` und vollständige Lifecycle-Evidence-/Gate-Tests | 37 Tests, `passed` | Belegt die geprüften Parent-Evidenceverträge, nicht reale Serverlaufzeit. |
+| Parent-Evidenztests, Gruppe B | `runtime_observation_contract` einschließlich CRS ohne MRTS sowie Hostruntime-Fälle | 164 Tests, `passed` | Belegt Beobachtungs-/Contractfälle unter den genannten Fixtures. |
+| Parent-Evidenztests, Gruppe C | Engine-/Transport-Lifecycle, No-CRS-Runner-Wiring, optionale Voraussetzungen und All-Connectors-Workflow | 55 Tests, `passed` | Contract-/Wiring-Beleg, keine Aussage über gestartete Laufzeitinstanzen. |
+| Parent CI-Sicherheitsverträge | `make check-ci-security-contract` | 149 Tests, `passed`; 5 gezielte Namespace-Fälle übersprungen | Der Testlauf war erfolgreich; die fünf Einschränkungen betrafen fehlende dedizierte `nobody`-/Mount-Namespaces. |
+| Analyse-Tool-Prüfungen | `make check-analysis-tools check-clang-analysis-tools` | `passed`, Exit 0 | Die verfügbaren Clang-/Bear-/clangd-Analysewerkzeuge bestanden die projektseitigen Verfügbarkeitsprüfungen. |
+| Workflow-Linting | `actionlint` und `shellcheck` auf Parent- und Framework-Workflows | `passed`, Exit 0 | Syntax-/Shelllinting. |
+| Workflow-Sicherheitsanalyse | `zizmor --offline` auf Parent; danach Framework | keine offenen Findings in den ausgewerteten Workflowdateien; 95 bzw. 35 Regeln/Prüfungen unterdrückt | Ergebnis bezieht sich auf Offline-Analyse und aktive Konfiguration. Die Unterdrückungen bleiben als Sichtbarkeitsgrenze zu bewerten. |
+
+## Framework-Kopie
+
+| Prüfgruppe | Versuch | Ergebnis | Einordnung |
+|---|---|---|---|
+| Contract API, gefilterter Spiegel ohne `.git` | Erster Testlauf | 18/20 bestanden; zwei Assertions konnten `git rev-parse HEAD` nicht auflösen | Setupmangel des temporären Spiegels, kein Framework-Produktfehler. |
+| Contract API, echter temporärer Git-Klon | Wiederholung auf Framework-Commit `d4f7b69dc264852eac74e1439c0887fcb9fbe372` | 20/20 `passed` | Autoritativer API-Contract-Lauf für den festgehaltenen Commit. |
+| Makefile-Vertrag | `test-makefile-contract` im echten temporären Klon | 3/3 `passed` | Makefile-Verträge bestanden. |
+| Protocol Client | `test-protocol-client` im echten temporären Klon | `passed` | Testlauf wurde beendet; seine genaue Testfallzahl ist in den derzeit abgeglichenen Kurzbelegen nicht festgehalten. |
+| CI-Sicherheitsvertrag, erster voller Lauf | `test-ci-security-contract` bei paralleler Systemlast | 291/292; ein Linearitätstest dauerte 1.236 s bei 1-s-Schwelle | Als fehlgeschlagener erster Lauf protokolliert; Timingempfindlichkeit ist die beobachtete Ursache. |
+| CI-Sicherheitsvertrag, isolierte Wiederholungen | Derselbe Linearitätstest dreimal isoliert | alle drei `passed`: 0.559 s, 0.501 s, 0.556 s | Unterstützt die Timingempfindlichkeitshypothese, ersetzt aber nicht den vollständigen Retry. |
+| CI-Sicherheitsvertrag, vollständiger Retry | `test-ci-security-contract` erneut im echten temporären Klon | 292/292 `passed`, Exit 0 (Ergebnis aus dem Hauptlauf-Koordinationsbericht) | Der vollständige isolierte Retry bestand einschließlich des zuvor timingempfindlichen Tests. |
+
+## Provisionierung, Integrität und Laufzeit
+
+| Prüfung | Ergebnis | Status / Aussage |
+|---|---|---|
+| `make runtime-components-inventory` vor Provisionierung | Exit 0; Pins aufgelöst, optionale Host-Artefakte zunächst nicht vorhanden | `passed` als Inventarlesung; kein Buildbeleg. |
+| `make doctor-quick` | Exit 0; lokale Compiler-/Source-Build-Voraussetzungen, Apache/APXS und libmodsecurity vorhanden; installierter NGINX fehlte; GitHub erreichbar | `passed` als Doctor-Prüfung, mit dokumentiertem fehlendem Hostpaket. |
+| Erste volle `make prepare-runtime-components`-Runde | Exit 130, vom Agenten/Operator während stiller Aktivität beendet | Abbruch des Versuchs; kein Provisionerfehler daraus ableiten. Temporärer, nicht publizierter ModSecurity-Klon wurde nicht als fertige Komponente gewertet. |
+| Wiederholung `make prepare-runtime-components` mit externen Roots und strikter Verifikation | Exit 2. Apache- und HAProxy-Komponenten sowie gemeinsame Komponenten wurden veröffentlicht; NGINX meldete in diesem aggregierten Versuch fehlende Connector-Modulquelle/URL/Ref. | Eine spätere gezielte gepinnte NGINX-Quellauflösung stellte die Buildvoraussetzung her und der Build gelang. Der endgültige NGINX-Blocker lag danach bei der Harness-Eigentümer-/Pfadvalidierung während der Konfigurationsladung, nicht bei der fehlenden Quelle. |
+| Zielgerichtete Apache-Provisionierung | Zielgerichteter Apache-Provisioner-/Buildlauf; Zielkommando im delegierten Kurzbericht nicht enthalten | Build und Snapshot-Erstellung `passed` (delegierte Apache-Laufzeitzusammenfassung; genauer Exitcode im Kurzbericht nicht festgehalten) | Dynamischer Expat 2.8.4, ModSecurity 3.0.16, PCRE2, httpd 2.4.68, APR/APR-util und Connector-Modul wurden bereitgestellt. Siehe `10-connector-state-matrix.md`, `25-build-runtime-matrix.md` und `runs/apache/summary.md`. |
+| NGINX-Archivextraktion, Owner-Reproduktion und `--no-same-owner` | Standard: `rtk proxy tar -xzf …/verified/cache-v2/shared/archives/nginx/nginx-1.31.5.tar.gz -C …/checks/nginx-extract-probe` endete mit Exit 2 und wiederholtem `Cannot change ownership to uid 502, gid 50: Invalid argument`, danach `Exiting with failure status`. Wiederholung desselben Archivs mit `tar --no-same-owner -xzf … -C …/checks/nginx-extract-no-owner` endete mit Exit 0 und ohne Ausgabe. | `blocked_environment` gilt für Owner-Wiederherstellung beim Standard-Extraktionsweg; der erfolgreiche Kontrolllauf zeigt, dass Extraktion ohne Owner-Wiederherstellung möglich war und spricht gegen ein beschädigtes Archiv. Das ist ein Sandbox-/Ownership-Hindernis, kein Beleg für einen fehlerhaften NGINX-Quellinhalt. |
+| Zehn Connector-Hostpfade | Die folgenden Resultate stammen aus delegierten Laufzeitberichten; exakte Zielkommandozeilen und UTC-Zeitstempel sind dort nicht durchgängig überliefert. | Evidenzstand je Pfad siehe Übersicht unten und die vorhandenen Zusammenfassungen in `runs/<path>/summary.md`. | Ein statischer Build oder Konfigurationstest wird nicht als Verkehrsnachweis gewertet. |
+
+| Pfad | Beobachtetes Ergebnis | Grenze |
+|---|---|---|
+| Apache | Build/Konfiguration/Start bestanden; drei unabhängige Minimal-Smokes mit Allow 200 und Deny 403 bestanden. Voller Lifecycle scheiterte in Phase 2: erwartetes 403 kam als 413 (`AP_FILTER_ERROR=-102`, `AH01095`); separater P4-Test wurde durch Output-Root-Prüfung vor Ausführung blockiert. | Kein vollständiger Lifecycle-Erfolg. Reproduktionsdetails und Quelltrace in `runs/apache/summary.md`; getrennte P4-Containmentlücke bleibt erfasst. |
+| NGINX | Build 1.31.5 und Modul bestanden. Im Retry mit direktem kurzem Pfad wurden die unterstützten Workeridentitäten `www-data`, `daemon` und `nobody` geprüft; der Dateisystem-Eigentumswechsel schlug jeweils mit `EINVAL` fehl, noch vor Config-Test/Start. | Kein root-Worker, Prozess, Listener oder Request. Kein Verkehr, Reload, Soak oder Ressourcenlauf. Die frühere Validatorzurückweisung bleibt historisch, erklärt aber nicht den aktuellen Retry-Blocker. |
+| HAProxy HTX | Zielvorbereitung bestanden; `make -j1 -C connectors/haproxy runtime-smoke-haproxy-htx` Build und Live-Smoke bestanden, zwei weitere Wiederholungen bestanden; Helper-Verträge 18/18 bestanden. | Delegierter Abschlussbericht meldet erfolgreichen gepinnten ModSecurity-Lauf. Exakte Prozess-Exitcodes und UTC-Zeitstempel wurden nicht übermittelt. |
+| HAProxy SPOE/SPOP | `make -j1 smoke-haproxy`: 54 Fälle, 51 bestanden, 3 Startup-Ablehnungen wegen fehlendem integrierten Response-Companion; `self-test-spoa-runtime` und `self-test-modsecurity-binding` bestanden. | Bestätigte Fähigkeitsgrenze bei `response-companion=none`; der HTX-Erfolg erweitert diese SPOE/SPOP-Fälle nicht. |
+| Envoy ext_authz | Direkte kurze private UDS-Pfade von 77/79 Byte beseitigten die frühere Längengrenze. Native Config/Start und Allow 200/Block 403 bestanden zweimal. Mit separaten task-lokalen Regeln im Modus 0600 bestand derselbe unveränderte Runner Allow 200, Block 403, P3 403 und P4 safe/log-only 200; Events, Markerentfernung, Observer und Cleanup wurden geprüft. | Das optionale Stock-P3-Profil schlug reproduzierbar fehl, da die bestehende Regel einen Responseheader erwartet, den der Fixture-Endpunkt nicht ausgibt. Response-Body-Enforcement ist nicht aktiviert; URI-/Originalpfadäquivalenz, Failmode, vollständige Recovery und Last bleiben unbelegt. |
+| Envoy ext_proc | Build, Tests, Konfiguration und drei Runtime-Wiederholungen bestanden: Allow/Stream 200, P1/P2/P3 Deny 403, Body-Limit 413, Redirect 302, P4 Safe/Log-only 200, Transportabbruch und Folgeanfrage sowie Prozessbereinigung. | Ergebnis gilt für die korrigierten Common-P1–P4-Regeln; der erste Lauf mit unpassender Fixture ist kein Produktbefund. |
+| Traefik forwardAuth | Build/Konfiguration bestanden; Smoke dreimal mit 500 am Allow-Probe fehlgeschlagen, Request-Body-Phase `protocol_error`, kein Companion-UDS und keine Blockprüfung. | Quellbefund: leerer GET-Body beginnt den P2-Append-Pfad nicht; Finding FND-PARENT-1092. |
+| Traefik native | Drei Smokes bestanden: Allow 200, Deny 403, Alternative 429, Body-/P3-Deny 403, P4 Safe 200, Keepalive-Folge 200; fünfter Upstream-Aufruf. Ressourcenprobe 9,819 s, beobachtete RSS-Summe 141.924 KiB. | Ressourcenmessung ist ein begrenzter Stichprobenwert, keine Obergrenze. |
+| lighttpd Stock | Gepinnter 1.4.85-Build bestanden. Sidecar-Compile bestanden; 14/33 Contractfälle scheiterten überwiegend mit 502. Stock-Modul liefert `request.client.address` und `request.server.address` nicht. | Backend-Smoke ebenfalls fehlgeschlagen; Finding FND-PARENT-1091. |
+| lighttpd patched | Core/Modul-Build und ABI/Konfiguration bestanden; einfacher Phase-1-Smoke 200/403. Nach Aktivierung der CRS-Regelmaschine drei Wiederholungen mit Allow 200, Block 403 und Bypass 403. Ressourcenproben 3,179 s / 96.688 KiB und 3,231 s / 96.560 KiB. | No-CRS-Lifecycle-Route wurde durch absichtliche Host-Root-Sicherheitsprüfung mit Exit 77 blockiert; CRS-On-Zweig geprüft. |
+
+Die Details und begrenzten Evidenzpfade stehen in `runs/<path>/summary.md`; die Matrizen `16-runtime-readiness.md`, `25-build-runtime-matrix.md`, `27-practical-readiness-matrix.md` und `33-execution-blockers.md` führen dieselben Resultate. Temporäre Rohdaten bleiben bis zur vom Hauptautor bestätigten Bereinigung außerhalb dieses Berichts.
+
+## SonarQube und Lieferkettenanalyse
+
+| Prüfung | Ergebnis | Einordnung |
+|---|---|---|
+| Authentifizierter Sonar-Zugriff | `/usr/local/bin/sonar-with-env auth status` und Projektauflösung | `passed`; Organisation `easton97-jens`, Parent- und Framework-Projekte eindeutig identifiziert. |
+| Qualitätsgates / Measures / Analysebezüge | Abruf über den zugelassenen Wrapper | Beide exakten analysierten Revisionen meldeten Gate `OK`. Gesamt-Coverage-Maße waren nicht vorhanden; fehlende Maße werden nicht als null interpretiert. |
+| Offene Sonar-Issues | Abfrage offener/bestätigter Issues für beide aufgelösten Projektkeys | Parent: zwei offene Wartbarkeitsissues; Framework: ein offenes Wartbarkeitsissue. Ein Parent-Treffer liegt im eingebetteten Framework-Scope; die Parent-Kennzahlen umfassen daher nicht nur Parent-eigene Dateien. |
+| Sonar Dependency-Risiken (SCA) | SCA-Abfrage auf temporären, exakten Quellkopien mit zugelassenem Wrapper | Für beide Projekte wegen Plan-/Entitlementgrenze nicht verfügbar; `blocked_external_dependency`, Exit 1. Das ist kein sauberer Nullbefund. |
+| Workflow-Lieferkette | `actionlint`, `shellcheck`, `zizmor --offline`, GitHub-Metadaten und statische Workflowprüfung | Siehe `12-ci-delivery-state.md` und `15-supply-chain-state.md`; externe Actions sind laut Analyse SHA-fixiert. Die Berichte dokumentieren außerdem Prüfumfang und Unterdrückungen. |
+
+## Kommandochronik und offene Synchronisierung
+
+`command-log.tsv` enthält die geordnete Basischronik und bekannte spätere Ergebnisse. Bei delegierten Ergebnissen ohne exakte Kommandozeile oder Zeitangabe sind diese Felder ausdrücklich als nicht überliefert markiert; Exitcodes werden nur dort eingetragen, wo sie im Koordinationsbeleg standen. security-scan-Ergebnisse sind in `14-security-posture.md` und den `security-scans/` abgelegt. Die gepinnte HAProxy-HTX-Laufzeitprüfung einschließlich beider Wiederholungen ist abgeschlossen; der separate SPOE/SPOP Response-Companion-Blocker ist dokumentiert. Der allgemeine Cleanup-/Gitstatus-Abgleich steht im `23-cleanup-report.md`.
+
+Während einer Zwischenphase erzeugte Registry-/Apache-Builds vier unversionierte Artefakte im Parent-Checkout. Sie wurden danach einzeln gehasht und in die registrierte Quarantäne verschoben; der finale Parent-/Framework-/MRTS-Abgleich steht im separaten `23-cleanup-report.md`.
