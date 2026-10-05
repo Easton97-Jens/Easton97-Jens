@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
+_Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -40,7 +40,7 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `openssl`: 14 Vulnerabilities – 🔴 14×CRITICAL – IDs: CVE-2026-35189,CVE-2026-35191,CVE-2026-42772,CVE-2026-54872,CVE-2026-54873,CVE-2026-54875,CVE-2026-72897,CVE-2026-75804,CVE-2026-75805,CVE-2026-75806,CVE-2026-77696,CVE-2026-84782,CVE-2026-84783,CVE-2026-84784
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngtcp2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
@@ -91,15 +91,15 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `2dada4ce3d44f438519fa5f1cd52c31848da0589`
-- 🏷️ Local describe: `v3.0.16-2-g2dada4ce`
+- 🔢 Local HEAD: `48e561b2ba44d35eec799176608720129c678777`
+- 🏷️ Local describe: `v3.0.17-7-g48e561b2`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `2dada4ce3d44f438519fa5f1cd52c31848da0589`
+- ☁️ Remote HEAD: `48e561b2ba44d35eec799176608720129c678777`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v3.0.16` (Commit `7ea9fefbe0ba409d8733b4d682c8c4c059cd028d`)
+- 🏷️ Neuester Tag (Git): `v3.0.17` (Commit `1925753989ccce977cdaae417b55c9726c7cf02c`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v3.0.16` (2026-06-29T16:40:53Z)
-- 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.16>
+- 🚀 Neuester Release (GitHub): `v3.0.17` (2026-09-29T21:01:11Z)
+- 🔗 Release-URL: <https://github.com/owasp-modsecurity/ModSecurity/releases/tag/v3.0.17>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -134,7 +134,7 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `0a5db852e18d1c22c62a5ede1412ac3f416111a0`
 - 🏷️ Local describe: `release-1.31.6`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `939334efff3575ce52597cc8c13d55821044ac57`
+- ☁️ Remote HEAD: `2b5c2b605b5df669da5dec6749dcc76c07d1315d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.6` (Commit `0a5db852e18d1c22c62a5ede1412ac3f416111a0`)
 - 📌 Tag-Status: **Up to date**
@@ -154,13 +154,13 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `7978954dbd2efc6f2196869290553cf1871b4ce6`
 - 🏷️ Local describe: `pcre2-10.48`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `ffa64a462e1d31b2c8afd15634e1e4f7072e0a71`
+- ☁️ Remote HEAD: `0dc22c0b0e7cd7ec3c960e389f31994faafae18a`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `pcre2-10.48-RC1` (Commit `9f3cae1cb4ff2dd1e7fac7ba264cd98403197c36`)
+- 🏷️ Neuester Tag (Git): `pcre2-10.49` (Commit `6f9d7c1373262c541324a16a358785b33ef116cf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `pcre2-10.48` (2026-08-31T18:01:37Z)
-- 🔗 Release-URL: <https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.48>
-- 📦 Release-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `pcre2-10.49` (2026-09-28T12:51:22Z)
+- 🔗 Release-URL: <https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.49>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:pcre2-10.48`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -209,10 +209,10 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `7922554d7099ac98374151674f9f5ffd0116a29f`
-- 🏷️ Local describe: `1.0.1-82-g7922554d`
+- 🔢 Local HEAD: `e5728cba528ca75993491b2d6d8bb22fb28e732d`
+- 🏷️ Local describe: `1.0.1-91-ge5728cba`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `7922554d7099ac98374151674f9f5ffd0116a29f`
+- ☁️ Remote HEAD: `e5728cba528ca75993491b2d6d8bb22fb28e732d`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `1.0.1` (Commit `1b648f8805596c95368f8fa428a5c38c5d279857`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `f586af6c3179cc52250ce332d222758f0505bfdd`
-- 🏷️ Local describe: `v1.2.0rc-107-gf586af6`
+- 🔢 Local HEAD: `fa69d7ed4794f069feb0756317b60418cac58437`
+- 🏷️ Local describe: `v1.2.0rc-113-gfa69d7e`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `f586af6c3179cc52250ce332d222758f0505bfdd`
+- ☁️ Remote HEAD: `fa69d7ed4794f069feb0756317b60418cac58437`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -656,7 +656,7 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
 - 🏷️ Local describe: `v0.4.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `bd358962b9c5afad74ee967f66a10fdd36780ec0`
+- ☁️ Remote HEAD: `a37faaf5a796211fad25d560281ad2a306820849`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
 - 📌 Tag-Status: **Up to date**
@@ -754,18 +754,31 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
 - 🏷️ Local describe: `openssl-4.0.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `1e369089f47c6c80a4d00c14cbee3a1300abe9da`
+- ☁️ Remote HEAD: `85cdce464b1bdeab55e620cff0be6bc85a1d3103`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `openssl-4.0.2` (2026-08-25T11:44:22Z)
-- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-4.0.2>
-- 📦 Release-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `openssl-4.0.3` (2026-09-29T13:53:57Z)
+- 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-4.0.3>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:openssl-4.0.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-35189`: Excessive Memory Allocation in Relative CRLDP Processing
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-35191`: QUIC Unvalidated Amplification Credit may be Over Accounted
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-42772`: Potential CPU DoS via O(n^2) Fragment Reassembly in QUIC
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-54872`: Timing Side-Channel in Scalar Multiplication for Non-NIST EC Curves
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-54873`: QUIC STREAM Fragment Metadata DoS
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-54875`: Non-Constant-Time SM2 Scalar Multiplication on ARM64 and RISC-V
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-72897`: Out-of-Bounds Access After SSL_set_SSL_CTX() During a Handshake
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75804`: QUIC Connection-Level Flow Control is Not Enforced for Streams
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75805`: NULL Pointer Dereference in CMP Client Revocation Response Handling
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75806`: Unauthenticated and Undersized DTLS 1.2 AEAD Record Causes DoS
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-77696`: Timing Side-Channel in SM2 Signature Generation
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:H) – `CVE-2026-84782`: DTLS Retransmits Handshake Messages From a Stale Buffer Offset
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-84783`: Use-After-Free in X.509 Extension Cache Under Concurrent Use
+  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-84784`: QUIC: Unbounded RETIRE_CONNECTION_ID Backlog
 
 ### `aws-lc`
 
@@ -774,12 +787,12 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `39b142ec346e514af5e49cbd6036e2ed3b893466`
 - 🏷️ Local describe: `v5.9.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `93cf6ac5ec9916d9d98ab1dff5da34c624ed67c7`
+- ☁️ Remote HEAD: `a2e6e617cbfc4b62decd89340306916699f45b54`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v5.10.0` (Commit `3fe7e081e62131b6776f0d923312b5e6756907ce`)
+- 🏷️ Neuester Tag (Git): `v5.11.0` (Commit `fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v5.10.0` (2026-09-23T14:50:58Z)
-- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.10.0>
+- 🚀 Neuester Release (GitHub): `v5.11.0` (2026-10-01T23:32:14Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.11.0>
 - 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:v5.9.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -794,7 +807,7 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `13b6717f1716810523ffb60f971a6c9c5e8ce127`
 - 🏷️ Local describe: `release-1.26.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `97c001f9dd6e68a7a1c0e260222ba3730811857a`
+- ☁️ Remote HEAD: `eafb02716650266f886def92dd7487b2831a96f3`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.26.1` (Commit `13b6717f1716810523ffb60f971a6c9c5e8ce127`)
 - 📌 Tag-Status: **Up to date**
@@ -814,7 +827,7 @@ _Automatisch erzeugt: 2026-09-28 09:24:37 UTC_
 - 🔢 Local HEAD: `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`
 - 🏷️ Local describe: `v1.25.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a4925d70647b75286b28c37be260de3729c2de3d`
+- ☁️ Remote HEAD: `b9fc4d55ce6035a4cc76dc456ced6371e98f9214`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.25.0` (Commit `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`)
 - 📌 Tag-Status: **Up to date**
