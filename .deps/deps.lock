@@ -9,7 +9,7 @@ git	lua-cjson	https://github.com/openresty/lua-cjson.git	commit	5f53e878d0441e15
 git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	84cc201565bc2ef12dcab6eb25e7ccaf44d56d42	# from:tag:v0.10.32rc4
 git	lua-resty-core	https://github.com/openresty/lua-resty-core.git	commit	be42297c57dc2393cdbb09d4597d9d4840a7c769	# from:tag:v0.1.35rc1
 git	lua-resty-lrucache	https://github.com/openresty/lua-resty-lrucache.git	commit	ad373f457a091ffa85de984938f948bc1721d922	# from:default-branch
-git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	0260cca05afe12267547ddc0748711ca1d4054fb	# from:default-branch
+git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	6869c322b82192a312041c4f2e94aee6c4a7568f	# from:default-branch
 git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	2b67e4f3018cdfa84576bfe28b9b71c3d83ee88f	# from:default-branch
 git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	commit	45d8e096d886c6debd0af31d3988ba90de695d72	# from:default-branch
 git	luajit2	https://github.com/openresty/luajit2.git	commit	f75bf45e8b869a8ee4562ab0183322c3ebf2d9f3	# from:default-branch
@@ -19,13 +19,13 @@ git	nginx-auth-ldap	https://github.com/kvspb/nginx-auth-ldap.git	commit	241200ea
 git	nginx-fips-check-module	https://github.com/ogarrett/nginx-fips-check-module.git	commit	6cb427031b7d988a34ffaf20552eb38d46439da5	# from:default-branch
 git	nginx-module-stream-sts	https://github.com/vozlt/nginx-module-stream-sts.git	commit	a60cd2fc2bdd689b8b4e12abcf71f7cf5018424a	# from:default-branch
 git	nginx-module-sts	https://github.com/vozlt/nginx-module-sts.git	commit	3c10d42f8c3f78b6310906eab5c8e066ee753330	# from:default-branch
-git	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	commit	c47ddaa4809f91c99eb537247614ca0cb8e2fe56	# from:default-branch
+git	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	commit	52fe11e44c47a49b052be89e36dfa17d81bf52a5	# from:default-branch
 git	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	commit	3da77b0cb30e517dfee01d7e7f7d649144d24051	# from:default-branch
 git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	e3b6c98b1556e4c82cec39acc7be91a62449fa84	# from:default-branch
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
 git	ngtcp2	https://github.com/ngtcp2/ngtcp2.git	commit	f9e9ff01ad2c8116bc09de4f644b0028a61486a6	# from:tag:v1.25.0
 git	ngx-fancyindex	https://github.com/aperezdc/ngx-fancyindex.git	commit	70311f239ec1e88ff79c669d126d08532ddb8554	# from:default-branch
-git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	fa69d7ed4794f069feb0756317b60418cac58437	# from:default-branch
+git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	36865b49ffcdd96b1cda49e12680d0fd401d1422	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	afb50796c16a2a8cdebfdd86ebb8806b05db3a35	# from:default-branch

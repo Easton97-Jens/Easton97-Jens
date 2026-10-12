@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
+_Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -154,7 +154,7 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 - 🔢 Local HEAD: `7978954dbd2efc6f2196869290553cf1871b4ce6`
 - 🏷️ Local describe: `pcre2-10.48`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `0dc22c0b0e7cd7ec3c960e389f31994faafae18a`
+- ☁️ Remote HEAD: `ead0e18635bd70e321354531d0c2fb38b928853d`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.49` (Commit `6f9d7c1373262c541324a16a358785b33ef116cf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `fa69d7ed4794f069feb0756317b60418cac58437`
-- 🏷️ Local describe: `v1.2.0rc-113-gfa69d7e`
+- 🔢 Local HEAD: `36865b49ffcdd96b1cda49e12680d0fd401d1422`
+- 🏷️ Local describe: `v1.2.0rc-117-g36865b4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `fa69d7ed4794f069feb0756317b60418cac58437`
+- ☁️ Remote HEAD: `36865b49ffcdd96b1cda49e12680d0fd401d1422`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -460,10 +460,10 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `c47ddaa4809f91c99eb537247614ca0cb8e2fe56`
-- 🏷️ Local describe: `v0.2.7-73-gc47ddaa`
+- 🔢 Local HEAD: `52fe11e44c47a49b052be89e36dfa17d81bf52a5`
+- 🏷️ Local describe: `v0.2.7-78-g52fe11e`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `c47ddaa4809f91c99eb537247614ca0cb8e2fe56`
+- ☁️ Remote HEAD: `52fe11e44c47a49b052be89e36dfa17d81bf52a5`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.7` (Commit `38b8612527ecb003ea15cefe934f302cf1a7c27e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -656,7 +656,7 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 - 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
 - 🏷️ Local describe: `v0.4.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a37faaf5a796211fad25d560281ad2a306820849`
+- ☁️ Remote HEAD: `9d2cff6f4aee5a109d0e41e0e5bad8da1e8b81f9`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
 - 📌 Tag-Status: **Up to date**
@@ -731,15 +731,15 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 
 - 🌐 URL: `https://github.com/zmartzone/lua-resty-openidc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-openidc`
-- 🔢 Local HEAD: `0260cca05afe12267547ddc0748711ca1d4054fb`
-- 🏷️ Local describe: `v1.9.1`
+- 🔢 Local HEAD: `6869c322b82192a312041c4f2e94aee6c4a7568f`
+- 🏷️ Local describe: `v1.9.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `0260cca05afe12267547ddc0748711ca1d4054fb`
+- ☁️ Remote HEAD: `6869c322b82192a312041c4f2e94aee6c4a7568f`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v1.9.1` (Commit `0260cca05afe12267547ddc0748711ca1d4054fb`)
+- 🏷️ Neuester Tag (Git): `v1.9.2` (Commit `6869c322b82192a312041c4f2e94aee6c4a7568f`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v1.9.1` (2026-09-05T02:37:57Z)
-- 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.9.1>
+- 🚀 Neuester Release (GitHub): `v1.9.2` (2026-10-09T13:49:31Z)
+- 🔗 Release-URL: <https://github.com/zmartzone/lua-resty-openidc/releases/tag/v1.9.2>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 - 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
 - 🏷️ Local describe: `openssl-4.0.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `85cdce464b1bdeab55e620cff0be6bc85a1d3103`
+- ☁️ Remote HEAD: `122db7eb076bf0625df87b91bcc2dccfaccc4900`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -787,7 +787,7 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 - 🔢 Local HEAD: `39b142ec346e514af5e49cbd6036e2ed3b893466`
 - 🏷️ Local describe: `v5.9.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `a2e6e617cbfc4b62decd89340306916699f45b54`
+- ☁️ Remote HEAD: `b5c4a2b668e6dc20ff81143abfc80d2e9db0c406`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.11.0` (Commit `fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -827,7 +827,7 @@ _Automatisch erzeugt: 2026-10-05 10:05:05 UTC_
 - 🔢 Local HEAD: `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`
 - 🏷️ Local describe: `v1.25.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `b9fc4d55ce6035a4cc76dc456ced6371e98f9214`
+- ☁️ Remote HEAD: `48228939787d4b5bea94c7795b8c7fe0781d918e`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.25.0` (Commit `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`)
 - 📌 Tag-Status: **Up to date**
