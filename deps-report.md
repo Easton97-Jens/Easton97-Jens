@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
+_Automatisch erzeugt: 2026-10-19 08:32:20 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -71,10 +71,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/openresty.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openresty`
-- 🔢 Local HEAD: `bc8bf89488f2d02572389158533b3f85ca0ded7f`
-- 🏷️ Local describe: `v1.31.1.1-28-gbc8bf89`
+- 🔢 Local HEAD: `f4fa4de37a3408f624e1a33f69e1d8817e2a99b5`
+- 🏷️ Local describe: `v1.31.1.1-34-gf4fa4de`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `bc8bf89488f2d02572389158533b3f85ca0ded7f`
+- ☁️ Remote HEAD: `f4fa4de37a3408f624e1a33f69e1d8817e2a99b5`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.31.1.1` (Commit `7a494b66293629b09ea6374d2bd150c403e9022b`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -91,10 +91,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `48e561b2ba44d35eec799176608720129c678777`
-- 🏷️ Local describe: `v3.0.17-7-g48e561b2`
+- 🔢 Local HEAD: `84b599623ebea596c72ddda9809298fc601d6f4f`
+- 🏷️ Local describe: `v3.0.17-26-g84b59962`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `48e561b2ba44d35eec799176608720129c678777`
+- ☁️ Remote HEAD: `84b599623ebea596c72ddda9809298fc601d6f4f`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v3.0.17` (Commit `1925753989ccce977cdaae417b55c9726c7cf02c`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -111,10 +111,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/luajit2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/luajit2`
-- 🔢 Local HEAD: `f75bf45e8b869a8ee4562ab0183322c3ebf2d9f3`
-- 🏷️ Local describe: `v2.1-20260914-5-gf75bf45e`
+- 🔢 Local HEAD: `f6a9b2a6f0386bac736655703e90f1ef534bfbdc`
+- 🏷️ Local describe: `v2.1-20261015`
 - 🌿 Default branch: `v2.1-agentzh`
-- ☁️ Remote HEAD: `f75bf45e8b869a8ee4562ab0183322c3ebf2d9f3`
+- ☁️ Remote HEAD: `f6a9b2a6f0386bac736655703e90f1ef534bfbdc`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v2.1.0-beta3` (Commit `8271c643c21d1b2f344e339f559f2de6f3663191`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -134,13 +134,13 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `0a5db852e18d1c22c62a5ede1412ac3f416111a0`
 - 🏷️ Local describe: `release-1.31.6`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2b5c2b605b5df669da5dec6749dcc76c07d1315d`
+- ☁️ Remote HEAD: `1725db9059e8d4057ce8d5090673d16e20713b45`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `release-1.31.6` (Commit `0a5db852e18d1c22c62a5ede1412ac3f416111a0`)
-- 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `release-1.31.6` (2026-09-15T15:34:19Z)
-- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.6>
-- 📦 Release-Status: **Up to date**
+- 🏷️ Neuester Tag (Git): `release-1.31.7` (Commit `28c4fc458a90c1defcfb9753ae9295740a651c40`)
+- 📌 Tag-Status: **UPDATE verfügbar**
+- 🚀 Neuester Release (GitHub): `release-1.31.7` (2026-10-14T15:18:00Z)
+- 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.7>
+- 📦 Release-Status: **UPDATE verfügbar**
 - 📌 Gewünschter Pin: `tag:release-1.31.6`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
@@ -154,7 +154,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `7978954dbd2efc6f2196869290553cf1871b4ce6`
 - 🏷️ Local describe: `pcre2-10.48`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `ead0e18635bd70e321354531d0c2fb38b928853d`
+- ☁️ Remote HEAD: `7ce956bb18ffeedb548f5f175b4fa49af8e18166`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.49` (Commit `6f9d7c1373262c541324a16a358785b33ef116cf`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -209,15 +209,15 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `e5728cba528ca75993491b2d6d8bb22fb28e732d`
-- 🏷️ Local describe: `1.0.1-91-ge5728cba`
+- 🔢 Local HEAD: `f7495e221b88b9dd89eaf45cea46550023199635`
+- 🏷️ Local describe: `1.0.2-15-gf7495e22`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `e5728cba528ca75993491b2d6d8bb22fb28e732d`
+- ☁️ Remote HEAD: `f7495e221b88b9dd89eaf45cea46550023199635`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `1.0.1` (Commit `1b648f8805596c95368f8fa428a5c38c5d279857`)
+- 🏷️ Neuester Tag (Git): `1.0.2` (Commit `72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `1.0.1` (2026-09-02T14:13:21Z)
-- 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/1.0.1>
+- 🚀 Neuester Release (GitHub): `1.0.2` (2026-10-14T14:15:26Z)
+- 🔗 Release-URL: <https://github.com/nginx/njs/releases/tag/1.0.2>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -229,10 +229,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `36865b49ffcdd96b1cda49e12680d0fd401d1422`
-- 🏷️ Local describe: `v1.2.0rc-117-g36865b4`
+- 🔢 Local HEAD: `462ddb2084e221672835a91ab4a95625daaddb57`
+- 🏷️ Local describe: `v1.2.0rc-123-g462ddb2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `36865b49ffcdd96b1cda49e12680d0fd401d1422`
+- ☁️ Remote HEAD: `462ddb2084e221672835a91ab4a95625daaddb57`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -268,10 +268,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/headers-more-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/headers-more-nginx-module`
-- 🔢 Local HEAD: `04b13238d1d34f57d3232b7da65b89b93720854f`
-- 🏷️ Local describe: `v0.40-6-g04b1323`
+- 🔢 Local HEAD: `ff927055e87f260826931e6432c37cd47d5ade78`
+- 🏷️ Local describe: `v0.40-7-gff92705`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `04b13238d1d34f57d3232b7da65b89b93720854f`
+- ☁️ Remote HEAD: `ff927055e87f260826931e6432c37cd47d5ade78`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.40` (Commit `0bf283ff92017acd616814b0e5153e0ccf93e2c9`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -310,9 +310,9 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `84cc201565bc2ef12dcab6eb25e7ccaf44d56d42`
 - 🏷️ Local describe: `v0.10.32rc4`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `62d9257fba363e2d2012b36b75fe7c2c7ae65db2`
+- ☁️ Remote HEAD: `4f031618627a5af0fe93b5378a41811265814c28`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v0.10.32rc5` (Commit `58ece96055227399bbffa5e06cb5b54ebeeacef9`)
+- 🏷️ Neuester Tag (Git): `v0.10.32rc6` (Commit `e1226f86bd609c9e8c14a0cb51ee50d94737c109`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
@@ -348,7 +348,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `be42297c57dc2393cdbb09d4597d9d4840a7c769`
 - 🏷️ Local describe: `v0.1.35rc1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `97ff492ea13f205b221359a636a784096afd2c81`
+- ☁️ Remote HEAD: `dff85cb3043dabf528d6ae184a4ef7d5aa5a2b08`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.35rc1` (Commit `be42297c57dc2393cdbb09d4597d9d4840a7c769`)
 - 📌 Tag-Status: **Up to date**
@@ -364,10 +364,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/xss-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/xss-nginx-module`
-- 🔢 Local HEAD: `93e66ed13e67ac8da53af153c8f3a4db424e0c00`
-- 🏷️ Local describe: `v0.07-7-g93e66ed`
+- 🔢 Local HEAD: `01ec5ea07a9f7ae9631e75d4b8cf661cba43d8e9`
+- 🏷️ Local describe: `v0.07-8-g01ec5ea`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `93e66ed13e67ac8da53af153c8f3a4db424e0c00`
+- ☁️ Remote HEAD: `01ec5ea07a9f7ae9631e75d4b8cf661cba43d8e9`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.07` (Commit `0e77f38d0ddf1ee3445024a8d875413418636245`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -460,10 +460,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `52fe11e44c47a49b052be89e36dfa17d81bf52a5`
-- 🏷️ Local describe: `v0.2.7-78-g52fe11e`
+- 🔢 Local HEAD: `fa36a4680d7e3fe2ec3c38d3961fd177d7a0d366`
+- 🏷️ Local describe: `v0.2.7-85-gfa36a46`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `52fe11e44c47a49b052be89e36dfa17d81bf52a5`
+- ☁️ Remote HEAD: `fa36a4680d7e3fe2ec3c38d3961fd177d7a0d366`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.7` (Commit `38b8612527ecb003ea15cefe934f302cf1a7c27e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -499,10 +499,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/stream-lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/stream-lua-nginx-module`
-- 🔢 Local HEAD: `102c784afb775c306420861cdb74c700ea3a8cff`
-- 🏷️ Local describe: `v0.0.20rc3-1-g102c784`
+- 🔢 Local HEAD: `5925763f68589593be934e4fafb557b061a0f228`
+- 🏷️ Local describe: `v0.0.20rc3-3-g5925763`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `102c784afb775c306420861cdb74c700ea3a8cff`
+- ☁️ Remote HEAD: `5925763f68589593be934e4fafb557b061a0f228`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.0.20rc3` (Commit `7581c68b43e1645bffe0d7262b1f4230d9698a6a`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -595,10 +595,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_http_unzstd_filter_module`
-- 🔢 Local HEAD: `8137c6b05131d045619d1746d3bbc17623c9a8fb`
-- 🏷️ Local describe: `8137c6b`
+- 🔢 Local HEAD: `f743b0250c93ae5fa721bed6bebc4c66c5139aee`
+- 🏷️ Local describe: `f743b02`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `8137c6b05131d045619d1746d3bbc17623c9a8fb`
+- ☁️ Remote HEAD: `f743b0250c93ae5fa721bed6bebc4c66c5139aee`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `(keine Tags)` (Commit `-`)
 - 📌 Tag-Status: **nicht bestimmbar**
@@ -656,7 +656,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
 - 🏷️ Local describe: `v0.4.1`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `9d2cff6f4aee5a109d0e41e0e5bad8da1e8b81f9`
+- ☁️ Remote HEAD: `5c0685a2f63712b3abf9f30afd34ae063c664850`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
 - 📌 Tag-Status: **Up to date**
@@ -673,12 +673,12 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-websocket.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-websocket`
-- 🔢 Local HEAD: `45d8e096d886c6debd0af31d3988ba90de695d72`
-- 🏷️ Local describe: `v0.14-6-g45d8e09`
+- 🔢 Local HEAD: `fefdba95159c7f809f9d26fb8a7a5c6933ea2d04`
+- 🏷️ Local describe: `v0.15-1-gfefdba9`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `45d8e096d886c6debd0af31d3988ba90de695d72`
+- ☁️ Remote HEAD: `fefdba95159c7f809f9d26fb8a7a5c6933ea2d04`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v0.14` (Commit `3aef1aa8e3fb74acf5bf77fb644d54835c3db1f6`)
+- 🏷️ Neuester Tag (Git): `v0.15` (Commit `45d8e096d886c6debd0af31d3988ba90de695d72`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
@@ -693,7 +693,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🌐 URL: `https://github.com/openresty/lua-cjson.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-cjson`
 - 🔢 Local HEAD: `5f53e878d0441e1555f53060178c61d161079e06`
-- 🏷️ Local describe: `2.1.0.19-2-g5f53e87`
+- 🏷️ Local describe: `2.1.0.20`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `5f53e878d0441e1555f53060178c61d161079e06`
 - 🔄 Branch-Status: **Up to date**
@@ -712,10 +712,10 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-string.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-string`
-- 🔢 Local HEAD: `2b67e4f3018cdfa84576bfe28b9b71c3d83ee88f`
-- 🏷️ Local describe: `v0.19-3-g2b67e4f`
+- 🔢 Local HEAD: `e38c8fbdea501d879def00ed96daa4f5638995b3`
+- 🏷️ Local describe: `v0.19-4-ge38c8fb`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2b67e4f3018cdfa84576bfe28b9b71c3d83ee88f`
+- ☁️ Remote HEAD: `e38c8fbdea501d879def00ed96daa4f5638995b3`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.19` (Commit `282590f58d4c927226492e0211b974d72b759329`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -754,7 +754,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
 - 🏷️ Local describe: `openssl-4.0.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `122db7eb076bf0625df87b91bcc2dccfaccc4900`
+- ☁️ Remote HEAD: `cfb89e50a06a00917bdfa6142665ffee08ca79bd`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -787,7 +787,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `39b142ec346e514af5e49cbd6036e2ed3b893466`
 - 🏷️ Local describe: `v5.9.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `b5c4a2b668e6dc20ff81143abfc80d2e9db0c406`
+- ☁️ Remote HEAD: `f3e723d851ec034216c4a3c273c3ad5644249946`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.11.0` (Commit `fa9bc8d6f7cfb2cf849b247fb06bbbfc41ecc9d6`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -807,7 +807,7 @@ _Automatisch erzeugt: 2026-10-12 10:15:19 UTC_
 - 🔢 Local HEAD: `13b6717f1716810523ffb60f971a6c9c5e8ce127`
 - 🏷️ Local describe: `release-1.26.1`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `eafb02716650266f886def92dd7487b2831a96f3`
+- ☁️ Remote HEAD: `c5de558e046781bae7ad1e4e31322a58eaf098d1`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.26.1` (Commit `13b6717f1716810523ffb60f971a6c9c5e8ce127`)
 - 📌 Tag-Status: **Up to date**
