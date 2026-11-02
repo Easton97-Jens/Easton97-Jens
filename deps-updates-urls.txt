@@ -5,7 +5,6 @@ https://github.com/SpiderLabs/ModSecurity-nginx.git
 https://github.com/arut/nginx-rtmp-module.git
 https://github.com/aws/aws-lc.git
 https://github.com/gabihodoroaga/nginx-ntlm-module.git
-https://github.com/kvspb/nginx-auth-ldap.git
 https://github.com/leev/ngx_http_geoip2_module.git
 https://github.com/nginx/nginx-acme.git
 https://github.com/nginx/nginx.git
@@ -19,6 +18,7 @@ https://github.com/openresty/lua-resty-core.git
 https://github.com/openresty/lua-resty-lrucache.git
 https://github.com/openresty/lua-resty-string.git
 https://github.com/openresty/luajit2.git
+https://github.com/openresty/openresty.git
 https://github.com/openresty/stream-lua-nginx-module.git
 https://github.com/openresty/xss-nginx-module.git
 https://github.com/openssl/openssl.git
