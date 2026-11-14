@@ -4,24 +4,56 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
       - 'scripts/build-custom-unbound.sh'
+      - 'ci/checks/unbound-tls-smoke.py'
+      - 'ci/patches/unbound-boringssl-hmac.patch'
       - '.github/workflows/build-custom-unbound.yml'
   pull_request:
-      paths:
+    paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
       - 'scripts/build-custom-unbound.sh'
+      - 'ci/checks/unbound-tls-smoke.py'
+      - 'ci/patches/unbound-boringssl-hmac.patch'
       - '.github/workflows/build-custom-unbound.yml'
   workflow_dispatch: {}
 permissions:
   contents: read
-  actions: write
 
 jobs:
+  reject-unsupported-mbedtls:
+    name: Verify unsupported mbedTLS is rejected
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Reject mbedTLS before building or falling back to OpenSSL
+        shell: bash
+        run: |
+          set +e
+          output="$(bash scripts/build-custom-unbound.sh --tls-provider mbedtls 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ "$status" -eq 0 ] || ! grep -Fq "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL" <<< "$output"; then
+            echo "Expected an explicit unsupported-provider failure." >&2
+            exit 1
+          fi
+          test ! -d .work/custom-unbound
+
   build-custom-unbound:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:
-        tls_provider: [openssl, aws-lc, boringssl, mbedtls]
+        tls_provider: [openssl, aws-lc, boringssl]
 
     env:
       DEPS_LOCK_PATH: .deps/deps.lock
@@ -49,11 +81,14 @@ jobs:
             libtool \
             pkg-config \
             cmake \
+            clang \
             ninja-build \
             git \
             ca-certificates \
             curl \
             perl \
+            python3 \
+            openssl \
             flex \
             bison \
             golang-go \
@@ -86,6 +121,11 @@ jobs:
             --backup-dir "$BACKUP_DIR_PATH" \
             --tls-provider "${{ matrix.tls_provider }}" \
             --keep-workdir
+
+      - name: Verify DNS over TLS with the selected provider
+        env:
+          TLS_PROVIDER: ${{ matrix.tls_provider }}
+        run: python3 ci/checks/unbound-tls-smoke.py --provider "$TLS_PROVIDER"
 
       - name: Cleanup artifacts before upload
         if: always()

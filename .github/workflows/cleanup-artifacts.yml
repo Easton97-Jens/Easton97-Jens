@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   cleanup-artifacts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Keep only latest artifact per name
         uses: actions/github-script@v9

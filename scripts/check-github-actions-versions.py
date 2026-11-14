@@ -79,13 +79,51 @@ def is_prerelease(ref: str) -> bool:
 
 
 def find_workflow_files(root: Path) -> list[Path]:
+    root = root.resolve()
     workflows = root / ".github" / "workflows"
     if not workflows.exists():
         return []
     files: list[Path] = []
     for pattern in WORKFLOW_GLOBS:
         files.extend(workflows.glob(pattern))
-    return sorted(files)
+    return sorted(confined_workflow_path(root, path) for path in files)
+
+
+def confined_workflow_path(root: Path, candidate: Path) -> Path:
+    root = root.resolve()
+    relative = candidate.absolute().relative_to(root)
+    if len(relative.parts) != 3 or relative.parts[:2] != (".github", "workflows"):
+        raise ValueError("workflow path must be directly inside .github/workflows")
+    if candidate.suffix not in {".yml", ".yaml"}:
+        raise ValueError("workflow path must name a YAML file")
+    current = root
+    for component in relative.parts:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError("workflow paths must not contain symbolic links")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_relative_to(root) or not resolved.is_file():
+        raise ValueError("workflow must be a regular file inside the repository")
+    return resolved
+
+
+def confined_report_path(root: Path, report: Path) -> Path:
+    root = root.resolve()
+    if len(str(report)) > 512 or ".." in report.parts or report.suffix != ".md":
+        raise ValueError("report must be a bounded Markdown path without '..' components")
+    candidate = report if report.is_absolute() else root / report
+    relative = candidate.relative_to(root)
+    if any(part.startswith(".") for part in relative.parts):
+        raise ValueError("report must not overwrite hidden repository files")
+    current = root
+    for component in relative.parts:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError("report paths must not contain symbolic links")
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(root) or (resolved.exists() and not resolved.is_file()):
+        raise ValueError("report must remain a regular file inside the repository")
+    return resolved
 
 
 def parse_action_uses(root: Path) -> list[ActionUse]:
@@ -96,7 +134,7 @@ def parse_action_uses(root: Path) -> list[ActionUse]:
             if not match:
                 continue
             value = match.group(1).strip()
-            if value.startswith("./") or value.startswith("docker://"):
+            if value.startswith(("./", "docker://")):
                 continue
             action_match = ACTION_RE.match(value)
             if not action_match:
@@ -174,7 +212,7 @@ def latest_ref(owner: str, repo: str, token: str | None) -> tuple[str, str]:
         if exc.code in {403, 429}:
             return "", f"GitHub API rate limit or access error: HTTP {exc.code}"
         return "", f"GitHub API error: HTTP {exc.code}"
-    except (OSError, TimeoutError, json.JSONDecodeError) as exc:
+    except (OSError, json.JSONDecodeError) as exc:
         return "", f"network/API error: {exc}"
 
 
@@ -239,7 +277,8 @@ def update_outdated_actions(root: Path, actions: list[ActionUse], results: list[
     for action, result in zip(actions, results):
         if result.status != "Outdated" or not result.latest_ref:
             continue
-        lines = action.workflow.read_text(encoding="utf-8").splitlines()
+        workflow = confined_workflow_path(root, action.workflow)
+        lines = workflow.read_text(encoding="utf-8").splitlines()
         index = action.line - 1
         if index < 0 or index >= len(lines):
             continue
@@ -248,13 +287,16 @@ def update_outdated_actions(root: Path, actions: list[ActionUse], results: list[
         if old_ref not in lines[index]:
             continue
         lines[index] = lines[index].replace(old_ref, new_ref, 1)
-        action.workflow.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with confined_workflow_path(root, workflow).open("w", encoding="utf-8") as output:
+            output.write("\n".join(lines) + "\n")
         updates += 1
         print(f"Updated {action.workflow.relative_to(root)}:{action.line}: {old_ref} -> {new_ref}")
     return updates
 
 
 def run(root: Path, report: Path, allow_outdated: bool, write: bool) -> int:
+    root = root.resolve()
+    report = confined_report_path(root, report)
     token = os.environ.get("GITHUB_TOKEN")
     actions = parse_action_uses(root)
     results = [check_action(action, root, token) for action in actions]
@@ -280,7 +322,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-outdated", action="store_true", help="write the report without failing on outdated actions")
     parser.add_argument("--write", action="store_true", help="update outdated GitHub Actions uses references in workflow files")
     args = parser.parse_args(argv)
-    return run(Path.cwd(), Path(args.report), args.allow_outdated, args.write)
+    try:
+        return run(Path.cwd(), Path(args.report), args.allow_outdated, args.write)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

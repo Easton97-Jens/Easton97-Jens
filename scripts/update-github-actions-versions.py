@@ -230,8 +230,18 @@ def is_within_root(candidate: Path, root: Path) -> bool:
 def confined_workflow_path(root: Path, candidate: Path) -> Path | None:
     """Resolve a discovered workflow only when it remains safely in ``root``."""
     try:
+        root = root.resolve()
+        relative = candidate.absolute().relative_to(root)
+        allowed_parents = {Path(".github/workflows"), MODULE_PATH / ".github/workflows"}
+        if relative.parent not in allowed_parents or candidate.suffix not in {".yml", ".yaml"}:
+            return None
+        current = root
+        for component in relative.parts:
+            current = current / component
+            if current.is_symlink():
+                return None
         resolved = candidate.resolve(strict=True)
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return None
     if candidate.is_symlink():
         return None
@@ -261,9 +271,18 @@ def workflow_files(root: Path) -> list[Path]:
 def confined_report_path(root: Path, raw_path: str) -> Path:
     """Resolve a report path and reject locations outside the repository root."""
     candidate = Path(raw_path)
+    root = root.resolve()
+    if len(raw_path) > 512 or ".." in candidate.parts or candidate.suffix != ".md":
+        raise ValueError("report must be a bounded Markdown path without '..' components")
     unresolved = candidate if candidate.is_absolute() else root / candidate
-    if unresolved.is_symlink():
-        raise ValueError("report path must not be a symbolic link")
+    relative = unresolved.relative_to(root)
+    if any(part.startswith(".") for part in relative.parts):
+        raise ValueError("report must not overwrite hidden repository files")
+    current = root
+    for component in relative.parts:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError("report paths must not contain symbolic links")
     try:
         resolved = unresolved.resolve()
     except (OSError, RuntimeError) as error:
@@ -594,6 +613,10 @@ def _scan_workflow_file(
     write: bool,
     allow_submodule_write: bool,
 ) -> tuple[list[ReportRow], dict[int, str]]:
+    confined = confined_workflow_path(root, path)
+    if confined is None:
+        raise ValueError("workflow path is not a regular repository workflow")
+    path = confined
     rows: list[ReportRow] = []
     replacements: dict[int, str] = {}
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -615,8 +638,12 @@ def _scan_workflow_file(
     return rows, replacements
 
 
-def _apply_workflow_replacements(replacements: dict[Path, dict[int, str]]) -> None:
+def _apply_workflow_replacements(root: Path, replacements: dict[Path, dict[int, str]]) -> None:
     for path, line_replacements in replacements.items():
+        confined = confined_workflow_path(root, path)
+        if confined is None:
+            raise ValueError("workflow path is not a regular repository workflow")
+        path = confined
         lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         for line_number, new_line in line_replacements.items():
             lines[line_number - 1] = new_line
@@ -648,7 +675,7 @@ def scan_workflows(
             replacements[path] = file_replacements
 
     if write and not resolver.rate_limited:
-        _apply_workflow_replacements(replacements)
+        _apply_workflow_replacements(root, replacements)
 
     return rows, module_submodule
 

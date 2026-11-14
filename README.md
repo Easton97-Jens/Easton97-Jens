@@ -1,5 +1,20 @@
 # Repository maintenance checks
 
+## Custom Unbound TLS providers
+
+`scripts/build-custom-unbound.sh --tls-provider NAME` selects an explicit TLS provider. The default is `aws-lc`. The GitHub build matrix checks OpenSSL, AWS-LC, and BoringSSL separately, including a local DNS-over-TLS query and checks that TLS libraries come from the selected provider's installation.
+
+| Provider | DNS over TLS | DNS over QUIC with pinned Unbound 1.26.2 |
+| --- | --- | --- |
+| `openssl` | Supported | Supported through the pinned ngtcp2 dependency |
+| `aws-lc` | Supported | Disabled: this Unbound version lacks the matching ngtcp2 crypto backend |
+| `boringssl` | Supported | Disabled: this Unbound version lacks the matching ngtcp2 crypto backend |
+| `mbedtls` | Unsupported; rejected before building | Unsupported |
+
+Unbound 1.26.2 has no native mbedTLS backend. The script rejects that selection explicitly so it cannot silently build against system OpenSSL instead. CI includes a separate check for this rejection.
+
+The BoringSSL build includes the resolver, control tools, host lookup tool, and library. Its `unbound-anchor` utility cannot be built because BoringSSL lacks the required PKCS7 APIs. Use the distribution's `unbound-anchor` utility when bootstrapping the DNSSEC trust anchor.
+
 ## Nginx/OpenResty patch check
 
 This repository contains a GitHub Actions workflow at `.github/workflows/check-nginx-patches.yml` that validates the Nginx/OpenResty patch list.

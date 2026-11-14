@@ -4,10 +4,14 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   pull_request:
     paths:
+      - '.deps/deps.lock'
+      - '.deps/deps.lock.sha256'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   workflow_dispatch: {}
@@ -17,7 +21,7 @@ permissions:
 
 jobs:
   unbound-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:

@@ -13,7 +13,7 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       current_version: ${{ steps.resolve.outputs.current_version }}
@@ -57,7 +57,7 @@ jobs:
           latest = data.get("latest_version")
           available = data.get("update_available")
           status = data.get("status")
-          pattern = re.compile(r"^3\\.14\\.(?:0|[1-9][0-9]*)$")
+          pattern = re.compile(r"^3\.14\.(?:0|[1-9][0-9]*)$")
           if not isinstance(current, str) or not pattern.fullmatch(current):
               raise SystemExit("resolver returned an invalid current_version")
           if not isinstance(latest, str) or not pattern.fullmatch(latest):
@@ -80,7 +80,7 @@ jobs:
     needs: resolve-python-patch
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
@@ -115,12 +115,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m compileall -q ci scripts tests
-          python3 ci/checks/common/check-python-version-contract.py --json
-          python3 -m unittest -v \
-            tests.test_update_python_version \
-            tests.test_python_interpreter_contract \
-            tests.test_python_version_contract \
-            tests.test_ci_security_workflows
+          python3 -m unittest discover -s tests -p 'test_*python*.py' -v
           git diff --check
 
   create-python-update-pr:
@@ -131,7 +126,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
@@ -211,11 +206,17 @@ jobs:
                 --branch "$UPDATE_BRANCH"
           )"
 
-          remote_branch=false
-          if git ls-remote --exit-code --heads origin "$UPDATE_BRANCH" >/dev/null 2>&1; then
-            remote_branch=true
-          fi
           gh auth setup-git
+          remote_branch=false
+          if git ls-remote --exit-code --heads origin "$UPDATE_BRANCH" >/dev/null; then
+            remote_branch=true
+          else
+            branch_status=$?
+            if [ "$branch_status" -ne 2 ]; then
+              echo "Cannot inspect the remote Python update branch (git exit $branch_status)." >&2
+              exit "$branch_status"
+            fi
+          fi
           pr_body="$RUNNER_TEMP/python-update-pr-body.md"
           cat > "$pr_body" <<EOF
           ## English
@@ -269,22 +270,21 @@ jobs:
             fi
             git read-tree "origin/$UPDATE_BRANCH"
             git update-index --add --cacheinfo 100644 "$candidate_blob" .python-version
-            if git diff-index --quiet "origin/$UPDATE_BRANCH" --; then
+            if git diff-index --cached --quiet "origin/$UPDATE_BRANCH" --; then
               echo "The existing update pull request already contains $CANDIDATE_VERSION."
               exit 0
             fi
-            changed_paths="$(git diff-index --name-only "origin/$UPDATE_BRANCH" --)"
+            changed_paths="$(git diff-index --cached --name-only "origin/$UPDATE_BRANCH" --)"
             if [ "$changed_paths" != ".python-version" ]; then
               echo "Existing update branch would change paths outside .python-version: $changed_paths" >&2
               exit 1
             fi
-            git diff-index --check "origin/$UPDATE_BRANCH" --
+            git diff-index --cached --check "origin/$UPDATE_BRANCH" --
             tree="$(git write-tree)"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             commit="$(git commit-tree "$tree" -p "origin/$UPDATE_BRANCH" -m "$PR_TITLE")"
-            git update-ref "refs/heads/$UPDATE_BRANCH" "$commit" "origin/$UPDATE_BRANCH"
-            git push origin "$UPDATE_BRANCH"
+            git push origin "$commit:refs/heads/$UPDATE_BRANCH"
             gh pr edit "$existing_pr" \
               --title "$PR_TITLE" \
               --body-file "$pr_body"

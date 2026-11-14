@@ -32,8 +32,9 @@ Options:
   --checkout-dir <path>         Directory for source checkouts (default: <workdir>/checkouts)
   --backup-dir <path>           Backup root directory (default: .deps/backups)
   --install-prefix <path>       Prefix root for dependency/unbound installs (default: <workdir>/install)
-  --tls-provider <name>         TLS provider: openssl|aws-lc|boringssl|mbedtls
+  --tls-provider <name>         TLS provider: openssl|aws-lc|boringssl
                                 Default: aws-lc (explicit static default, no environment auto-detection)
+                                mbedtls is unsupported by upstream Unbound and is rejected
   --keep-workdir                Keep workdir and temporary files
   --fail-on-missing-sha256      Hard fail when checksum file is missing (default: true)
   --require-system-registration Fail if TLS prefix is not in ldconfig cache (diagnostic check)
@@ -232,7 +233,7 @@ find_dependency_validation_targets() {
     done < <(find "$d" -maxdepth 1 -type f 2>/dev/null | sort)
   done
 
-  if [[ "$dep" == "unbound" ]]; then
+  if [[ "$dep" == "$UNBOUND_DEP_NAME" ]]; then
     for d in "$dep_prefix/lib" "$dep_prefix/lib64"; do
       [[ -d "$d" ]] || continue
       while IFS= read -r file; do
@@ -255,13 +256,21 @@ verify_target_tls_linkage() {
   local target="$1"
   local dep="$2"
   local context="$3"
-  local out ssl_lines
+  local out ssl_lines canonical_prefix library arrow resolved remainder canonical_library signature=""
 
   [[ -e "$target" ]] || die "Validation target missing for dependency '$dep': $target"
+  IFS= read -r -N 4 signature < "$target" || true
+  if [[ "$signature" != $'\x7fELF' ]]; then
+    log "Skipping non-ELF installation asset: $target"
+    return 0
+  fi
 
   out="$(ldd "$target" 2>&1 || true)"
   log "Linkage validation target [$dep][$context]: $target"
   printf '%s\n' "$out"
+  if grep -qE '=>[[:space:]]+not found([[:space:]]|$)' <<<"$out"; then
+    die "Unresolved shared-library dependency in $target"
+  fi
 
   if [[ "$TLS_PROVIDER" == "mbedtls" ]]; then
     log "Skipping OpenSSL linkage enforcement for mbedtls provider (target: $target)"
@@ -270,16 +279,20 @@ verify_target_tls_linkage() {
 
   ssl_lines="$(grep -E 'libssl|libcrypto' <<<"$out" || true)"
   if [[ -z "$ssl_lines" ]]; then
+    [[ "$dep" != "$UNBOUND_DEP_NAME" ]] || die "Unbound target has no shared linkage to selected TLS provider '$TLS_PROVIDER': $target"
     log "No libssl/libcrypto linkage found in target: $target"
     return 0
   fi
 
   printf '%s\n' "$ssl_lines"
-  local bad
-  bad="$(grep -E '/usr/lib.*/lib(ssl|crypto)\.so' <<<"$ssl_lines" || true)"
-  if [[ -n "$bad" ]]; then
-    die "Build-local TLS linkage failure: target='$target' dependency='$dep' expected_provider='$TLS_PROVIDER' detected_system_path='${bad//$'\n'/; }'"
-  fi
+  canonical_prefix="$(realpath -e "$TLS_DEP_PREFIX")"
+  while read -r library arrow resolved remainder; do
+    [[ "$arrow" != "=>" || "$resolved" != "not" ]] || die "Unresolved TLS library '$library' in $target"
+    [[ "$arrow" == "=>" ]] || resolved="$library"
+    canonical_library="$(realpath -e "$resolved")" || die "Cannot resolve TLS library path '$resolved' in $target"
+    [[ "$canonical_library" == "$canonical_prefix/"* ]] || \
+      die "Build-local TLS linkage failure: target='$target' dependency='$dep' expected_provider='$TLS_PROVIDER' detected_path='$canonical_library'"
+  done <<<"$ssl_lines"
 }
 
 validate_dependency_targets() {
@@ -393,10 +406,10 @@ parse_deps_lock() {
 
 select_tls_provider() {
   case "$TLS_PROVIDER" in
-    openssl|aws-lc|boringssl|mbedtls)
+    openssl|aws-lc|boringssl)
       ;;
     *)
-      die "Unsupported --tls-provider '$TLS_PROVIDER' (allowed: openssl|aws-lc|boringssl|mbedtls)"
+      die "Unsupported --tls-provider '$TLS_PROVIDER' (allowed: openssl|aws-lc|boringssl)"
       ;;
   esac
 
@@ -418,6 +431,10 @@ resolve_required_dependencies() {
 
   local dep
   for dep in "${optional_deps[@]}"; do
+    if [[ "$dep" == "ngtcp2" && ( "$TLS_PROVIDER" == "aws-lc" || "$TLS_PROVIDER" == "boringssl" ) ]]; then
+      warn "Skipping ngtcp2: this Unbound version does not support DNS over QUIC with $TLS_PROVIDER; DNS over TLS keeps the selected provider"
+      continue
+    fi
     if [[ -n "${DEP_COMMIT[$dep]:-}" ]]; then
       SELECTED_DEPS+=("$dep")
     fi
@@ -512,20 +529,22 @@ build_aws_lc() {
 
 build_boringssl() {
   local src="${DEP_SOURCE_DIR[boringssl]}"
-  local build_dir="$WORKDIR/build/boringssl"
+  local build_dir="$WORKDIR/build/boringssl-clang"
   local prefix="$INSTALL_PREFIX/deps/boringssl"
+  require_cmd clang
+  require_cmd clang++
   mkdir -p "$build_dir" "$prefix/lib" "$prefix/include"
 
-  log "Building BoringSSL"
+  log "Building BoringSSL with Clang"
   cmake -S "$src" -B "$build_dir" \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_C_COMPILER=clang \
+    -DCMAKE_CXX_COMPILER=clang++ \
     -DBUILD_SHARED_LIBS=ON \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
-
-  cp -a "$src/include/." "$prefix/include/"
-  find "$build_dir" -maxdepth 1 -type f \( -name 'libssl*.a' -o -name 'libssl*.so*' -o -name 'libcrypto*.a' -o -name 'libcrypto*.so*' \) -exec cp -a {} "$prefix/lib/" \;
-  [[ -e "$prefix/lib/libssl.a" || -e "$prefix/lib/libssl.so" || -e "$prefix/lib/libssl.so.0" ]] || die "BoringSSL build artifacts missing under $prefix/lib"
+  cmake --install "$build_dir"
 
   TLS_DEP_PREFIX="$prefix"
 }
@@ -571,10 +590,15 @@ build_dependency_if_needed() {
       build_mbedtls
       ;;
     nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
+      local dep_rpath="$dep_prefix/lib;$dep_prefix/lib64;$TLS_DEP_PREFIX/lib;$TLS_DEP_PREFIX/lib64"
       mkdir -p "$dep_build" "$dep_prefix"
       log "Building optional dependency: $dep"
       (
         cd "$src"
+        local runtime_dir
+        for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
+          export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-Wl,-rpath,$runtime_dir")"
+        done
         if [[ -x ./autogen.sh ]]; then
           ./autogen.sh
         fi
@@ -591,6 +615,7 @@ build_dependency_if_needed() {
           cmake -S "$src" -B "$dep_build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$dep_prefix" \
+            "-DCMAKE_INSTALL_RPATH=$dep_rpath" \
             "${CMAKE_TLS_ARGS[@]}"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
@@ -600,13 +625,33 @@ build_dependency_if_needed() {
       )
       validate_dependency_targets "$dep" "$dep_prefix"
       ;;
-    unbound)
+    "$UNBOUND_DEP_NAME")
       return 0
       ;;
     *)
       die "Dependency '$dep' is selected but has no build implementation"
       ;;
   esac
+}
+
+apply_unbound_boringssl_compatibility_patch() {
+  local src="$1"
+  local patch_file="$REPO_ROOT/ci/patches/unbound-boringssl-hmac.patch"
+  require_cmd autoconf
+  [[ -f "$patch_file" ]] || die "Missing BoringSSL compatibility patch: $patch_file"
+
+  if git -C "$src" apply --check "$patch_file" 2>/dev/null; then
+    git -C "$src" apply "$patch_file"
+    log "Applied explicit HMAC header compatibility patch for BoringSSL"
+  elif git -C "$src" apply --reverse --check "$patch_file" 2>/dev/null; then
+    log "BoringSSL HMAC header compatibility patch is already applied"
+  else
+    die "BoringSSL HMAC compatibility patch does not match the selected Unbound source"
+  fi
+  (
+    cd "$src"
+    autoconf -f
+  )
 }
 
 configure_unbound() {
@@ -619,17 +664,19 @@ configure_unbound() {
   include_paths=()
   lib_paths=()
 
-  local dep
+  local dep lib_dir
   for dep in "${SELECTED_DEPS[@]}"; do
-    [[ "$dep" == "unbound" ]] && continue
-    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib/pkgconfig" ]]; then
-      pkg_paths+=("$INSTALL_PREFIX/deps/$dep/lib/pkgconfig")
-    fi
+    [[ "$dep" == "$UNBOUND_DEP_NAME" ]] && continue
+    for lib_dir in "$INSTALL_PREFIX/deps/$dep/lib" "$INSTALL_PREFIX/deps/$dep/lib64"; do
+      if [[ -d "$lib_dir/pkgconfig" ]]; then
+        pkg_paths+=("$lib_dir/pkgconfig")
+      fi
+      if [[ -d "$lib_dir" ]]; then
+        lib_paths+=("$lib_dir")
+      fi
+    done
     if [[ -d "$INSTALL_PREFIX/deps/$dep/include" ]]; then
       include_paths+=("$INSTALL_PREFIX/deps/$dep/include")
-    fi
-    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib" ]]; then
-      lib_paths+=("$INSTALL_PREFIX/deps/$dep/lib")
     fi
   done
 
@@ -649,6 +696,7 @@ configure_unbound() {
     local l
     for l in "${lib_paths[@]}"; do
       export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")"
+      export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")"
     done
   fi
 
@@ -667,11 +715,17 @@ configure_unbound() {
   [[ -d "$INSTALL_PREFIX/deps/protobuf-c" ]] && cfg+=("--with-protobuf-c=$INSTALL_PREFIX/deps/protobuf-c")
 
   case "$TLS_PROVIDER" in
-    openssl|aws-lc|boringssl)
+    openssl)
       cfg+=("--with-ssl=$TLS_DEP_PREFIX")
       ;;
+    aws-lc|boringssl)
+      cfg+=("--with-ssl=$TLS_DEP_PREFIX" "--without-libngtcp2")
+      if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
+        cfg+=("--disable-gost")
+      fi
+      ;;
     mbedtls)
-      cfg+=("--with-mbedtls=$TLS_DEP_PREFIX")
+      die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
       ;;
     *)
       die "Unexpected TLS provider in configure_unbound: $TLS_PROVIDER"
@@ -684,6 +738,9 @@ configure_unbound() {
   log "Final LDFLAGS for Unbound: ${LDFLAGS:-}"
   (
     cd "$src"
+    if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
+      apply_unbound_boringssl_compatibility_patch "$src"
+    fi
     if [[ -x ./autogen.sh ]]; then
       ./autogen.sh
     fi
@@ -696,8 +753,24 @@ build_unbound() {
   log "Building Unbound"
   (
     cd "$src"
-    make -j"$(nproc)"
-    make install
+    if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
+      warn "BoringSSL does not support Unbound's PKCS7 trust-anchor updater; omitting unbound-anchor (use the distribution's unbound-anchor for bootstrapping)"
+      make -j"$(nproc)" unbound unbound-checkconf unbound-control unbound-host unbound-control-setup
+      make install-lib
+      local prefix="$INSTALL_PREFIX/unbound"
+      install -d "$prefix/sbin" "$prefix/etc/unbound" "$prefix/share/man/man1" "$prefix/share/man/man5" "$prefix/share/man/man8"
+      ./libtool --mode=install install -m 755 unbound unbound-checkconf unbound-control unbound-host unbound-control-setup "$prefix/sbin/"
+      install -m 644 doc/unbound.8 doc/unbound-checkconf.8 doc/unbound-control.8 "$prefix/share/man/man8/"
+      install -m 644 doc/unbound-control.8 "$prefix/share/man/man8/unbound-control-setup.8"
+      install -m 644 doc/unbound.conf.5 "$prefix/share/man/man5/"
+      install -m 644 doc/unbound-host.1 "$prefix/share/man/man1/"
+      if [[ ! -e "$prefix/etc/unbound/unbound.conf" ]]; then
+        install -m 644 doc/example.conf "$prefix/etc/unbound/unbound.conf"
+      fi
+    else
+      make -j"$(nproc)"
+      make install
+    fi
   )
 }
 
@@ -715,8 +788,10 @@ summarize() {
 }
 
 main() {
+  local option
   while [[ $# -gt 0 ]]; do
-    case "$1" in
+    option="$1"
+    case "$option" in
       --deps-lock)
         DEPS_LOCK="$2"
         shift 2
@@ -762,10 +837,14 @@ main() {
         exit 0
         ;;
       *)
-        die "Unknown argument: $1"
+        die "Unknown argument: $option"
         ;;
     esac
   done
+
+  if [[ "$TLS_PROVIDER" == "mbedtls" ]]; then
+    die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
+  fi
 
   require_cmd git
   require_cmd sha256sum
@@ -773,6 +852,7 @@ main() {
   require_cmd sed
   require_cmd make
   require_cmd cmake
+  require_cmd realpath
 
   [[ "$DEPS_LOCK" = /* ]] || DEPS_LOCK="$REPO_ROOT/$DEPS_LOCK"
   [[ "$DEPS_LOCK_SHA256" = /* ]] || DEPS_LOCK_SHA256="$REPO_ROOT/$DEPS_LOCK_SHA256"
@@ -831,7 +911,7 @@ main() {
 
   configure_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
   build_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
-  validate_dependency_targets "unbound" "$INSTALL_PREFIX/unbound"
+  validate_dependency_targets "$UNBOUND_DEP_NAME" "$INSTALL_PREFIX/unbound"
 
   summarize
 }
