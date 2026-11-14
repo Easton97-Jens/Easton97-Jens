@@ -8,6 +8,7 @@ on:
       - '.deps/deps.lock.sha256'
       - 'scripts/build-custom-unbound.sh'
       - 'ci/checks/unbound-tls-smoke.py'
+      - 'ci/patches/unbound-boringssl-hmac.patch'
       - '.github/workflows/build-custom-unbound.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - '.deps/deps.lock.sha256'
       - 'scripts/build-custom-unbound.sh'
       - 'ci/checks/unbound-tls-smoke.py'
+      - 'ci/patches/unbound-boringssl-hmac.patch'
       - '.github/workflows/build-custom-unbound.yml'
   workflow_dispatch: {}
 permissions:

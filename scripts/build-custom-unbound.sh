@@ -634,6 +634,26 @@ build_dependency_if_needed() {
   esac
 }
 
+apply_unbound_boringssl_compatibility_patch() {
+  local src="$1"
+  local patch_file="$REPO_ROOT/ci/patches/unbound-boringssl-hmac.patch"
+  require_cmd autoconf
+  [[ -f "$patch_file" ]] || die "Missing BoringSSL compatibility patch: $patch_file"
+
+  if git -C "$src" apply --check "$patch_file" 2>/dev/null; then
+    git -C "$src" apply "$patch_file"
+    log "Applied explicit HMAC header compatibility patch for BoringSSL"
+  elif git -C "$src" apply --reverse --check "$patch_file" 2>/dev/null; then
+    log "BoringSSL HMAC header compatibility patch is already applied"
+  else
+    die "BoringSSL HMAC compatibility patch does not match the selected Unbound source"
+  fi
+  (
+    cd "$src"
+    autoconf -f
+  )
+}
+
 configure_unbound() {
   local src="$1"
   local -a pkg_paths include_paths lib_paths cfg
@@ -702,8 +722,6 @@ configure_unbound() {
       cfg+=("--with-ssl=$TLS_DEP_PREFIX" "--without-libngtcp2")
       if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
         cfg+=("--disable-gost")
-        # Unbound's configure probe and ticket callback need this explicit header.
-        export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-include openssl/hmac.h")"
       fi
       ;;
     mbedtls)
@@ -720,6 +738,9 @@ configure_unbound() {
   log "Final LDFLAGS for Unbound: ${LDFLAGS:-}"
   (
     cd "$src"
+    if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
+      apply_unbound_boringssl_compatibility_patch "$src"
+    fi
     if [[ -x ./autogen.sh ]]; then
       ./autogen.sh
     fi
