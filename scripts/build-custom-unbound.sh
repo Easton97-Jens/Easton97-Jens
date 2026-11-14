@@ -526,14 +526,18 @@ build_aws_lc() {
 
 build_boringssl() {
   local src="${DEP_SOURCE_DIR[boringssl]}"
-  local build_dir="$WORKDIR/build/boringssl"
+  local build_dir="$WORKDIR/build/boringssl-clang"
   local prefix="$INSTALL_PREFIX/deps/boringssl"
+  require_cmd clang
+  require_cmd clang++
   mkdir -p "$build_dir" "$prefix/lib" "$prefix/include"
 
-  log "Building BoringSSL"
+  log "Building BoringSSL with Clang"
   cmake -S "$src" -B "$build_dir" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_C_COMPILER=clang \
+    -DCMAKE_CXX_COMPILER=clang++ \
     -DBUILD_SHARED_LIBS=ON \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
