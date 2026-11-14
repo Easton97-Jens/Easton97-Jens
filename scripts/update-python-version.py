@@ -84,14 +84,14 @@ def fetch_release_metadata(opener: object | None = None) -> object:
                 raise MetadataError("Python.org release metadata is not JSON")
             length = response.headers.get("Content-Length")
             if length is not None and (
-                not re.fullmatch(r"[0-9]+", length) or int(length) > MAX_METADATA_BYTES
+                not re.fullmatch(r"\d+", length, re.ASCII) or int(length) > MAX_METADATA_BYTES
             ):
                 raise MetadataError("Python.org release metadata exceeds the size limit")
             payload = response.read(MAX_METADATA_BYTES + 1)
             if len(payload) > MAX_METADATA_BYTES:
                 raise MetadataError("Python.org release metadata exceeds the size limit")
         return json.loads(payload.decode("utf-8"))
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         if isinstance(exc, MetadataError):
             raise
         raise MetadataError("cannot read valid Python.org release metadata") from exc

@@ -14,6 +14,128 @@ spec.loader.exec_module(mod)
 
 
 class CheckNginxPatchesTests(unittest.TestCase):
+    def create_symlink(self, link, target):
+        try:
+            link.symlink_to(target)
+        except OSError as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
+
+    def test_patch_names_reject_paths_instead_of_stripping_them(self):
+        for name in ("../resolver_hosts.patch", "nested/resolver_hosts.patch", "/tmp/resolver_hosts.patch", r"C:\temp\resolver_hosts.patch"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                mod.normalize_patch_name(name)
+
+    def test_active_patch_config_rejects_traversal_entry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text("../resolver_hosts.patch\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                mod.parse_patch_conf(conf)
+
+    def test_repository_path_rejects_parent_and_absolute_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for requested in ("../outside.md", root / "inside.md", r"C:\outside.md", r"..\outside.md"):
+                with self.subTest(requested=requested), self.assertRaises(ValueError):
+                    mod.repository_path(root, requested)
+            self.assertEqual(mod.repository_path(root, "reports/check.md"), root.resolve() / "reports/check.md")
+
+    def test_runner_summary_is_allowed_only_inside_runner_temp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            runner_temp = Path(directory) / "runner-temp"
+            runner_temp.mkdir()
+            summary = runner_temp / "step_summary_test"
+            environment = {"GITHUB_ACTIONS": "true", "RUNNER_TEMP": str(runner_temp), "GITHUB_STEP_SUMMARY": str(summary)}
+            with patch.dict(os.environ, environment):
+                self.assertEqual(mod.resolve_step_summary(root), summary.resolve())
+                os.environ["GITHUB_STEP_SUMMARY"] = str(Path(directory) / "outside.md")
+                with self.assertRaises(ValueError):
+                    mod.resolve_step_summary(root)
+
+    def test_local_summary_cannot_escape_repository(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "GITHUB_STEP_SUMMARY": "../outside.md"}):
+                with self.assertRaises(ValueError):
+                    mod.resolve_step_summary(Path(directory))
+
+    def test_nginx_config_fallback_parses_whitespace_without_regex_backtracking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "deps.conf").write_text("  nginx\t https://github.com/nginx/nginx.git  tag:release-1.31.8\n", encoding="utf-8")
+            info = mod.parse_nginx_dep(root)
+        self.assertEqual(info.repo, mod.ALLOWED_NGINX_REPO)
+        self.assertEqual(info.ref, "release-1.31.8")
+        self.assertIn("pinned commit SHA", info.error)
+
+    def test_normalize_versioned_patch_basename(self):
+        self.assertEqual(mod.normalize_patch_name("nginx-1.31.8-resolver_hosts.patch"), "resolver_hosts")
+
+    def test_main_rejects_report_escape_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            root.mkdir()
+            outside = Path(directory) / "outside.md"
+            outside.write_text("unchanged", encoding="utf-8")
+            with patch.object(mod.Path, "cwd", return_value=root):
+                with self.assertRaises(ValueError):
+                    mod.main(["--report", "../outside.md", "--write"])
+            self.assertEqual(outside.read_text(encoding="utf-8"), "unchanged")
+
+    def test_main_rejects_absolute_patch_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            conf = root / "config.conf"
+            conf.write_text("# Optional deaktivierte Patches:\n#resolver_hosts\n", encoding="utf-8")
+            with patch.object(mod.Path, "cwd", return_value=root):
+                with self.assertRaises(ValueError):
+                    mod.main(["--patch-conf", str(conf), "--write"])
+
+    def test_report_symlink_cannot_overwrite_outside_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            root.mkdir()
+            outside = Path(directory) / "outside.md"
+            outside.write_text("unchanged", encoding="utf-8")
+            self.create_symlink(root / "report.md", outside)
+            with patch.object(mod.Path, "cwd", return_value=root):
+                with self.assertRaises(ValueError):
+                    mod.main(["--report", "report.md", "--write"])
+            self.assertEqual(outside.read_text(encoding="utf-8"), "unchanged")
+
+    def test_legacy_config_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            (root / "deps").mkdir(parents=True)
+            (root / ".deps").mkdir()
+            (root / "deps/nginx-patches.conf").write_text("resolver_hosts\n", encoding="utf-8")
+            outside = Path(directory) / "outside.conf"
+            outside.write_text("unchanged", encoding="utf-8")
+            self.create_symlink(root / ".deps/nginx-patches.conf", outside)
+            with self.assertRaises(ValueError):
+                mod.resolve_patch_config(root, Path("deps/nginx-patches.conf"))
+
+    def test_local_patch_symlink_cannot_read_outside_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            root.mkdir()
+            outside = Path(directory) / "outside.patch"
+            outside.write_text("outside content", encoding="utf-8")
+            self.create_symlink(root / "resolver_hosts.patch", outside)
+            entry = mod.Entry("resolver_hosts", 1, "active", "resolver_hosts")
+            with self.assertRaises(ValueError):
+                mod.analyze([entry], root, "1.31.8", None)
+
+    def test_local_nginx_header_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            (root / "src/core").mkdir(parents=True)
+            outside = Path(directory) / "outside.h"
+            outside.write_text('#define NGINX_VERSION "1.31.8"\n', encoding="utf-8")
+            self.create_symlink(root / "src/core/nginx.h", outside)
+            with self.assertRaises(ValueError):
+                mod.detect_nginx_version(root, mod.NginxInfo())
+
     def test_upstream_directory_is_fetched_once_for_multiple_patch_names(self):
         payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch"}]'
         with patch.object(mod, "fetch_url", return_value=payload) as fetch:

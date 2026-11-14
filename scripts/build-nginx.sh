@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 CURRENT_STEP="startup"
+readonly BUILD_LOG_SEPARATOR="=================================================="
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
@@ -290,6 +291,13 @@ apply_patch() {
     fi
     echo "⚠️ Patch fehlt (optional): $patch_file"
     return 0
+  fi
+
+  if [[ "$mode" == "optional" && "$dry_run" != "1" ]]; then
+    if ! patch -p1 --dry-run <"$patch_file"; then
+      echo "⚠️ Patch nicht anwendbar (optional, Quellen unverändert): $patch_file"
+      return 1
+    fi
   fi
 
   if ! patch "${patch_args[@]}" <"$patch_file"; then
@@ -686,9 +694,9 @@ step_rust() {
       rustup_init="$WORKDIR/rustup-init"
 
       if command -v curl >/dev/null 2>&1; then
-        curl -fsSL -o "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
+        curl --proto '=https' --proto-redir '=https' -fsSL -o "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
       elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
+        wget --max-redirect=0 -q -O "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
       else
         echo "❌ Weder curl noch wget verfügbar (rustup-init Download unmöglich)" >&2
         exit 1
@@ -722,9 +730,9 @@ step_rust() {
 }
 
 require_rust() {
-  echo "=================================================="
+  echo "$BUILD_LOG_SEPARATOR"
   echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User)"
-  echo "=================================================="
+  echo "$BUILD_LOG_SEPARATOR"
 
   export PATH="$HOME/.cargo/bin:$PATH"
 
@@ -760,16 +768,16 @@ require_rust() {
 
   echo
   echo "✅ [Rust-Check] Rust OK für User"
-  echo "=================================================="
+  echo "$BUILD_LOG_SEPARATOR"
 }
 
 step_luajit() {
   CURRENT_STEP="LuaJIT2"
   echo "==> LuaJIT2 bauen (deps.lock, außerhalb nginx)"
 
-  local NAME="luajit2"
-  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  local SRC_DIR="$SRC_BASE/$NAME"
+  local name="luajit2"
+  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  local src_dir="$src_base/$name"
 
   if [[ ! -f "${DEPS_LOCK:-}" ]]; then
     echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
@@ -777,27 +785,27 @@ step_luajit() {
   fi
 
   local url sha
-  url="$(deps_get "$NAME" url)"
-  sha="$(deps_get "$NAME" sha)"
+  url="$(deps_get "$name" url)"
+  sha="$(deps_get "$name" sha)"
 
   if [[ -z "$url" || -z "$sha" ]]; then
-    echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
-    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$NAME' sein)." >&2
+    echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
+    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$name' sein)." >&2
     exit 1
   fi
 
-  mkdir -p "$SRC_BASE"
-  rm -rf "$SRC_DIR"
+  mkdir -p "$src_base"
+  rm -rf "$src_dir"
 
-  echo "==> Clone $NAME ($url) nach $SRC_DIR"
-  git clone --recurse-submodules "$url" "$SRC_DIR"
+  echo "==> Clone $name ($url) nach $src_dir"
+  git clone --recurse-submodules "$url" "$src_dir"
 
-  echo "==> Pin $NAME auf Commit $sha"
-  git -C "$SRC_DIR" fetch --quiet origin "$sha" || true
-  git -C "$SRC_DIR" checkout -q "$sha"
-  git -C "$SRC_DIR" submodule update --init --recursive
+  echo "==> Pin $name auf Commit $sha"
+  git -C "$src_dir" fetch --quiet origin "$sha" || true
+  git -C "$src_dir" checkout -q "$sha"
+  git -C "$src_dir" submodule update --init --recursive
 
-  cd "$SRC_DIR"
+  cd "$src_dir"
   make PREFIX=/nginx_custom/luajit
   make install PREFIX=/nginx_custom/luajit
 
@@ -811,10 +819,10 @@ step_modsecurity() {
   CURRENT_STEP="ModSecurity"
   echo "==> ModSecurity (libmodsecurity) bauen (deps.lock, außerhalb nginx)"
 
-  local NAME="ModSecurity"
-  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  local SRC_DIR="$SRC_BASE/$NAME"
-  local PREFIX_MODSEC="/usr/local/modsecurity"
+  local name="ModSecurity"
+  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  local src_dir="$src_base/$name"
+  local prefix_modsec="/usr/local/modsecurity"
 
   if [[ ! -f "${DEPS_LOCK:-}" ]]; then
     echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
@@ -822,27 +830,27 @@ step_modsecurity() {
   fi
 
   local url sha
-  url="$(deps_get "$NAME" url)"
-  sha="$(deps_get "$NAME" sha)"
+  url="$(deps_get "$name" url)"
+  sha="$(deps_get "$name" sha)"
 
   if [[ -z "$url" || -z "$sha" ]]; then
-    echo "❌ Kein deps.lock Eintrag für '$NAME' gefunden." >&2
-    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$NAME' sein)." >&2
+    echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
+    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$name' sein)." >&2
     exit 1
   fi
 
-  mkdir -p "$SRC_BASE"
-  rm -rf "$SRC_DIR"
+  mkdir -p "$src_base"
+  rm -rf "$src_dir"
 
-  echo "==> Clone $NAME ($url) nach $SRC_DIR"
-  git clone --recurse-submodules "$url" "$SRC_DIR"
+  echo "==> Clone $name ($url) nach $src_dir"
+  git clone --recurse-submodules "$url" "$src_dir"
 
-  echo "==> Pin $NAME auf Commit $sha"
-  git -C "$SRC_DIR" fetch --quiet origin "$sha" || true
-  git -C "$SRC_DIR" checkout -q "$sha"
-  git -C "$SRC_DIR" submodule update --init --recursive
+  echo "==> Pin $name auf Commit $sha"
+  git -C "$src_dir" fetch --quiet origin "$sha" || true
+  git -C "$src_dir" checkout -q "$sha"
+  git -C "$src_dir" submodule update --init --recursive
 
-  cd "$SRC_DIR"
+  cd "$src_dir"
 
   echo "==> Build vorbereiten (build.sh)"
   sh build.sh
@@ -862,7 +870,7 @@ step_modsecurity() {
     echo "==> [ModSecurity] hardening disabled"
   fi
 
-  echo "==> Konfigurieren (Prefix: $PREFIX_MODSEC)"
+  echo "==> Konfigurieren (Prefix: $prefix_modsec)"
   ./configure \
     --enable-debug-logs \
     --with-pcre2 \
@@ -871,12 +879,12 @@ step_modsecurity() {
     --with-lua \
     --with-curl=/usr/bin/curl-config \
     --with-yajl \
-    --prefix="$PREFIX_MODSEC"
+    --prefix="$prefix_modsec"
 
   make -j"$(nproc)"
   sudo make install
 
-  export LIB_MODSECURITY="$PREFIX_MODSEC"
+  export LIB_MODSECURITY="$prefix_modsec"
   export LD_LIBRARY_PATH="$LIB_MODSECURITY/lib:${LD_LIBRARY_PATH:-}"
 
   echo "==> ModSecurity installiert: LIB_MODSECURITY=$LIB_MODSECURITY"
@@ -886,8 +894,8 @@ step_openresty_patches() {
   CURRENT_STEP="Patches"
   cd "$WORKDIR"
 
-  local SRC_BASE="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  mkdir -p "$SRC_BASE"
+  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
+  mkdir -p "$src_base"
 
   echo "==> Verwende PATCH_DIR: $PATCH_DIR"
   mkdir -p "$PATCH_DIR"
@@ -917,9 +925,9 @@ step_openresty_patches() {
   if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
     echo "==> OpenResty patches enabled"
     echo "==> Clone OpenResty und ermittle Patch-Verzeichnis"
-    clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$SRC_BASE/openresty"
+    clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$src_base/openresty"
 
-    local OR_PATCH_BASE="$SRC_BASE/openresty/patches/nginx"
+    local or_patch_base="$src_base/openresty/patches/nginx"
     local or_patch_dir=""
     local or_patch_version=""
     local or_patch_match_mode=""
@@ -942,7 +950,7 @@ step_openresty_patches() {
     local nginx_source_version=""
     nginx_source_version="$(extract_nginx_source_version "$WORKDIR/nginx")"
 
-    if ! select_openresty_nginx_patch_dir "$OR_PATCH_BASE" "$nginx_source_version"; then
+    if ! select_openresty_nginx_patch_dir "$or_patch_base" "$nginx_source_version"; then
       exit 1
     fi
 
@@ -1032,17 +1040,16 @@ step_modules_deps() {
   echo "==> Hole zlib Tarball"
   rm -f zlib-1.3.2.tar.gz
 
-  ZLIB_URL="https://zlib.net/fossils/zlib-1.3.2.tar.gz"
+  ZLIB_URL="https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
+  local zlib_sha256="${ZLIB_SHA256:-bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16}"
 
   http_get "$ZLIB_URL" zlib-1.3.2.tar.gz || {
     echo "❌ zlib Download fehlgeschlagen" >&2
     exit 1
   }
 
-  if [[ -n "${ZLIB_SHA256:-}" ]]; then
-    echo "==> Prüfe ZLIB_SHA256"
-    echo "${ZLIB_SHA256}  zlib-1.3.2.tar.gz" | sha256sum -c -
-  fi
+  echo "==> Prüfe ZLIB_SHA256"
+  printf '%s  %s\n' "$zlib_sha256" zlib-1.3.2.tar.gz | sha256sum -c -
 
   log_tarball "zlib" "https://zlib.net" "1.3.2"
   echo "==> Entpacke zlib"
@@ -1052,7 +1059,7 @@ step_modules_deps() {
     exit 1
   fi
 
-  if ! tar -tzf zlib-1.3.2.tar.gz >/dev/null 2>&1; then
+  if ! tar -tzf zlib-1.3.2.tar.gz >/dev/null; then
     echo "❌ zlib-1.3.2.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
     exit 1
   fi
@@ -1081,19 +1088,19 @@ step_apply_patches() {
 
   if [[ "$ENABLE_TLS_DYN_SIZE" == "1" ]]; then
     echo "==> TLS dynamic records enabled"
-    local TLS_PATCH=""
-    TLS_PATCH="$(find "$WORKDIR/ngx_http_tls_dyn_size" -type f -name 'nginx__dynamic_tls_records_*.patch' | sort -V | tail -n 1 || true)"
+    local tls_patch=""
+    tls_patch="$(find "$WORKDIR/ngx_http_tls_dyn_size" -type f -name 'nginx__dynamic_tls_records_*.patch' | sort -V | tail -n 1 || true)"
 
-    if [[ -n "$TLS_PATCH" && -f "$TLS_PATCH" ]]; then
-      echo "==> Verwende TLS Patch: $(basename "$TLS_PATCH")"
-      log_patch_file "$TLS_PATCH" "$WORKDIR/nginx" "optional"
-      if patch_has_x509_openssl_risk "$TLS_PATCH"; then
-        echo "⚠️ Optionaler TLS Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$TLS_PATCH")"
-      elif apply_patch "$TLS_PATCH" optional; then
+    if [[ -n "$tls_patch" && -f "$tls_patch" ]]; then
+      echo "==> Verwende TLS Patch: $(basename "$tls_patch")"
+      log_patch_file "$tls_patch" "$WORKDIR/nginx" "optional"
+      if patch_has_x509_openssl_risk "$tls_patch"; then
+        echo "⚠️ Optionaler TLS Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$tls_patch")"
+      elif apply_patch "$tls_patch" optional; then
         git -C "$WORKDIR/nginx" status --short || true
         git -C "$WORKDIR/nginx" diff --stat || true
       else
-        echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$TLS_PATCH")"
+        echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$tls_patch")"
       fi
     else
       echo "==> No TLS dynamic records patch found"
@@ -1285,12 +1292,12 @@ step_configure_nginx() {
   echo "==> Configure-Validierung: ./objs/nginx -V"
   ./objs/nginx -V 2>&1 | tee "$BUILD_INFO_DIR/nginx-version.log" || true
 
-  echo "=================================================="
+  echo "$BUILD_LOG_SEPARATOR"
   echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
   echo "==> (Aus objs/Makefile extrahiert)"
   echo "--------------------------------------------------"
 
-  if [ -f objs/Makefile ]; then
+  if [[ -f objs/Makefile ]]; then
     echo "==> CC:"
     grep -E '^CC\s*=' objs/Makefile || echo "CC nicht gefunden"
 
@@ -1309,7 +1316,7 @@ step_configure_nginx() {
     echo "!! objs/Makefile NICHT gefunden – keine Linker-Diagnose möglich"
   fi
 
-  echo "=================================================="
+  echo "$BUILD_LOG_SEPARATOR"
 }
 
 step_build_nginx() {
@@ -1386,67 +1393,67 @@ step_openappsec_attachment_all() {
   git -C openappsec-attachment checkout -q "$sha"
   git -C openappsec-attachment submodule update --init --recursive
 
-  local ATTACH_DIR="$WORKDIR/openappsec-attachment"
-  echo "📂 Repo bereit: $ATTACH_DIR"
+  local attach_dir="$WORKDIR/openappsec-attachment"
+  echo "📂 Repo bereit: $attach_dir"
 
-  local NGINX_SRC_PATH="$WORKDIR/nginx"
+  local nginx_src_path="$WORKDIR/nginx"
 
-  if [[ ! -d "$NGINX_SRC_PATH" ]]; then
-    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $NGINX_SRC_PATH" >&2
+  if [[ ! -d "$nginx_src_path" ]]; then
+    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $nginx_src_path" >&2
     exit 1
   fi
 
-  if [[ "$NGINX_SRC_PATH" == "/src/nginx" ]]; then
+  if [[ "$nginx_src_path" == "/src/nginx" ]]; then
     echo "==> NGINX-Source liegt bereits unter /src/nginx – kein Symlink nötig"
   else
     echo "==> Linke eigenen NGINX-Source → /src/nginx"
     sudo mkdir -p /src
     sudo rm -rf /src/nginx
-    sudo ln -s "$NGINX_SRC_PATH" /src/nginx
+    sudo ln -s "$nginx_src_path" /src/nginx
   fi
 
-  local ROOT_CMAKE="$ATTACH_DIR/CMakeLists.txt"
-  if [[ -f "$ROOT_CMAKE" ]]; then
+  local root_cmake="$attach_dir/CMakeLists.txt"
+  if [[ -f "$root_cmake" ]]; then
     echo "==> Passe CMakeLists.txt (Top-Level) an"
-    sed -i '/add_subdirectory(docker)/d'          "$ROOT_CMAKE"
-    sed -i '/add_subdirectory(nodes)/d'           "$ROOT_CMAKE"
-    sed -i '/add_subdirectory(shmem_ipc_2)/d'     "$ROOT_CMAKE"
-    sed -i '/add_subdirectory(nano_attachment)/d' "$ROOT_CMAKE"
+    sed -i '/add_subdirectory(docker)/d'          "$root_cmake"
+    sed -i '/add_subdirectory(nodes)/d'           "$root_cmake"
+    sed -i '/add_subdirectory(shmem_ipc_2)/d'     "$root_cmake"
+    sed -i '/add_subdirectory(nano_attachment)/d' "$root_cmake"
 
-    if ! grep -q 'add_subdirectory(core)' "$ROOT_CMAKE"; then
-      echo 'add_subdirectory(core)' >> "$ROOT_CMAKE"
+    if ! grep -q 'add_subdirectory(core)' "$root_cmake"; then
+      echo 'add_subdirectory(core)' >> "$root_cmake"
     fi
-    if ! grep -q 'add_subdirectory(attachments)' "$ROOT_CMAKE"; then
-      echo 'add_subdirectory(attachments)' >> "$ROOT_CMAKE"
+    if ! grep -q 'add_subdirectory(attachments)' "$root_cmake"; then
+      echo 'add_subdirectory(attachments)' >> "$root_cmake"
     fi
   else
-    echo "⚠️ $ROOT_CMAKE nicht gefunden – überspringe Top-Level-Anpassung"
+    echo "⚠️ $root_cmake nicht gefunden – überspringe Top-Level-Anpassung"
   fi
 
-  local NGX_CMAKE="$ATTACH_DIR/attachments/nginx/ngx_module/CMakeLists.txt"
-  if [[ -f "$NGX_CMAKE" ]]; then
+  local ngx_cmake="$attach_dir/attachments/nginx/ngx_module/CMakeLists.txt"
+  if [[ -f "$ngx_cmake" ]]; then
     echo "==> Passe attachments/nginx/ngx_module/CMakeLists.txt an"
 
-    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/event/quic" "/src/nginx/src/http" "/src/nginx/src/http/v2" "/src/nginx/src/http/v3" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix" "/src/nginx/objs")#g' "$NGX_CMAKE"
-    sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$NGX_CMAKE"
+    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/event/quic" "/src/nginx/src/http" "/src/nginx/src/http/v2" "/src/nginx/src/http/v3" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix" "/src/nginx/objs")#g' "$ngx_cmake"
+    sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$ngx_cmake"
   else
-    echo "⚠️ $NGX_CMAKE nicht gefunden – nginx-Modul-CMake wird nicht angepasst"
+    echo "⚠️ $ngx_cmake nicht gefunden – nginx-Modul-CMake wird nicht angepasst"
   fi
 
-  local NGINX_BIN="$PREFIX/nginx"
-  local NGINX_MODULES_DIR="$PREFIX/modules"
+  local nginx_bin="$PREFIX/nginx"
+  local nginx_modules_dir="$PREFIX/modules"
 
-  echo "==> Verwende NGINX_BIN: $NGINX_BIN"
+  echo "==> Verwende nginx_bin: $nginx_bin"
 
-  if [[ ! -x "$NGINX_BIN" ]]; then
-    echo "❌ NGINX Binary nicht gefunden/ausführbar: $NGINX_BIN" >&2
+  if [[ ! -x "$nginx_bin" ]]; then
+    echo "❌ NGINX Binary nicht gefunden/ausführbar: $nginx_bin" >&2
     exit 1
   fi
 
-  cd "$ATTACH_DIR"
+  cd "$attach_dir"
 
   echo "==> CMake konfigurieren"
-  cmake -DCMAKE_INSTALL_PREFIX=build_out .
+  cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX=build_out .
 
   echo "==> make install"
   local jobs
@@ -1462,14 +1469,14 @@ step_openappsec_attachment_all() {
   sudo cp build_out/lib/libnano_attachment*.so           /usr/lib/ 2>/dev/null || true
   sudo cp build_out/lib/libnano_attachment_util*.so      /usr/lib/ 2>/dev/null || true
 
-  echo "==> Kopiere Modul nach $NGINX_MODULES_DIR"
-  sudo mkdir -p "$NGINX_MODULES_DIR"
-  sudo cp build_out/lib/libngx_module.so "$NGINX_MODULES_DIR/"
+  echo "==> Kopiere Modul nach $nginx_modules_dir"
+  sudo mkdir -p "$nginx_modules_dir"
+  sudo cp build_out/lib/libngx_module.so "$nginx_modules_dir/"
 
   echo ""
   echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
   echo "📌 nginx.conf Hinweis:"
-  echo "    load_module $NGINX_MODULES_DIR/libngx_module.so;"
+  echo "    load_module $nginx_modules_dir/libngx_module.so;"
   echo ""
 }
 

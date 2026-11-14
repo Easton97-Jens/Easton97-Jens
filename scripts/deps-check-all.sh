@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+readonly STATUS_UNKNOWN="nicht bestimmbar"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -413,11 +414,11 @@ process_repo() {
         branch_status="Up to date"
       fi
     else
-      branch_status="nicht bestimmbar"
+      branch_status="$STATUS_UNKNOWN"
     fi
   else
     default_branch="unbekannt"
-    branch_status="nicht bestimmbar"
+    branch_status="$STATUS_UNKNOWN"
   fi
 
   latest_tag=$(git -C "$repo_dir" tag --sort=-v:refname | head -n 1 || true)
@@ -432,7 +433,7 @@ process_repo() {
   else
     latest_tag="(keine Tags)"
     tag_commit="-"
-    tag_status="nicht bestimmbar"
+    tag_status="$STATUS_UNKNOWN"
   fi
 
   if [[ "$SKIP_RELEASE" == "1" ]]; then
@@ -440,11 +441,11 @@ process_repo() {
     gh_tag="(Release-Check deaktiviert)"
     gh_date="-"
     gh_html_url="-"
-    release_status="nicht bestimmbar"
+    release_status="$STATUS_UNKNOWN"
   else
     github_latest_release "$url"
 
-    release_status="nicht bestimmbar"
+    release_status="$STATUS_UNKNOWN"
     if (( have_release )); then
       if git -C "$repo_dir" rev-parse -q --verify "refs/tags/$gh_tag" >/dev/null 2>&1; then
         if git -C "$repo_dir" merge-base --is-ancestor "$gh_tag" "$local_head"; then
@@ -525,6 +526,7 @@ process_repo() {
             HIGH)     emoji="🟠" ;;
             MEDIUM)   emoji="🟡" ;;
             LOW)      emoji="🟢" ;;
+            *)        ;; # Keep the unknown-severity marker.
           esac
           security_block+=$'\n'"  - ${emoji} ${vlabel} (Score ${vscore}) – \`${vid}\`: ${vsummary}"
         done < <(

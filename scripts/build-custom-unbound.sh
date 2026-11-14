@@ -233,7 +233,7 @@ find_dependency_validation_targets() {
     done < <(find "$d" -maxdepth 1 -type f 2>/dev/null | sort)
   done
 
-  if [[ "$dep" == "unbound" ]]; then
+  if [[ "$dep" == "$UNBOUND_DEP_NAME" ]]; then
     for d in "$dep_prefix/lib" "$dep_prefix/lib64"; do
       [[ -d "$d" ]] || continue
       while IFS= read -r file; do
@@ -268,6 +268,9 @@ verify_target_tls_linkage() {
   out="$(ldd "$target" 2>&1 || true)"
   log "Linkage validation target [$dep][$context]: $target"
   printf '%s\n' "$out"
+  if grep -qE '=>[[:space:]]+not found([[:space:]]|$)' <<<"$out"; then
+    die "Unresolved shared-library dependency in $target"
+  fi
 
   if [[ "$TLS_PROVIDER" == "mbedtls" ]]; then
     log "Skipping OpenSSL linkage enforcement for mbedtls provider (target: $target)"
@@ -276,7 +279,7 @@ verify_target_tls_linkage() {
 
   ssl_lines="$(grep -E 'libssl|libcrypto' <<<"$out" || true)"
   if [[ -z "$ssl_lines" ]]; then
-    [[ "$dep" != "unbound" ]] || die "Unbound target has no shared linkage to selected TLS provider '$TLS_PROVIDER': $target"
+    [[ "$dep" != "$UNBOUND_DEP_NAME" ]] || die "Unbound target has no shared linkage to selected TLS provider '$TLS_PROVIDER': $target"
     log "No libssl/libcrypto linkage found in target: $target"
     return 0
   fi
@@ -587,10 +590,15 @@ build_dependency_if_needed() {
       build_mbedtls
       ;;
     nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
+      local dep_rpath="$dep_prefix/lib;$dep_prefix/lib64;$TLS_DEP_PREFIX/lib;$TLS_DEP_PREFIX/lib64"
       mkdir -p "$dep_build" "$dep_prefix"
       log "Building optional dependency: $dep"
       (
         cd "$src"
+        local runtime_dir
+        for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
+          export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-Wl,-rpath,$runtime_dir")"
+        done
         if [[ -x ./autogen.sh ]]; then
           ./autogen.sh
         fi
@@ -607,6 +615,7 @@ build_dependency_if_needed() {
           cmake -S "$src" -B "$dep_build" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$dep_prefix" \
+            "-DCMAKE_INSTALL_RPATH=$dep_rpath" \
             "${CMAKE_TLS_ARGS[@]}"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
@@ -616,7 +625,7 @@ build_dependency_if_needed() {
       )
       validate_dependency_targets "$dep" "$dep_prefix"
       ;;
-    unbound)
+    "$UNBOUND_DEP_NAME")
       return 0
       ;;
     *)
@@ -635,17 +644,19 @@ configure_unbound() {
   include_paths=()
   lib_paths=()
 
-  local dep
+  local dep lib_dir
   for dep in "${SELECTED_DEPS[@]}"; do
-    [[ "$dep" == "unbound" ]] && continue
-    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib/pkgconfig" ]]; then
-      pkg_paths+=("$INSTALL_PREFIX/deps/$dep/lib/pkgconfig")
-    fi
+    [[ "$dep" == "$UNBOUND_DEP_NAME" ]] && continue
+    for lib_dir in "$INSTALL_PREFIX/deps/$dep/lib" "$INSTALL_PREFIX/deps/$dep/lib64"; do
+      if [[ -d "$lib_dir/pkgconfig" ]]; then
+        pkg_paths+=("$lib_dir/pkgconfig")
+      fi
+      if [[ -d "$lib_dir" ]]; then
+        lib_paths+=("$lib_dir")
+      fi
+    done
     if [[ -d "$INSTALL_PREFIX/deps/$dep/include" ]]; then
       include_paths+=("$INSTALL_PREFIX/deps/$dep/include")
-    fi
-    if [[ -d "$INSTALL_PREFIX/deps/$dep/lib" ]]; then
-      lib_paths+=("$INSTALL_PREFIX/deps/$dep/lib")
     fi
   done
 
@@ -665,6 +676,7 @@ configure_unbound() {
     local l
     for l in "${lib_paths[@]}"; do
       export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")"
+      export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")"
     done
   fi
 
@@ -690,6 +702,8 @@ configure_unbound() {
       cfg+=("--with-ssl=$TLS_DEP_PREFIX" "--without-libngtcp2")
       if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
         cfg+=("--disable-gost")
+        # Unbound's configure probe and ticket callback need this explicit header.
+        export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-include openssl/hmac.h")"
       fi
       ;;
     mbedtls)
@@ -753,8 +767,10 @@ summarize() {
 }
 
 main() {
+  local option
   while [[ $# -gt 0 ]]; do
-    case "$1" in
+    option="$1"
+    case "$option" in
       --deps-lock)
         DEPS_LOCK="$2"
         shift 2
@@ -800,7 +816,7 @@ main() {
         exit 0
         ;;
       *)
-        die "Unknown argument: $1"
+        die "Unknown argument: $option"
         ;;
     esac
   done
@@ -874,7 +890,7 @@ main() {
 
   configure_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
   build_unbound "${DEP_SOURCE_DIR[$UNBOUND_DEP_NAME]}"
-  validate_dependency_targets "unbound" "$INSTALL_PREFIX/unbound"
+  validate_dependency_targets "$UNBOUND_DEP_NAME" "$INSTALL_PREFIX/unbound"
 
   summarize
 }

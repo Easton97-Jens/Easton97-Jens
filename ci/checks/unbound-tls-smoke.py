@@ -5,11 +5,37 @@ import argparse
 from pathlib import Path
 import socket
 import ssl
+import stat
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def provider_binaries(provider):
+    if provider == "openssl":
+        bindir = REPOSITORY_ROOT / ".work/custom-unbound/openssl/install/unbound/sbin"
+    elif provider == "aws-lc":
+        bindir = REPOSITORY_ROOT / ".work/custom-unbound/aws-lc/install/unbound/sbin"
+    elif provider == "boringssl":
+        bindir = REPOSITORY_ROOT / ".work/custom-unbound/boringssl/install/unbound/sbin"
+    else:
+        raise ValueError("unsupported TLS provider")
+    binaries = (bindir / "unbound", bindir / "unbound-checkconf")
+    for binary in binaries:
+        current = REPOSITORY_ROOT
+        for component in binary.relative_to(REPOSITORY_ROOT).parts:
+            current = current / component
+            if current.is_symlink():
+                raise ValueError("TLS test executable paths must not contain symbolic links")
+        resolved = binary.resolve(strict=True)
+        if not resolved.is_relative_to(REPOSITORY_ROOT) or not stat.S_ISREG(binary.lstat().st_mode):
+            raise ValueError("TLS test executables must be regular files inside the repository")
+    return binaries
 
 
 def receive(stream, size):
@@ -83,9 +109,8 @@ def run(binary, checkconf):
     local-zone: "." static
     local-data: "tls-smoke.invalid. 60 IN A 192.0.2.123"
 ''', encoding="utf-8")
-        if checkconf:
-            subprocess.run([str(checkconf), str(conf)], check=True, timeout=15,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        subprocess.run([str(checkconf), str(conf)], check=True, timeout=15,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         context = ssl.create_default_context(cafile=str(cert))
         query = struct.pack("!6H", 0x5453, 0x0100, 1, 0, 0, 0)
         query += b"\x09tls-smoke\x07invalid\x00" + struct.pack("!HH", 1, 1)
@@ -125,14 +150,12 @@ def run(binary, checkconf):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--unbound", required=True, type=Path)
-    parser.add_argument("--checkconf", type=Path)
+    parser.add_argument("--provider", required=True, choices=("openssl", "aws-lc", "boringssl"))
     args = parser.parse_args()
-    binary = args.unbound.resolve()
-    sibling = binary.with_name("unbound-checkconf")
     try:
-        run(binary, args.checkconf or (sibling if sibling.is_file() else None))
-    except (OSError, RuntimeError, struct.error, subprocess.SubprocessError) as exc:
+        binary, checkconf = provider_binaries(args.provider)
+        run(binary, checkconf)
+    except (OSError, RuntimeError, ValueError, struct.error, subprocess.SubprocessError) as exc:
         print(f"TLS smoke failed: {exc}", file=sys.stderr)
         if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
             print(exc.stderr.decode("utf-8", errors="replace")[-4096:], file=sys.stderr)

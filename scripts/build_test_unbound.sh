@@ -113,7 +113,10 @@ BUILD_DIR="$(to_abs "$BUILD_DIR")"
 # Helpers
 # --------------------
 log() { echo "[$(date -u +'%Y-%m-%dT%H:%M:%SZ')] $*"; }
-need_cmd() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1" >&2; exit 1; }; }
+need_cmd() {
+  local cmd="$1"
+  command -v "$cmd" >/dev/null 2>&1 || { echo "Missing command: $cmd" >&2; exit 1; }
+}
 
 cleanup() {
   if [[ -n "${UNBOUND_PID:-}" ]]; then
@@ -211,6 +214,7 @@ need_cmd make
 need_cmd gcc
 need_cmd dig
 need_cmd perl
+need_cmd curl
 
 verify_deps_lock_checksum
 
@@ -468,7 +472,8 @@ ldd "$PREFIX_UNBOUND/sbin/unbound" | grep -E 'ssl|crypto' || true
 ROOT_HINTS_PATH="${ROOT_HINTS_PATH:-/var/lib/unbound/root.hints}"
 log "Updating root hints: $ROOT_HINTS_PATH"
 sudo mkdir -p "$(dirname "$ROOT_HINTS_PATH")"
-wget -qO- https://www.internic.net/domain/named.root | sudo tee "$ROOT_HINTS_PATH" >/dev/null || true
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  https://www.internic.net/domain/named.root | sudo tee "$ROOT_HINTS_PATH" >/dev/null || true
 
 # ----------------------------
 # DNSSEC root.key (2 Wege)

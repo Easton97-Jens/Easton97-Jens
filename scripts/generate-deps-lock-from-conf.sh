@@ -27,8 +27,12 @@ OUT="${2:-.deps/deps.lock}"
 BACKUP_DIR="${BACKUP_DIR:-.deps/backups}"
 KEEP_DAYS="${KEEP_DAYS:-365}"
 DEFAULT_REF_MODE="${DEFAULT_REF_MODE:-branch}"  # branch|latest
+readonly AWK_FIRST_FIELD='{print $1}'
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "ERROR: missing tool: $1" >&2; exit 1; }; }
+need() {
+  local cmd="$1"
+  command -v "$cmd" >/dev/null 2>&1 || { echo "ERROR: missing tool: $cmd" >&2; exit 1; }
+}
 need git
 need sort
 need sha256sum
@@ -65,10 +69,14 @@ prune_old_backups() {
 }
 
 # ---------------- Git Resolve Helpers ----------------
-is_github_url() { [[ "$1" =~ ^https://github\.com/ ]]; }
+is_github_url() {
+  local url="$1"
+  [[ "$url" =~ ^https://github\.com/ ]]
+}
 
 github_repo_path() {
-  echo "$1" | sed -E 's#https://github.com/([^/]+/[^/.]+).*#\1#'
+  local url="$1"
+  echo "$url" | sed -E 's#https://github.com/([^/]+/[^/.]+).*#\1#'
 }
 
 gh_latest_release_tag() {
@@ -99,20 +107,21 @@ gh_latest_release_tag() {
 resolve_tag_to_commit() {
   local url="$1" tag="$2"
   local sha
-  sha="$(git ls-remote --tags "$url" "refs/tags/${tag}^{}" | awk '{print $1}' | head -n1 || true)"
+  sha="$(git ls-remote --tags "$url" "refs/tags/${tag}^{}" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
   if [[ -z "$sha" ]]; then
-    sha="$(git ls-remote --tags "$url" "refs/tags/${tag}" | awk '{print $1}' | head -n1 || true)"
+    sha="$(git ls-remote --tags "$url" "refs/tags/${tag}" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
   fi
   echo "$sha"
 }
 
 resolve_branch_to_commit() {
   local url="$1" branch="$2"
-  git ls-remote --heads "$url" "refs/heads/${branch}" | awk '{print $1}' | head -n1 || true
+  git ls-remote --heads "$url" "refs/heads/${branch}" | awk "$AWK_FIRST_FIELD" | head -n1 || true
 }
 
 default_branch_ref() {
-  git ls-remote --symref "$1" HEAD 2>/dev/null | awk '/^ref:/ {print $2}' | head -n1 || true
+  local url="$1"
+  git ls-remote --symref "$url" HEAD 2>/dev/null | awk '/^ref:/ {print $2}' | head -n1 || true
 }
 
 resolve_default_branch_head() {
@@ -120,12 +129,12 @@ resolve_default_branch_head() {
   local head_ref sha
   head_ref="$(default_branch_ref "$url")"
   if [[ -n "$head_ref" ]]; then
-    sha="$(git ls-remote "$url" "$head_ref" | awk '{print $1}' | head -n1 || true)"
+    sha="$(git ls-remote "$url" "$head_ref" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
     [[ -n "$sha" ]] && { echo "$sha"; return 0; }
   fi
-  sha="$(git ls-remote --heads "$url" "refs/heads/main" | awk '{print $1}' | head -n1 || true)"
+  sha="$(git ls-remote --heads "$url" "refs/heads/main" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
   [[ -n "$sha" ]] && { echo "$sha"; return 0; }
-  sha="$(git ls-remote --heads "$url" "refs/heads/master" | awk '{print $1}' | head -n1 || true)"
+  sha="$(git ls-remote --heads "$url" "refs/heads/master" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
   echo "$sha"
 }
 
@@ -210,7 +219,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   line="$(echo "$line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
   [[ -z "$line" ]] && continue
 
-  name="$(echo "$line" | awk '{print $1}')"
+  name="$(echo "$line" | awk "$AWK_FIRST_FIELD")"
   url="$(echo "$line"  | awk '{print $2}')"
   ref="$(echo "$line"  | awk '{print $3}')"
 
@@ -295,7 +304,7 @@ prune_old_backups
 
 # ---------------- Write new lock + sha256 ----------------
 mv -f "$newtmp" "$OUT"
-sha256sum "$OUT" | awk '{print $1}' > "${OUT}.sha256"
+sha256sum "$OUT" | awk "$AWK_FIRST_FIELD" > "${OUT}.sha256"
 
 echo "Wrote $OUT"
 echo "Wrote ${OUT}.sha256"

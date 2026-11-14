@@ -52,18 +52,27 @@ class PythonVersionUpdaterTests(unittest.TestCase):
         self.assertEqual(opener.request.full_url, updater.CANONICAL_RELEASE_API_URL)
         self.assertEqual(opener.timeout, 30)
         for payload in (b"not-json", b"x" * (updater.MAX_METADATA_BYTES + 1)):
+            opener = Opener(Response(payload))
             with self.subTest(size=len(payload)), self.assertRaises(updater.MetadataError):
-                updater.fetch_release_metadata(Opener(Response(payload)))
+                updater.fetch_release_metadata(opener)
         response = Response(b"[]")
         response.geturl = lambda: "https://other.example/releases"
+        opener = Opener(response)
         with self.assertRaises(updater.MetadataError):
-            updater.fetch_release_metadata(Opener(response))
+            updater.fetch_release_metadata(opener)
+        redirect_handler = updater.NoRedirect()
         with self.assertRaises(updater.MetadataError):
-            updater.NoRedirect().redirect_request(None, None, 302, "Found", {},
-                                                  "https://other.example/releases")
+            redirect_handler.redirect_request(None, None, 302, "Found", {},
+                                              "https://other.example/releases")
+        opener = Opener(Response(b"[]"))
         with patch.object(updater, "RELEASE_API_URL", "https://other.example/releases"), \
                 self.assertRaises(updater.MetadataError):
-            updater.fetch_release_metadata(Opener(Response(b"[]")))
+            updater.fetch_release_metadata(opener)
+        response = Response(b"[]")
+        response.headers["Content-Length"] = "\u0663"
+        opener = Opener(response)
+        with self.assertRaises(updater.MetadataError):
+            updater.fetch_release_metadata(opener)
 
     def test_selects_latest_stable_patch_only(self):
         metadata = [release("3.15.0"), release("3.14.9"), release("3.14.10"),

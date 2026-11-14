@@ -19,7 +19,6 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: read
-  actions: write
 
 jobs:
   reject-unsupported-mbedtls:
@@ -46,6 +45,9 @@ jobs:
 
   build-custom-unbound:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -119,7 +121,9 @@ jobs:
             --keep-workdir
 
       - name: Verify DNS over TLS with the selected provider
-        run: python3 ci/checks/unbound-tls-smoke.py --unbound "$INSTALL_PREFIX_PATH/unbound/sbin/unbound"
+        env:
+          TLS_PROVIDER: ${{ matrix.tls_provider }}
+        run: python3 ci/checks/unbound-tls-smoke.py --provider "$TLS_PROVIDER"
 
       - name: Cleanup artifacts before upload
         if: always()
