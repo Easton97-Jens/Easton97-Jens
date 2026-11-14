@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
+_Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -40,8 +40,9 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 - `lua-cjson`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-string`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `lua-resty-openidc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
-- `openssl`: 14 Vulnerabilities – 🔴 14×CRITICAL – IDs: CVE-2026-35189,CVE-2026-35191,CVE-2026-42772,CVE-2026-54872,CVE-2026-54873,CVE-2026-54875,CVE-2026-72897,CVE-2026-75804,CVE-2026-75805,CVE-2026-75806,CVE-2026-77696,CVE-2026-84782,CVE-2026-84783,CVE-2026-84784
+- `openssl`: 4 Vulnerabilities – ⚪ 4×UNKNOWN – IDs: CVE-2026-88822,CVE-2026-88823,CVE-2026-95691,CVE-2026-95692
 - `aws-lc`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+- `boringssl`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `unbound`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 - `ngtcp2`: keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
 
@@ -91,10 +92,10 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/owasp-modsecurity/ModSecurity.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity`
-- 🔢 Local HEAD: `1ebdc390b47ab033c8267130ce83130f235aed20`
-- 🏷️ Local describe: `v3.0.17-68-g1ebdc390`
+- 🔢 Local HEAD: `eb91c99663bf0ee9e71e286c93e84a0b7e3f1c27`
+- 🏷️ Local describe: `v3.0.17-72-geb91c996`
 - 🌿 Default branch: `v3/master`
-- ☁️ Remote HEAD: `1ebdc390b47ab033c8267130ce83130f235aed20`
+- ☁️ Remote HEAD: `eb91c99663bf0ee9e71e286c93e84a0b7e3f1c27`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v3.0.17` (Commit `1925753989ccce977cdaae417b55c9726c7cf02c`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -131,17 +132,17 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx`
-- 🔢 Local HEAD: `0a5db852e18d1c22c62a5ede1412ac3f416111a0`
-- 🏷️ Local describe: `release-1.31.6`
+- 🔢 Local HEAD: `140aa942711868a8daeb95810bc9a81f272ada72`
+- 🏷️ Local describe: `release-1.31.8`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `d17f1d249d386de1282222172f526973fcd8a702`
+- ☁️ Remote HEAD: `2a3a19c6fdcdc9bd618b81c4a6d9a80ed67d50da`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.31.8` (Commit `140aa942711868a8daeb95810bc9a81f272ada72`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.31.8` (2026-10-21T15:27:35Z)
 - 🔗 Release-URL: <https://github.com/nginx/nginx/releases/tag/release-1.31.8>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.31.6`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.31.8`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -151,17 +152,17 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/PCRE2Project/pcre2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/pcre2`
-- 🔢 Local HEAD: `7978954dbd2efc6f2196869290553cf1871b4ce6`
-- 🏷️ Local describe: `pcre2-10.48`
+- 🔢 Local HEAD: `6f9d7c1373262c541324a16a358785b33ef116cf`
+- 🏷️ Local describe: `pcre2-10.49`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `7b59afaedc9d3c66998538329c01c6739fec09ea`
+- ☁️ Remote HEAD: `b55af00d6a4795cd5eb3e9e166a888ab85b1c246`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.49` (Commit `6f9d7c1373262c541324a16a358785b33ef116cf`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `pcre2-10.49` (2026-09-28T12:51:22Z)
 - 🔗 Release-URL: <https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.49>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:pcre2-10.48`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:pcre2-10.49`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -209,10 +210,10 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `dfbcbe9033a184f9185c03d3241d763207241df0`
-- 🏷️ Local describe: `1.0.2-37-gdfbcbe90`
+- 🔢 Local HEAD: `2786bd98a5363849f5641b624469251800e677f0`
+- 🏷️ Local describe: `1.0.2-66-g2786bd98`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `dfbcbe9033a184f9185c03d3241d763207241df0`
+- ☁️ Remote HEAD: `2786bd98a5363849f5641b624469251800e677f0`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `1.0.2` (Commit `72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -229,10 +230,10 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/Easton97-Jens/ngx_brotli.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngx_brotli`
-- 🔢 Local HEAD: `b6fbe1a7b7c042529834d1a3a33d9a97e711996a`
-- 🏷️ Local describe: `v1.2.0rc-141-gb6fbe1a`
+- 🔢 Local HEAD: `db82010c5407f39ebee4bbcead75f387c1f99e59`
+- 🏷️ Local describe: `v1.2.0rc-149-gdb82010`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `b6fbe1a7b7c042529834d1a3a33d9a97e711996a`
+- ☁️ Remote HEAD: `db82010c5407f39ebee4bbcead75f387c1f99e59`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.2.0rc` (Commit `8af68e29e241935f2f19e3542ba90d70cb92a8f4`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -307,16 +308,16 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-nginx-module`
-- 🔢 Local HEAD: `84cc201565bc2ef12dcab6eb25e7ccaf44d56d42`
-- 🏷️ Local describe: `v0.10.32rc4`
+- 🔢 Local HEAD: `e672520a9480524f40ee8f999ef1f182959750a9`
+- 🏷️ Local describe: `v0.10.32rc7`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `21dd16edf17013cf1b18bb6e3c6aa305c1b6e8a0`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.10.32rc7` (Commit `e672520a9480524f40ee8f999ef1f182959750a9`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 📌 Gewünschter Pin: `tag:v0.10.32rc4`
+- 📌 Gewünschter Pin: `tag:v0.10.32rc7`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -326,10 +327,10 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/SpiderLabs/ModSecurity-nginx.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ModSecurity-nginx`
-- 🔢 Local HEAD: `28bfa42de95997587a73445ce223994a4467175e`
-- 🏷️ Local describe: `v1.0.4-27-g28bfa42`
+- 🔢 Local HEAD: `30a4747a170ad26848ae5112f4c0f8b7ad94156c`
+- 🏷️ Local describe: `v1.0.4-35-g30a4747`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `28bfa42de95997587a73445ce223994a4467175e`
+- ☁️ Remote HEAD: `30a4747a170ad26848ae5112f4c0f8b7ad94156c`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v1.0.4` (Commit `3f4b57df10ce43b1f1c722141f7621dc64838be8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -345,16 +346,16 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-core.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-core`
-- 🔢 Local HEAD: `be42297c57dc2393cdbb09d4597d9d4840a7c769`
-- 🏷️ Local describe: `v0.1.35rc1`
+- 🔢 Local HEAD: `873d072635fd408d81a0abd4187392f3f128ceb9`
+- 🏷️ Local describe: `v0.1.35rc2`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `8c8091a829fc5209980821c3845f936851d5c5e5`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.35rc2` (Commit `873d072635fd408d81a0abd4187392f3f128ceb9`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 📌 Gewünschter Pin: `tag:v0.1.35rc1`
+- 📌 Gewünschter Pin: `tag:v0.1.35rc2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -460,10 +461,10 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/vozlt/nginx-module-vts.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-module-vts`
-- 🔢 Local HEAD: `fa36a4680d7e3fe2ec3c38d3961fd177d7a0d366`
-- 🏷️ Local describe: `v0.2.7-85-gfa36a46`
+- 🔢 Local HEAD: `128ccd2fd34011cd9a2102d8f2a7df7003c38d28`
+- 🏷️ Local describe: `v0.2.7-87-g128ccd2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `fa36a4680d7e3fe2ec3c38d3961fd177d7a0d366`
+- ☁️ Remote HEAD: `128ccd2fd34011cd9a2102d8f2a7df7003c38d28`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.2.7` (Commit `38b8612527ecb003ea15cefe934f302cf1a7c27e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -634,15 +635,15 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/kvspb/nginx-auth-ldap.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-auth-ldap`
-- 🔢 Local HEAD: `ac737bedec7d7f560cb6a85beb14573aa3e12376`
-- 🏷️ Local describe: `v1.2.0`
+- 🔢 Local HEAD: `c7cc57b2fdec647efa37883f96585058eda4382c`
+- 🏷️ Local describe: `v1.4.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `ac737bedec7d7f560cb6a85beb14573aa3e12376`
+- ☁️ Remote HEAD: `c7cc57b2fdec647efa37883f96585058eda4382c`
 - 🔄 Branch-Status: **Up to date**
-- 🏷️ Neuester Tag (Git): `v1.2.0` (Commit `ac737bedec7d7f560cb6a85beb14573aa3e12376`)
+- 🏷️ Neuester Tag (Git): `v1.4.0` (Commit `c7cc57b2fdec647efa37883f96585058eda4382c`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v1.2.0` (2026-11-02T12:40:48Z)
-- 🔗 Release-URL: <https://github.com/kvspb/nginx-auth-ldap/releases/tag/v1.2.0>
+- 🚀 Neuester Release (GitHub): `v1.4.0` (2026-11-12T08:54:01Z)
+- 🔗 Release-URL: <https://github.com/kvspb/nginx-auth-ldap/releases/tag/v1.4.0>
 - 📦 Release-Status: **Up to date**
 - 📌 Gewünschter Pin: _(keiner – Default-Branch)_
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
@@ -654,17 +655,17 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/nginx/nginx-acme.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/nginx-acme`
-- 🔢 Local HEAD: `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`
-- 🏷️ Local describe: `v0.4.1`
+- 🔢 Local HEAD: `0e2edfb58fca6fa383510e8e274ac46008ef8dcd`
+- 🏷️ Local describe: `v0.4.2`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `c2679e6e4f0542c270c1f0765c6c4479535ba73f`
+- ☁️ Remote HEAD: `0058bf10985d2de3de74dcab52e2851d8bf59320`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v0.4.1` (Commit `17a35ab2c8cb94a63c828a9ead41e1f39d0c6ff8`)
+- 🏷️ Neuester Tag (Git): `v0.4.2` (Commit `0e2edfb58fca6fa383510e8e274ac46008ef8dcd`)
 - 📌 Tag-Status: **Up to date**
-- 🚀 Neuester Release (GitHub): `v0.4.1` (2026-05-01T20:28:27Z)
-- 🔗 Release-URL: <https://github.com/nginx/nginx-acme/releases/tag/v0.4.1>
+- 🚀 Neuester Release (GitHub): `v0.4.2` (2026-11-09T23:36:45Z)
+- 🔗 Release-URL: <https://github.com/nginx/nginx-acme/releases/tag/v0.4.2>
 - 📦 Release-Status: **Up to date**
-- 📌 Gewünschter Pin: `tag:v0.4.1`
+- 📌 Gewünschter Pin: `tag:v0.4.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -752,50 +753,60 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/openssl/openssl.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/openssl`
-- 🔢 Local HEAD: `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9`
-- 🏷️ Local describe: `openssl-4.0.2`
+- 🔢 Local HEAD: `2f4e3a5fec05394068cfa7379890ab552483a8a6`
+- 🏷️ Local describe: `openssl-4.1.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `9fb911d3fa1e3ff355355165d6979ea6006f6a52`
+- ☁️ Remote HEAD: `021b8c18ad1217fe938f96f098e1105a53d6ee12`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
 - 🚀 Neuester Release (GitHub): `openssl-4.1.0` (2026-10-23T12:23:31Z)
 - 🔗 Release-URL: <https://github.com/openssl/openssl/releases/tag/openssl-4.1.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:openssl-4.0.2`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:openssl-4.1.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-35189`: Excessive Memory Allocation in Relative CRLDP Processing
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-35191`: QUIC Unvalidated Amplification Credit may be Over Accounted
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-42772`: Potential CPU DoS via O(n^2) Fragment Reassembly in QUIC
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-54872`: Timing Side-Channel in Scalar Multiplication for Non-NIST EC Curves
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-54873`: QUIC STREAM Fragment Metadata DoS
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-54875`: Non-Constant-Time SM2 Scalar Multiplication on ARM64 and RISC-V
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-72897`: Out-of-Bounds Access After SSL_set_SSL_CTX() During a Handshake
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75804`: QUIC Connection-Level Flow Control is Not Enforced for Streams
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75805`: NULL Pointer Dereference in CMP Client Revocation Response Handling
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L) – `CVE-2026-75806`: Unauthenticated and Undersized DTLS 1.2 AEAD Record Causes DoS
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N) – `CVE-2026-77696`: Timing Side-Channel in SM2 Signature Generation
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:H) – `CVE-2026-84782`: DTLS Retransmits Handshake Messages From a Stale Buffer Offset
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-84783`: Use-After-Free in X.509 Extension Cache Under Concurrent Use
-  - 🔴 CRITICAL (Score CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H) – `CVE-2026-84784`: QUIC: Unbounded RETIRE_CONNECTION_ID Backlog
+  - ⚪ UNKNOWN (Score 0) – `CVE-2026-88822`: QUIC Uses Uninitialized Stack Bytes During Automated Peer Detection
+  - ⚪ UNKNOWN (Score 0) – `CVE-2026-88823`: AES-GCM-SIV AAD Forgery After Zero-length Incremental AAD Update
+  - ⚪ UNKNOWN (Score 0) – `CVE-2026-95691`: Retransmitted QUIC CRYPTO Frames Can Cause DoS or One-byte Disclosure
+  - ⚪ UNKNOWN (Score 0) – `CVE-2026-95692`: Out-of-Bounds Read and Incorrect IV Length Handling in AES-GCM-SIV
 
 ### `aws-lc`
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `39b142ec346e514af5e49cbd6036e2ed3b893466`
-- 🏷️ Local describe: `v5.9.0`
+- 🔢 Local HEAD: `7821a7544c6dce1bb5fc927aa273d4ee7a536988`
+- 🏷️ Local describe: `v5.14.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `2f9a0e95cc2c29235d9b98db8cf86e22b271b35a`
+- ☁️ Remote HEAD: `5ed12cce0fd4453f2f63300d44325ed14f845d6f`
 - 🔄 Branch-Status: **UPDATE verfügbar**
-- 🏷️ Neuester Tag (Git): `v5.13.0` (Commit `3dc0dfe44a78e2425466f78cfdaf262d3e0e5444`)
+- 🏷️ Neuester Tag (Git): `v5.14.0` (Commit `7821a7544c6dce1bb5fc927aa273d4ee7a536988`)
+- 📌 Tag-Status: **Up to date**
+- 🚀 Neuester Release (GitHub): `v5.14.0` (2026-11-10T14:10:09Z)
+- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.14.0>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v5.14.0`
+- 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
+
+- 🔐 Security (OSV.dev, aktueller Commit):
+  - keine bekannten Vulnerabilities für diesen Commit (OSV.dev)
+
+### `boringssl`
+
+- 🌐 URL: `https://github.com/google/boringssl.git`
+- 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/boringssl`
+- 🔢 Local HEAD: `3dc4b63808921e914a3fb1fa61869abc3938781b`
+- 🏷️ Local describe: `0.20261105.0`
+- 🌿 Default branch: `main`
+- ☁️ Remote HEAD: `8f2554dc344d403fd6d628773d39637c323eb801`
+- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🏷️ Neuester Tag (Git): `version_for_cocoapods_10.0` (Commit `4d7ba4e4e57195fcebdabe01489534b446ad02cb`)
 - 📌 Tag-Status: **UPDATE verfügbar**
-- 🚀 Neuester Release (GitHub): `v5.13.0` (2026-11-06T19:38:36Z)
-- 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.13.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v5.9.0`
+- 🚀 Neuester Release (GitHub): `0.20261105.0` (2026-11-05T19:03:52Z)
+- 🔗 Release-URL: <https://github.com/google/boringssl/releases/tag/0.20261105.0>
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:0.20261105.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -805,17 +816,17 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/NLnetLabs/unbound.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/unbound`
-- 🔢 Local HEAD: `13b6717f1716810523ffb60f971a6c9c5e8ce127`
-- 🏷️ Local describe: `release-1.26.1`
+- 🔢 Local HEAD: `f0cd7067d950921427c91ade4ecf060e944f88eb`
+- 🏷️ Local describe: `release-1.26.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `16f61366fb0a46553c2b245e74ba81a17790b2ea`
+- ☁️ Remote HEAD: `f0653284d69076f22c769170714045019ab4c261`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.26.2` (Commit `f0cd7067d950921427c91ade4ecf060e944f88eb`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `release-1.26.2` (2026-10-21T08:55:36Z)
 - 🔗 Release-URL: <https://github.com/NLnetLabs/unbound/releases/tag/release-1.26.2>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:release-1.26.1`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:release-1.26.2`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -825,17 +836,17 @@ _Automatisch erzeugt: 2026-11-09 10:56:32 UTC_
 
 - 🌐 URL: `https://github.com/ngtcp2/ngtcp2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngtcp2`
-- 🔢 Local HEAD: `f9e9ff01ad2c8116bc09de4f644b0028a61486a6`
-- 🏷️ Local describe: `v1.25.0`
+- 🔢 Local HEAD: `6a22a4d7a111f6b52391910e40ad3681a09cfb9c`
+- 🏷️ Local describe: `v1.26.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `e82176c8105490eeedb1ee1c805578d9ea867672`
+- ☁️ Remote HEAD: `9a764b6324552cda4ac4ea55d0b4f353fad01511`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.26.0` (Commit `6a22a4d7a111f6b52391910e40ad3681a09cfb9c`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v1.26.0` (2026-11-02T11:57:42Z)
 - 🔗 Release-URL: <https://github.com/ngtcp2/ngtcp2/releases/tag/v1.26.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v1.25.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v1.26.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):

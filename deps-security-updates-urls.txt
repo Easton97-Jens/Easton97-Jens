@@ -5,6 +5,7 @@ https://github.com/SpiderLabs/ModSecurity-nginx.git
 https://github.com/arut/nginx-rtmp-module.git
 https://github.com/aws/aws-lc.git
 https://github.com/gabihodoroaga/nginx-ntlm-module.git
+https://github.com/google/boringssl.git
 https://github.com/leev/ngx_http_geoip2_module.git
 https://github.com/nginx/nginx-acme.git
 https://github.com/nginx/nginx.git
