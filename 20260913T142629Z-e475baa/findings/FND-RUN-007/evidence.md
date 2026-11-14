@@ -1,3 +1,0 @@
-# Evidence record — FND-RUN-007
-
-Run `20260913T142629Z-e475baa`. The authenticated SonarQube measure readback, recorded in `13-sonarqube-quality-state.md` and summarized in `22-test-and-command-evidence.md`, resolved Parent project analysis to revision `e475baabf0787cbc804f176ae998b62156892825` and Framework to `d4f7b69dc264852eac74e1439c0887fcb9fbe372`. Both gates were `OK`, while overall, line, and branch coverage measures were absent. The report explicitly treats absence as unavailable, not zero. Parent's configured analysis includes the nested Framework subtree. No Sonar project configuration was changed; raw measure API output was not attached to this run-local packet.

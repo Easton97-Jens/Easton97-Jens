@@ -1,3 +1,0 @@
-# Configuration
-
-The native Envoy ext_authz configuration validator passed (exit 0). Its first startup attempt under the original long root still failed before process start because the derived UDS path was 147–149 bytes against the 108-byte host limit; the harness rejected a symlink-root workaround. Under direct task-owned roots `e-e475-a` and `e-e475-b`, the derived paths were 77 and 79 bytes and native configuration validation passed. The supplemental run changed only its temporary ModSecurity rules (SHA-256 `e7d6cd4dcc715face0d7b1cccb54fe2ac8be494c4462a0fb3ab79773adfc6560`); the Envoy runtime runner and host configuration path remained the same.

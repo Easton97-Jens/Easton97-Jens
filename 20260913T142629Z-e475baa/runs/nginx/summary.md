@@ -1,5 +1,0 @@
-# NGINX native runtime summary
-
-NGINX 1.31.5 and the connector module built (binary SHA-256 `e315a24f2adb3c52a11a7841ab5346b03bf9a9947a36c65bc2f091ca519ef039`; module SHA-256 `6825f6a2f99a2db0e444dd8988fb434ca25207b60532a085e1ea8a9f9fd0b56b`). The initial config-load exited 77 after the harness assigned paths to `nobody` and the runtime validator rejected non-root ownership beneath `/var/tmp`. A focused retry used direct mode-0700 root `/var/tmp/codex/ModSecurity-conector/n-e475` and supported worker `www-data:www-data` (33:33); component snapshot resolution passed, but setup stopped before config parsing because chown returned `EINVAL`. Probes for `daemon:daemon` and `nobody` with its actual primary group returned the same error. No root worker or NGINX/broker/listener/socket was used; port 18081 was free and the lock released afterward. Start and traffic were not reached. Finding: FND-PARENT-1099.
-
-The registered external run root and retry root were removed after durable evidence consolidation at `2026-09-13T17:25:51Z`; raw bytes are unavailable. Final global cleanup found no relevant connector process, run-assigned TCP port, or UDS.
