@@ -649,7 +649,8 @@ def main(argv: list[str] | None = None) -> int:
     info = detect_nginx_version(root, parse_nginx_dep(root))
     summary, validation_failures = analyze(parsed.entries, root, info.version, os.environ.get("GITHUB_TOKEN"))
     report = build_report(parsed.entries, info, summary, warnings)
-    report_path.write_text(report, encoding="utf-8")
+    with report_path.open("w", encoding="utf-8") as report_output:
+        report_output.write(report)
     print("Nginx/OpenResty patch check summary")
     for key, value in summary.items():
         print(f"{key}: {value}")
@@ -657,7 +658,8 @@ def main(argv: list[str] | None = None) -> int:
         for warning in warnings:
             print(f"WARNING: {warning}")
     if step_summary:
-        step_summary.write_text(report, encoding="utf-8")
+        with step_summary.open("w", encoding="utf-8") as summary_output:
+            summary_output.write(report)
     if sync_fail:
         print("ERROR: .deps/nginx-patches.conf differs from canonical deps/nginx-patches.conf. Run: python3 scripts/check-nginx-patches.py --write", flush=True)
     return 1 if validation_failures or sort_fail or sync_fail else 0

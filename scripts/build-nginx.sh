@@ -293,11 +293,9 @@ apply_patch() {
     return 0
   fi
 
-  if [[ "$mode" == "optional" && "$dry_run" != "1" ]]; then
-    if ! patch -p1 --dry-run <"$patch_file"; then
-      echo "⚠️ Patch nicht anwendbar (optional, Quellen unverändert): $patch_file"
-      return 1
-    fi
+  if [[ "$mode" == "optional" && "$dry_run" != "1" ]] && ! patch -p1 --dry-run <"$patch_file"; then
+    echo "⚠️ Patch nicht anwendbar (optional, Quellen unverändert): $patch_file"
+    return 1
   fi
 
   if ! patch "${patch_args[@]}" <"$patch_file"; then

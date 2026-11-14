@@ -133,8 +133,9 @@ class CheckNginxPatchesTests(unittest.TestCase):
             outside = Path(directory) / "outside.h"
             outside.write_text('#define NGINX_VERSION "1.31.8"\n', encoding="utf-8")
             self.create_symlink(root / "src/core/nginx.h", outside)
+            info = mod.NginxInfo()
             with self.assertRaises(ValueError):
-                mod.detect_nginx_version(root, mod.NginxInfo())
+                mod.detect_nginx_version(root, info)
 
     def test_upstream_directory_is_fetched_once_for_multiple_patch_names(self):
         payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch"}]'

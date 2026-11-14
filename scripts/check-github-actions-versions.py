@@ -287,7 +287,8 @@ def update_outdated_actions(root: Path, actions: list[ActionUse], results: list[
         if old_ref not in lines[index]:
             continue
         lines[index] = lines[index].replace(old_ref, new_ref, 1)
-        workflow.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with confined_workflow_path(root, workflow).open("w", encoding="utf-8") as output:
+            output.write("\n".join(lines) + "\n")
         updates += 1
         print(f"Updated {action.workflow.relative_to(root)}:{action.line}: {old_ref} -> {new_ref}")
     return updates
