@@ -1,1 +1,0 @@
-{"path":"traefik-forwardauth","disposition":"reproducible_runtime_failure","build":"passed","config":"passed","traffic":"3_of_3_allow_probes_http_500","recovery":"not_demonstrated","finding":"FND-PARENT-1092"}

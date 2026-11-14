@@ -1,1 +1,0 @@
-{"path":"lighttpd-patched","disposition":"runtime_demonstrated_with_engine_on_overlay","build":"passed","config":"passed","runtime":"baseline_and_3_crs_runs_passed","resources":"2_bounded_samples","recovery":"restart_reload_not_tested","production_ready":false}
