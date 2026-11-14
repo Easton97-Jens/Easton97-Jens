@@ -505,6 +505,7 @@ server:
   verbosity: 2
   do-ip6: no
   username: ""
+  chroot: ""
   directory: "${BUILD_DIR}"
   use-syslog: no
   logfile: "${UNBOUND_LOG}"

@@ -228,7 +228,7 @@ http_get() {
     if [[ -n "$token" ]]; then
       args+=("-H" "Authorization: Bearer $token")
     fi
-    curl "${args[@]}"
+    curl "${args[@]}" || return $?
     return 0
   fi
 
@@ -237,7 +237,7 @@ http_get() {
     if [[ -n "$token" ]]; then
       args+=("--header=Authorization: Bearer $token")
     fi
-    wget "${args[@]}"
+    wget "${args[@]}" || return $?
     return 0
   fi
 
@@ -1032,7 +1032,7 @@ step_modules_deps() {
   echo "==> Hole zlib Tarball"
   rm -f zlib-1.3.2.tar.gz
 
-  ZLIB_URL="https://zlib.net/zlib-1.3.2.tar.gz"
+  ZLIB_URL="https://zlib.net/fossils/zlib-1.3.2.tar.gz"
 
   http_get "$ZLIB_URL" zlib-1.3.2.tar.gz || {
     echo "❌ zlib Download fehlgeschlagen" >&2
