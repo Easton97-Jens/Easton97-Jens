@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   hash-lock:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     env:
       FILES: ".deps/nginx-patches.conf"

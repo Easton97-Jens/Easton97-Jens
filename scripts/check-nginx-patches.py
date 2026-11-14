@@ -8,6 +8,7 @@ import os
 import re
 import urllib.request
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 ALLOWED_NGINX_REPO = "https://github.com/nginx/nginx.git"
@@ -323,18 +324,24 @@ def fetch_url(url: str, token: str | None = None, timeout: int = 20) -> str:
         return response.read().decode("utf-8", errors="replace")
 
 
+@lru_cache(maxsize=8)
+def upstream_patch_directory(version: str, token: str | None) -> tuple[frozenset[str], str]:
+    url = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/{version}?ref=master"
+    try:
+        payload = json.loads(fetch_url(url, token=token))
+    except (OSError, TimeoutError, json.JSONDecodeError) as exc:
+        return frozenset(), f"upstream check failed: {exc}"
+    names = frozenset(normalize_patch_name(item.get("name", "")) for item in payload if item.get("name", "").endswith(".patch"))
+    return names, url
+
+
 def upstream_patch_exists(name: str, version: str, token: str | None) -> tuple[bool, str]:
     if version == "unknown":
         return False, "upstream skipped: unknown nginx version"
     safe_version = re.sub(r"[^0-9.]", "", version)
     if safe_version != version:
         return False, f"upstream skipped: unsafe nginx version {version!r}"
-    url = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/{safe_version}?ref=master"
-    try:
-        payload = json.loads(fetch_url(url, token=token))
-    except (OSError, TimeoutError, json.JSONDecodeError) as exc:
-        return False, f"upstream check failed: {exc}"
-    names = {normalize_patch_name(item.get("name", "")) for item in payload if item.get("name", "").endswith(".patch")}
+    names, url = upstream_patch_directory(safe_version, token)
     return name in names, url
 
 
@@ -489,6 +496,7 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
     for entry in entries:
         entry.category = categorize(entry)
         local = find_local_patch(entry.name, root) if local_patches_exist else None
+        upstream_missing = False
         if local:
             entry.source = str(local.relative_to(root))
             entry.cves |= extract_cves(local.read_text(encoding="utf-8", errors="replace"))
@@ -496,6 +504,7 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
             exists, source = upstream_patch_exists(entry.name, nginx_version, token)
             entry.source = source
             if not exists and not source.startswith("upstream check failed"):
+                upstream_missing = True
                 missing_active += 1
         else:
             entry.source = f"disabled in config line {entry.line}"
@@ -507,9 +516,7 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
             entry.status = "Disabled"
         elif entry.source.startswith("upstream check failed"):
             entry.status = "Unknown"
-        elif entry.source.startswith("upstream skipped"):
-            entry.status = "Missing"
-        elif entry.state == "active" and "api.github.com" not in entry.source and not local:
+        elif upstream_missing:
             entry.status = "Missing"
         else:
             entry.status = "OK"

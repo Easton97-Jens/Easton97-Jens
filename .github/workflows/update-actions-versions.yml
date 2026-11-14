@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update-actions:
     name: Update GitHub Actions versions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
 
     steps:
@@ -113,6 +113,7 @@ jobs:
         if: always()
         shell: bash
         env:
+          PR_OUTCOME: ${{ steps.create-pull-request.outcome }}
           PR_NUMBER: ${{ steps.create-pull-request.outputs.pull-request-number }}
           PR_URL: ${{ steps.create-pull-request.outputs.pull-request-url }}
           PR_OPERATION: ${{ steps.create-pull-request.outputs.pull-request-operation }}
@@ -124,4 +125,9 @@ jobs:
             echo "- Operation: \`${PR_OPERATION:-none}\`"
             echo "- Pull request: \`${PR_NUMBER:-none}\`"
             echo "- URL: ${PR_URL:-not-created}"
+            if [ "$PR_OUTCOME" = "failure" ]; then
+              echo
+              echo 'Pull request creation failed. Check the preceding step for the cause.'
+              echo 'For HTTP 403 or "Write access to repository not granted", update the repository secret `WORKFLOW_UPDATE_TOKEN` with a token that can access this repository and write Contents, Pull requests, and Workflows (classic PAT: `repo` and `workflow` scopes).'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

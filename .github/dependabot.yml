@@ -8,7 +8,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 10
   - package-ecosystem: "pip"
-    directory: "/"
+    directory: "/octo_control"
     schedule:
       interval: "weekly"
     cooldown:

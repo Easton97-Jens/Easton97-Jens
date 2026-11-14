@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   deps:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout repo
@@ -57,6 +57,7 @@ jobs:
 
       # 3️⃣ Commit (inkl. Backups)
       - name: Commit dependency updates
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check-nginx-patches.py"
 spec = importlib.util.spec_from_file_location("check_nginx_patches", SCRIPT)
@@ -13,6 +14,39 @@ spec.loader.exec_module(mod)
 
 
 class CheckNginxPatchesTests(unittest.TestCase):
+    def test_upstream_directory_is_fetched_once_for_multiple_patch_names(self):
+        payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch"}]'
+        with patch.object(mod, "fetch_url", return_value=payload) as fetch:
+            exists, source = mod.upstream_patch_exists("resolver_hosts", "1.31.8", "test-token")
+            missing, missing_source = mod.upstream_patch_exists("missing_patch", "1.31.8", "test-token")
+        self.assertTrue(exists)
+        self.assertFalse(missing)
+        self.assertEqual(source, missing_source)
+        fetch.assert_called_once()
+
+    def test_missing_upstream_patch_is_reported_as_missing(self):
+        entry = mod.Entry(name="missing_patch", line=1, state="active", raw="missing_patch")
+        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(mod, "upstream_patch_exists", return_value=(False, source)):
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+        self.assertEqual(entry.status, "Missing")
+        self.assertEqual(summary["missing patches"], 1)
+        self.assertEqual(failures, 1)
+        report = mod.build_report([entry], mod.NginxInfo(version="1.31.8"), summary, [])
+        self.assertIn("## Missing patches", report)
+        self.assertIn("| Missing | `missing_patch`", report)
+
+    def test_existing_upstream_patch_is_reported_as_ok(self):
+        entry = mod.Entry(name="resolver_hosts", line=1, state="active", raw="resolver_hosts")
+        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(mod, "upstream_patch_exists", return_value=(True, source)):
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+        self.assertEqual(entry.status, "OK")
+        self.assertEqual(summary["missing patches"], 0)
+        self.assertEqual(failures, 0)
+
     def test_parse_active_optional_disabled_and_cve_context(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"

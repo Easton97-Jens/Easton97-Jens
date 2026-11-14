@@ -312,9 +312,9 @@ case "$SSL_IMPL" in
     fi
 
     if [[ "$AWSLC_DISABLE_TOOL" == "1" ]]; then
-      cmake_args+=(-DBUILD_TOOL=ON)
-    else
       cmake_args+=(-DBUILD_TOOL=OFF)
+    else
+      cmake_args+=(-DBUILD_TOOL=ON)
     fi
 
     if [[ "$AWSLC_ENABLE_DILITHIUM" == "1" ]]; then

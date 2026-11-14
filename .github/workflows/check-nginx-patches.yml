@@ -14,6 +14,7 @@ on:
       - 'scripts/check-nginx-patches.py'
       - '.github/workflows/check-nginx-patches.yml'
       - 'deps.lock'
+      - '.deps/deps.lock'
       - 'deps.conf'
 
 permissions:
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   check-nginx-patches:
     name: Check Nginx/OpenResty patches
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Check out repository
