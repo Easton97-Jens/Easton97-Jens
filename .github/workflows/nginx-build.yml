@@ -81,6 +81,11 @@ jobs:
           persist-credentials: false
       - name: Install native build prerequisites
         run: bash scripts/build-nginx.sh deps
+      - name: Protect installation parent on this disposable runner
+        run: |
+          stat -c '%U:%G %a %n' /opt
+          sudo install -d -o root -g root -m 0755 /opt
+          stat -c '%U:%G %a %n' /opt
       - name: Fetch pinned sources
         run: bash scripts/build-nginx.sh clone
       - name: Check and apply exact-version patches
