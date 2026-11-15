@@ -6,8 +6,26 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib/native-config.sh
 source "$SCRIPT_DIR/lib/native-config.sh"
 log() { printf '==> %s\n' "$*"; }
-die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'ERROR [%s]: %s\n' "${CURRENT_STEP:-startup}" "$*" >&2
+  [[ -z "${CI_DIR:-}" ]] || printf 'Protokolle: %s\n' "$CI_DIR" >&2
+  exit 1
+}
 as_root() { if (( EUID == 0 )); then "$@"; else sudo -- "$@"; fi; }
+CURRENT_STEP=startup
+run_step() {
+  CURRENT_STEP="$1"; shift
+  local started=$SECONDS
+  log ">>> $CURRENT_STEP"
+  "$@"
+  log "<<< $CURRENT_STEP abgeschlossen ($((SECONDS - started)) s)"
+}
+build_error() {
+  local code="$1" line="$2"
+  printf 'FEHLER: %s, Exit %s, Skriptzeile %s. Protokolle: %s\n' \
+    "$CURRENT_STEP" "$code" "$line" "${CI_DIR:-noch nicht angelegt}" >&2
+  return "$code"
+}
 
 setup_defaults() {
   WORKDIR="${WORKDIR:-$REPO_ROOT/.build/nginx}"
@@ -22,6 +40,7 @@ setup_defaults() {
   DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$DEPS_DIR/deps.lock.sha256}"
   PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$DEPS_DIR/nginx-patches.conf}"
   PATCHES_CONF_SHA256_FILE="${PATCHES_CONF_SHA256_FILE:-$DEPS_DIR/nginx-patches.conf.sha256}"
+  PATCH_ORDER_FILE="${PATCH_ORDER_FILE:-$REPO_ROOT/deps/nginx-patch-order.tsv}"
   CC="${CC:-clang}"; CXX="${CXX:-clang++}"; JOBS="${JOBS:-$(nproc)}"
   NGINX_USER="${NGINX_USER:-www-data}"; NGINX_GROUP="${NGINX_GROUP:-www-data}"
   RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-system}"
@@ -128,6 +147,7 @@ clone_pinned() {
   local name="$1" dest="$2" url sha head
   url="$(deps_get "$name" url)"; sha="$(deps_get "$name" sha)"
   [[ -n "$url" && "$sha" =~ ^[a-fA-F0-9]{40}$ ]] || die "Missing pinned dependency: $name"
+  log "Quelle $name: $url @ $sha"
   if [[ -e "$dest" ]]; then
     [[ -d "$dest/.git" ]] || die "Existing non-repository directory: $dest"
     head="$(git -C "$dest" rev-parse HEAD)"
@@ -172,6 +192,7 @@ install_stage() {
     source_path="$stage$prefix"
     [[ -d "$source_path" ]] || continue
     assert_root_owned_path "$prefix"
+    log "Installiere geprüfte Staging-Dateien nach $prefix (root-eigen)"
     as_root install -d -m 0755 -o root -g root "$prefix"
     while IFS= read -r -d '' relative; do
       relative="${relative#"$source_path/"}"; target="$prefix/$relative"
@@ -227,13 +248,31 @@ setup_hardening_flags() {
   fi
   LIB_CC_FLAGS="$HARDEN_CC_FLAGS -fPIC"
   export HARDEN_CC_FLAGS HARDEN_LD_FLAGS LIB_CC_FLAGS
-  printf 'CC=%s\nCXX=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$CC" "$CXX" "$LIB_CC_FLAGS" "$HARDEN_LD_FLAGS" > "$CI_DIR/hardening-flags.txt"
+  printf 'CC=%s\nCXX=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$CC" "$CXX" "$LIB_CC_FLAGS" "$HARDEN_LD_FLAGS" |
+    tee "$CI_DIR/hardening-flags.txt"
 }
 check_build_profile() {
   local key digest candidate existing
   if [[ ! -f "$WORKDIR/build-profile.sha256" ]]; then
-    existing="$(find "$WORKDIR" -type d -name .git -prune -o -type f \
-      \( -name '*.o' -o -name '*.a' -o -name '*.so' -o -name '*.so.*' -o -path '*/objs/nginx' \) -print -quit)"
+    existing="$(python3 - "$WORKDIR" <<'PY'
+import os
+from pathlib import Path
+import sys
+magic = (b"\x7fELF", b"!<arch>\n", b"!<thin>\n", b"BC\xc0\xde", b"\xde\xc0\x17\x0b")
+for directory, children, files in os.walk(sys.argv[1]):
+    children[:] = [child for child in children if child != ".git"]
+    for name in files:
+        if not (name.endswith((".o", ".a", ".so")) or ".so." in name or name == "nginx"):
+            continue
+        path = Path(directory) / name
+        if not path.is_file():
+            continue
+        with path.open("rb") as stream:
+            if stream.read(8).startswith(magic):
+                print(path)
+                raise SystemExit(0)
+PY
+)"
     [[ -z "$existing" ]] || die "Unstamped native artifacts exist ($existing); use a fresh WORKDIR"
   fi
   candidate="$(mktemp "$WORKDIR/profile.XXXXXX")"
@@ -247,7 +286,11 @@ check_build_profile() {
     done
     "$CC" --version
     "$CXX" --version
-    sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh"
+    sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh" \
+      "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/build-openappsec-native.sh"
+    if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
+      sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py"
+    fi
   } > "$candidate"
   digest="$(sha256sum "$candidate")"; digest="${digest%% *}"
   if [[ -f "$WORKDIR/build-profile.sha256" && "$(cat "$WORKDIR/build-profile.sha256")" != "$digest" ]]; then
@@ -446,6 +489,7 @@ apply_required_patch() {
     status=already-in-source
     log "Patch changes already present; leaving source intact: $(basename "$file")"
   else
+    log "Patch anwenden: $(basename "$file")"
     git -C "$WORKDIR/nginx" apply --check "$file" ||
       die "Patch does not apply to this exact NGINX revision: $file"
     git -C "$WORKDIR/nginx" apply "$file"
@@ -454,7 +498,8 @@ apply_required_patch() {
   sha256sum "$file" >> "$CI_DIR/applied-patches.txt"
 }
 step_patches() {
-  local version patch_dir key path
+  local version patch_dir key path pending ordered
+  local -A selected=()
   version="$(awk '/^#define NGINX_VERSION/ {gsub(/"/,"",$3);print $3}' "$WORKDIR/nginx/src/core/nginx.h")"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine NGINX version"
   : > "$CI_DIR/applied-patches.txt"
@@ -462,12 +507,32 @@ step_patches() {
     verify_checksum nginx-patches.conf "$PATCHES_CONF_FILE" "$PATCHES_CONF_SHA256_FILE"
     patch_dir="$WORKDIR/deps-src/openresty/patches/nginx/$version"
     [[ -d "$patch_dir" ]] || die "No exact OpenResty patch directory for NGINX $version"
+    pending="$CI_DIR/patches-pending.txt"
+    ordered="$CI_DIR/patches-order.txt"
+    : > "$pending"
     while IFS= read -r key || [[ -n "$key" ]]; do
       [[ "$key" =~ ^[[:space:]]*(#|$) ]] && continue
       [[ "$key" =~ ^[A-Za-z0-9_.-]+$ ]] || die "Invalid patch key: $key"
+      [[ ! -v "selected[$key]" ]] || die "Duplicate selected patch: $key"
+      selected["$key"]=1
+      path="$patch_dir/nginx-$version-$key.patch"
+      [[ -f "$path" ]] || die "Requested patch is missing: $path"
+      if git -C "$WORKDIR/nginx" apply --reverse --check "$path" >/dev/null 2>&1; then
+        apply_required_patch "$path"
+      else
+        printf '%s\n' "$key" >> "$pending"
+      fi
+    done < "$PATCHES_CONF_FILE"
+    if ! python3 "$SCRIPT_DIR/order-nginx-patches.py" \
+      --config "$pending" --recipe "$WORKDIR/deps-src/openresty/util/mirror-tarballs" \
+      --version "$version" --extra-order "$PATCH_ORDER_FILE" > "$ordered"; then
+      die "Selected patches have no verified order for this pinned OpenResty recipe"
+    fi
+    log "Verwende die Reihenfolge des gepinnten OpenResty-Rezepts mit geprüften Zusatzregeln"
+    while IFS= read -r key; do
       path="$patch_dir/nginx-$version-$key.patch"
       apply_required_patch "$path"
-    done < "$PATCHES_CONF_FILE"
+    done < "$ordered"
   fi
   if [[ "$ENABLE_TLS_DYN_SIZE" == 1 ]]; then
     [[ -n "$TLS_DYN_PATCH" && "$TLS_DYN_PATCH" =~ ^[A-Za-z0-9_.-]+\.patch$ ]] ||
@@ -618,8 +683,9 @@ main() {
   setup_defaults
   if (( interactive )); then interactive_settings; setup_defaults; fi
   validate_settings
+  trap 'build_error $? "$LINENO"' ERR
   command="${command:-all}"
-  if [[ "$command" == deps ]]; then step_deps; return; fi
+  if [[ "$command" == deps ]]; then run_step Betriebssystempakete step_deps; return; fi
   (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not with sudo"
   [[ "$(uname -m)" == x86_64 ]] || die "This compiler profile targets x86-64"
   mkdir -p "$WORKDIR" "$CI_DIR"
@@ -627,30 +693,41 @@ main() {
     assert_root_owned_path "$path"
   done
   ensure_deps_lock
+  log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX"
+  log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
   case "$command" in
-    clone|openresty-patches|modules-deps) step_clone ;;
-    patches) step_patches ;;
-    rust) step_rust ;;
-    manifest|write-repo-versions) step_manifest ;;
+    clone|openresty-patches|modules-deps) run_step Quellen step_clone ;;
+    patches) run_step Patchprüfung step_patches ;;
+    rust) run_step Rust-Toolchain step_rust ;;
+    manifest|write-repo-versions) run_step Buildmanifest step_manifest ;;
     *)
       setup_hardening_flags; check_build_profile; build_environment
       # shellcheck source=build-openappsec-native.sh
       source "$SCRIPT_DIR/build-openappsec-native.sh"
       case "$command" in
-        luajit) step_luajit ;;
-        openssl) step_openssl ;;
-        modsecurity) step_modsecurity ;;
-        configure) step_configure ;;
-        build|build-nginx) step_build ;;
-        install|install-nginx) step_install ;;
-        lua|install-lua-resty) step_lua ;;
-        openappsec) [[ "$ENABLE_OPENAPPSEC" == 0 ]] || step_openappsec ;;
-        verify) step_verify ;;
+        luajit) run_step LuaJIT step_luajit ;;
+        openssl) run_step OpenSSL-und-FIPS step_openssl ;;
+        modsecurity) run_step ModSecurity step_modsecurity ;;
+        configure) run_step NGINX-Konfiguration step_configure ;;
+        build|build-nginx) run_step NGINX-Kompilierung step_build ;;
+        install|install-nginx) run_step NGINX-Installation step_install ;;
+        lua|install-lua-resty) run_step Lua-Module step_lua ;;
+        openappsec) if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi ;;
+        verify) run_step Artefakt-und-FIPS-Prüfung step_verify ;;
         all)
-          step_rust; step_clone; step_patches; step_luajit; step_openssl
-          step_modsecurity; step_configure; step_build; step_install; step_lua
-          [[ "$ENABLE_OPENAPPSEC" == 0 ]] || step_openappsec
-          step_manifest; step_verify
+          run_step Rust-Toolchain step_rust
+          run_step Quellen step_clone
+          run_step Patchprüfung step_patches
+          run_step LuaJIT step_luajit
+          run_step OpenSSL-und-FIPS step_openssl
+          run_step ModSecurity step_modsecurity
+          run_step NGINX-Konfiguration step_configure
+          run_step NGINX-Kompilierung step_build
+          run_step NGINX-Installation step_install
+          run_step Lua-Module step_lua
+          if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi
+          run_step Buildmanifest step_manifest
+          run_step Artefakt-und-FIPS-Prüfung step_verify
           ;;
         *) usage; die "Unknown command: $command" ;;
       esac

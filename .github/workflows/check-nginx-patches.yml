@@ -10,6 +10,7 @@ on:
     paths:
       - 'deps/nginx-patches.conf'
       - '.deps/nginx-patches.conf'
+      - '.deps/nginx-patches.conf.sha256'
       - '**/*.patch'
       - 'scripts/check-nginx-patches.py'
       - 'tests/test_check_nginx_patches.py'
@@ -210,7 +211,7 @@ jobs:
           body: |
             This pull request was created automatically by the **Check Nginx/OpenResty patches** workflow.
 
-            It updates `deps/nginx-patches.conf` and synchronizes `.deps/nginx-patches.conf` when present after the patch check rewrites the canonical patch list.
+            It updates `deps/nginx-patches.conf` and synchronizes `.deps/nginx-patches.conf` when present after the patch check rewrites the canonical patch list. The matching `.deps/nginx-patches.conf.sha256` is regenerated from the written mirror so native builds can verify the exact patch policy.
 
             Changed files are listed in the pull request diff. The check report is available in the workflow step summary and, when uploaded successfully, in the `nginx-patch-report` artifact.
 

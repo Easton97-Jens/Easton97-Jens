@@ -177,12 +177,34 @@ Patches beenden den Schritt. `ENABLE_TLS_DYN_SIZE=0` ist ebenfalls zunächst aus
 eine Aktivierung braucht den ausdrücklich angegebenen geprüften Dateinamen
 `TLS_DYN_PATCH`.
 
-Für den abgeglichenen Stand wurden alle **38 aktiven Patchnamen** in
-`.deps/nginx-patches.conf` als echte Dateien im gepinnten
+Für den ursprünglichen Abgleich wurden alle **38 ausgewählten Patchnamen** als
+echte Dateien im gepinnten
 [OpenResty-Verzeichnis für NGINX 1.31.8](https://github.com/openresty/openresty/tree/1779c93a7eb5ab5b3c0fc45b9224107db9f3829e/patches/nginx/1.31.8)
 gefunden. Das beweist ihre Existenz, noch nicht ihre gemeinsame Buildkompatibilität.
-Der aktive Patch `CVE-2026-9256` ist ein gesonderter Fall: Seine zwölf Änderungen
-sind im verwendeten
+Der echte CI-Build zeigte anschließend, dass die alphabetische Anwendung
+Abhängigkeiten zwischen Patches verletzt. Der neue Helper
+[`scripts/order-nginx-patches.py`](../scripts/order-nginx-patches.py) liest deshalb
+die Reihenfolge und Versionsbedingungen aus dem gepinnten OpenResty-Rezept
+[`util/mirror-tarballs`](https://github.com/openresty/openresty/blob/1779c93a7eb5ab5b3c0fc45b9224107db9f3829e/util/mirror-tarballs).
+Zusätzliche ausgewählte Patches erhalten ausschließlich ausdrücklich geprüfte
+Einordnungen aus [`deps/nginx-patch-order.tsv`](../deps/nginx-patch-order.tsv):
+`initialize_quic_transport_id_variable` kommt vor dem Rezept;
+`resolver_hosts` folgt auf `resolver_conf_parsing` und erhält damit die geprüfte
+Abfolge vor `safe_resolver_ipv6_option`. Fehlt für einen ausstehenden Patch eine
+verifizierte Einordnung für diese Version, bricht der Schritt ab.
+
+Die Produktionsliste enthält nun **35 aktive Einträge**. Drei ursprüngliche
+Einträge bleiben mit begründeter Deaktivierung dokumentiert:
+
+| Patch | Grund für die Deaktivierung bei NGINX 1.31.8 |
+| --- | --- |
+| `hash_overflow` | Das OpenResty-Rezept sieht ihn nur für Versionen vor 1.7.7 vor; das betroffene Verhalten ist in 1.31.8 bereits auf anderem Quellstand korrigiert. |
+| `setting_args_invalidates_uri` | Im Rezept nur für Versionen vor 1.7.1 vorgesehen; die Korrektur ist in 1.31.8 bereits anders umgesetzt. |
+| `no_pool` | Eine gesonderte Option zur Fehlersuche bei Speicherproblemen in OpenRestys [`util/configure`](https://github.com/openresty/openresty/blob/1779c93a7eb5ab5b3c0fc45b9224107db9f3829e/util/configure); für den vorgesehenen Produktionsbuild bewusst deaktiviert. |
+
+Auf dem frischen gepinnten NGINX-Quellstand werden damit **34 Patches angewendet**.
+Der verbleibende aktive Eintrag `CVE-2026-9256` ist ein gesonderter Fall: Seine zwölf
+Änderungen sind im verwendeten
 [NGINX-Quellstand](https://github.com/nginx/nginx/tree/140aa942711868a8daeb95810bc9a81f272ada72)
 bereits enthalten. Ein isolierter Vorwärts-Dry-Run erkannte alle zwölf als schon
 vorhanden; die reine Rückwärtsprüfung bestätigte diesen Befund.
@@ -192,11 +214,25 @@ meldet bei vorhandenen Änderungen `already-in-source` und lässt die Quellen
 unverändert. Eine Rückwärtsprüfung ist nur eine Erkennungsmethode:
 **Der Patch wird niemals rückwärts angewendet.** Das Protokoll
 `CI_DIR/applied-patches.txt` enthält Status und SHA256 der geprüften Patchdateien;
-`CI_DIR/nginx-source.patch` hält den tatsächlichen Quelldiff fest. Die Existenz
+`CI_DIR/patches-order.txt` hält die ermittelte Anwendungsreihenfolge und
+`CI_DIR/nginx-source.patch` den tatsächlichen Quelldiff fest. Die Existenz
 dieses bereits integrierten Fixes begründet keinen Sicherheitsgewinn durch
 erneutes Patchen.
 
+Nach einer bewusst geprüften Änderung der Patchauswahl synchronisiert
+`python3 scripts/check-nginx-patches.py --write` die kanonische Liste
+`deps/nginx-patches.conf`, ihre vorhandene Spiegelkopie `.deps/nginx-patches.conf`
+und deren SHA256-Datei. Das Prüfsummenziel wird vor dem Schreiben auf unzulässige
+Symlinks und Dateialiase geprüft. Die Darstellung der Liste und die aus dem
+OpenResty-Rezept abgeleitete Ausführungsreihenfolge werden getrennt gepflegt.
+
 ### Nachweise aufbewahren
+
+Während des Builds erscheinen Beginn, Abschluss und Laufzeit jedes Schritts
+direkt im Terminal. Bei einem Fehler nennt die Meldung den betroffenen Schritt,
+Exitcode, die Skriptzeile und den Protokollpfad. Die tatsächlich ausgewählten
+Compiler- und Linkerflags werden ausgegeben; die Compilerläufe bleiben durch
+`tee` live sichtbar und werden gleichzeitig in den Komponentenprotokollen gesichert.
 
 `CI_DIR/hardening-flags.txt`, die komponentenbezogenen Buildprotokolle,
 `build-manifest.txt`, `installed-packages.txt` und `artifact-sha256.txt` dokumentieren

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.deps/**'
+      - 'deps/**'
       - 'deps.conf'
       - 'scripts/*nginx*'
       - 'scripts/build-openappsec-native.sh'
@@ -13,11 +14,13 @@ on:
       - 'tests/test_native_build.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
+      - 'tests/test_patch_order.py'
       - 'examples/**'
       - '.github/workflows/nginx-build.yml'
   pull_request:
     paths:
       - '.deps/**'
+      - 'deps/**'
       - 'deps.conf'
       - 'scripts/*nginx*'
       - 'scripts/build-openappsec-native.sh'
@@ -26,6 +29,7 @@ on:
       - 'tests/test_native_build.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
+      - 'tests/test_patch_order.py'
       - 'examples/**'
       - '.github/workflows/nginx-build.yml'
   workflow_dispatch:
@@ -60,6 +64,7 @@ jobs:
           python3 -B -m unittest discover -s tests -p 'test_native_build.py' -v
           python3 -B -m unittest discover -s tests -p 'test_verify_nginx_build.py' -v
           python3 -B -m unittest discover -s tests -p 'test_otel_config.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_patch_order.py' -v
   build:
     needs: checks
     runs-on: ubuntu-26.04

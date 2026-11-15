@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -678,10 +679,26 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
     return summary, missing_active + cve_unrecognized + summary["unverified active patches"]
 
 
-def sync_legacy_if_present(root: Path, rendered: str) -> None:
+def write_patch_configs(root: Path, canonical: Path, rendered: str) -> None:
     legacy = repository_path(root, ".deps/nginx-patches.conf")
+    checksum = None
     if legacy.exists():
+        checksum_name = ".deps/nginx-patches.conf.sha256"
+        checksum = repository_path(root, checksum_name)
+        # Validate the checksum destination before modifying either list.
+        # Reject in-repository aliases too: they could overwrite a policy file.
+        if (root / checksum_name).is_symlink():
+            raise ValueError(f"checksum destination must not be a symlink: {checksum_name}")
+        if checksum.exists():
+            if not checksum.is_file():
+                raise ValueError(f"checksum destination must be a regular file: {checksum_name}")
+            if checksum.samefile(canonical) or checksum.samefile(legacy):
+                raise ValueError(f"checksum destination aliases a patch config: {checksum_name}")
+    canonical.write_text(rendered, encoding="utf-8")
+    if checksum is not None:
         legacy.write_text(rendered, encoding="utf-8")
+        digest = hashlib.sha256(legacy.read_bytes()).hexdigest()
+        checksum.write_text(f"{digest}  .deps/nginx-patches.conf\n", encoding="utf-8")
 
 
 def resolve_step_summary(root: Path) -> Path | None:
@@ -700,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--patch-conf", default="deps/nginx-patches.conf")
     parser.add_argument("--report", default="patch-report.md")
-    parser.add_argument("--write", action="store_true", help="sort and rewrite the canonical patch config, syncing .deps copy when present")
+    parser.add_argument("--write", action="store_true", help="sort and rewrite the canonical patch config, syncing the .deps copy and its SHA256 when present")
     parser.add_argument("--check-sort", action="store_true", help="fail if the patch config is not sorted")
     args = parser.parse_args(argv)
 
@@ -714,11 +731,10 @@ def main(argv: list[str] | None = None) -> int:
     sync_fail = int(any("differs from canonical" in warning for warning in warnings))
     sort_fail = 0
     if args.write:
-        patch_conf.write_text(rendered, encoding="utf-8")
-        sync_legacy_if_present(root, rendered)
+        write_patch_configs(root, patch_conf, rendered)
         parsed = parse_patch_conf(patch_conf)
         current_text = rendered
-        warnings = ["deps/nginx-patches.conf is canonical; .deps/nginx-patches.conf was synced when present"]
+        warnings = ["deps/nginx-patches.conf is canonical; the .deps copy and its SHA256 were synced when present"]
         sync_fail = 0
     if args.check_sort and current_text != rendered:
         print("ERROR: deps/nginx-patches.conf is not sorted. Run: python3 scripts/check-nginx-patches.py --write", flush=True)

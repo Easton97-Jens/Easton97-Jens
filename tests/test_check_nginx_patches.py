@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import os
 import sys
 import tempfile
@@ -318,6 +319,60 @@ class CheckNginxPatchesTests(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
             self.assertEqual((root / "deps/nginx-patches.conf").read_text(encoding="utf-8"), (root / ".deps/nginx-patches.conf").read_text(encoding="utf-8"))
+            digest = hashlib.sha256((root / ".deps/nginx-patches.conf").read_bytes()).hexdigest()
+            self.assertEqual(
+                (root / ".deps/nginx-patches.conf.sha256").read_text(encoding="utf-8"),
+                f"{digest}  .deps/nginx-patches.conf\n",
+            )
+
+    def checksum_fixture(self, root):
+        (root / "deps").mkdir()
+        (root / ".deps").mkdir()
+        canonical = root / "deps/nginx-patches.conf"
+        legacy = root / ".deps/nginx-patches.conf"
+        canonical.write_text("# Optional deaktivierte Patches:\n#zeta\n#alpha\n", encoding="utf-8")
+        legacy.write_text("old mirror\n", encoding="utf-8")
+        return canonical, legacy, root / ".deps/nginx-patches.conf.sha256"
+
+    def test_write_replaces_stale_mirror_checksum_with_exact_written_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical, legacy, checksum = self.checksum_fixture(root)
+            checksum.write_text("0" * 64 + "  .deps/nginx-patches.conf\n", encoding="utf-8")
+            with patch.object(mod.Path, "cwd", return_value=root):
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+            self.assertEqual(canonical.read_bytes(), legacy.read_bytes())
+            self.assertEqual(
+                checksum.read_text(encoding="utf-8"),
+                hashlib.sha256(legacy.read_bytes()).hexdigest() + "  .deps/nginx-patches.conf\n",
+            )
+
+    def test_checksum_symlink_is_rejected_before_any_patch_list_changes(self):
+        for inside in (False, True):
+            with self.subTest(inside=inside), tempfile.TemporaryDirectory() as directory:
+                parent = Path(directory)
+                root = parent / "repo"
+                root.mkdir()
+                canonical, legacy, checksum = self.checksum_fixture(root)
+                target = (root if inside else parent) / "preserve-checksum-target"
+                target.write_text("untouched\n", encoding="utf-8")
+                self.create_symlink(checksum, target)
+                before = (canonical.read_bytes(), legacy.read_bytes(), target.read_bytes())
+                with patch.object(mod.Path, "cwd", return_value=root):
+                    with self.assertRaises(ValueError):
+                        mod.main(["--write"])
+                self.assertEqual(before, (canonical.read_bytes(), legacy.read_bytes(), target.read_bytes()))
+
+    def test_checksum_directory_is_rejected_before_any_patch_list_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical, legacy, checksum = self.checksum_fixture(root)
+            checksum.mkdir()
+            before = (canonical.read_bytes(), legacy.read_bytes())
+            with patch.object(mod.Path, "cwd", return_value=root):
+                with self.assertRaises(ValueError):
+                    mod.main(["--write"])
+            self.assertEqual(before, (canonical.read_bytes(), legacy.read_bytes()))
 
     def test_check_sort_detects_missing_subgroup_headings(self):
         old_cwd = Path.cwd()

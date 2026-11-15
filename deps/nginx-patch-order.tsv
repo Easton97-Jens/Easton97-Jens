@@ -1,0 +1,9 @@
+# Additional selected patches absent from the normal OpenResty recipe.
+# This is data, not executable code. Unlisted pending patches are rejected.
+# Reviewed against OpenResty 1779c93a7eb5ab5b3c0fc45b9224107db9f3829e
+# and NGINX 140aa942711868a8daeb95810bc9a81f272ada72 (1.31.8).
+# The QUIC patch changes only ngx_event_quic_transport.c and applies independently.
+initialize_quic_transport_id_variable	before	*
+# Tested conf -> hosts -> safe_resolver_ipv6_option; preserve the recipe's
+# resolver_conf_parsing -> safe_resolver_ipv6_option dependency.
+resolver_hosts	after	resolver_conf_parsing

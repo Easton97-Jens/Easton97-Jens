@@ -305,6 +305,23 @@ class OpenSSLPolicyBoundaryTests(NativeShellTest):
 
 @unittest.skipUnless(shutil.which("gcc") and shutil.which("make"), "gcc/make required")
 class NativeRebuildTests(NativeShellTest):
+    def test_text_export_manifest_with_so_suffix_is_not_a_native_object(self):
+        workdir = self.work / "uncreated-work"
+        workdir.mkdir()
+        (self.work / "uncreated-ci").mkdir()
+        (workdir / "manifest-libpcre2-16.so").write_text(
+            "T pcre2_compile_16@@PCRE2_10.47\n", encoding="ascii"
+        )
+        result = self.run_shell(
+            "setup_defaults\n"
+            "HARDEN_CC_FLAGS='-O2 -fstack-protector-strong'\n"
+            "HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now,-z,noexecstack'\n"
+            "check_build_profile\n",
+            overrides={"CC": "gcc", "CXX": "gcc", "JOBS": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((workdir / "build-profile.sha256").exists())
+
     def test_changed_profile_cannot_install_a_stale_native_library(self):
         # Use a real tiny shared library and ordinary Make prerequisites. A
         # changed command-line macro does not itself invalidate an object; the
