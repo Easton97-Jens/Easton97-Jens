@@ -12,6 +12,8 @@ on:
       - '.deps/nginx-patches.conf'
       - '**/*.patch'
       - 'scripts/check-nginx-patches.py'
+      - 'tests/test_check_nginx_patches.py'
+      - 'tests/test_patch_check_pins.py'
       - '.github/workflows/check-nginx-patches.yml'
       - 'deps.lock'
       - '.deps/deps.lock'
@@ -42,6 +44,9 @@ jobs:
         with:
           python-version-file: .python-version
           check-latest: false
+
+      - name: Test patch source verification
+        run: python3 -m unittest discover -s tests -p 'test*patch*.py' -v
 
       - name: Run nginx patch check
         id: patch-check

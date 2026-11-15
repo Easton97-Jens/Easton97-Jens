@@ -1,0 +1,237 @@
+"""Check the verifier against real ELF artifacts with independent linker controls."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+VERIFY = ROOT / "scripts" / "verify-nginx-build.sh"
+FIPS_HELPER = ROOT / "scripts" / "verify-nginx-fips.c"
+SOURCE = """#include <stdio.h>
+int emit(const char *s) {
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%s", s);
+    return puts(buffer);
+}
+int main(int argc, char **argv) {
+    return emit(argc > 1 ? argv[1] : "fixture") < 0;
+}
+"""
+
+
+@unittest.skipUnless(shutil.which("gcc") and shutil.which("readelf"), "gcc/readelf required")
+class ArtifactVerificationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="nginx-elf-test-")
+        self.addCleanup(self.temporary.cleanup)
+        self.work = Path(self.temporary.name)
+        self.source = self.work / "fixture.c"
+        self.source.write_text(SOURCE)
+
+    def build(self, name, *extra, shared=False):
+        output = self.work / name
+        command = ["gcc", "-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=3"]
+        command += ["-fPIC", "-shared"] if shared else ["-fPIE", "-pie"]
+        command += ["-Wl,-z,relro,-z,now,-z,noexecstack", *extra, str(self.source), "-o", str(output)]
+        subprocess.run(command, check=True, capture_output=True, text=True)
+        return output
+
+    def verify(self, *artifacts):
+        environment = os.environ.copy()
+        environment["VERIFY_REPORT_DIR"] = str(self.work / "report")
+        return subprocess.run(
+            ["bash", str(VERIFY), "--elf-only", *map(str, artifacts)],
+            env=environment, text=True, capture_output=True, check=False,
+        )
+
+    def test_hardened_executable_and_dso_pass_without_requiring_dso_pie(self):
+        executable = self.build("hardened")
+        library = self.build("hardened.so", shared=True)
+        result = self.verify(executable, library)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report = (self.work / "report" / "elf.tsv").read_text()
+        self.assertIn("shared\tnot-applicable\tyes\tyes\tyes", report)
+
+    def test_non_pie_executable_fails(self):
+        result = self.verify(self.build("non-pie", "-fno-PIE", "-no-pie"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("PIE executable required", result.stderr)
+
+    def test_missing_relro_fails(self):
+        result = self.verify(self.build("no-relro", "-Wl,-z,norelro"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("RELRO segment missing", result.stderr)
+
+    def test_lazy_binding_fails_full_relro_gate(self):
+        result = self.verify(self.build("lazy", "-Wl,-z,lazy"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("NOW binding missing", result.stderr)
+
+    def test_executable_stack_fails(self):
+        result = self.verify(self.build("executable-stack", "-Wl,-z,execstack"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("NX stack not established", result.stderr)
+
+    def test_missing_artifact_fails(self):
+        result = self.verify(self.work / "does-not-exist")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ELF artifact missing", result.stderr)
+
+    def test_non_fips_defaults_fail_the_actual_crypto_helper(self):
+        executable = self.work / "fips-check"
+        compile_result = subprocess.run(
+            ["gcc", "-O2", "-Wall", "-Wextra", "-Werror", str(FIPS_HELPER), "-lcrypto", "-o", str(executable)],
+            text=True, capture_output=True, check=False,
+        )
+        if compile_result.returncode:
+            self.skipTest("System OpenSSL 3+ development headers/library unavailable")
+        environment = os.environ.copy()
+        # This deliberately disables config loading so it cannot accidentally
+        # pass merely because the test host has FIPS configured globally.
+        environment["OPENSSL_CONF"] = os.devnull
+        environment.pop("OPENSSL_MODULES", None)
+        environment.pop("OPENSSL_CONF_INCLUDE", None)
+        result = subprocess.run([str(executable)], env=environment, text=True, capture_output=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("default properties do not require fips=yes", result.stderr)
+
+
+class SelectedComponentTests(unittest.TestCase):
+    """Test selection/configuration only; real ELF gates are covered above."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="nginx-verifier-selection-")
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        self.prefix = self.work / "nginx"
+        self.report = self.work / "report"
+        self.commands = self.work / "commands"
+        self.commands.mkdir()
+        self.write("openssl/lib/libssl.so", "fixture library\n")
+        self.write("openssl/lib/libcrypto.so", "fixture library\n")
+        self.write("openssl/bin/openssl", """#!/bin/bash
+while (($#)); do
+    if [[ "$1" == -out ]]; then shift; : > "$1"; exit 0; fi
+    shift
+done
+exit 1
+""", executable=True)
+        self.write("sbin/nginx", """#!/bin/bash
+while (($#)); do
+    if [[ "$1" == -c ]]; then shift; cp "$1" "$VERIFY_REPORT_DIR/captured-nginx.conf"; exit 0; fi
+    shift
+done
+exit 1
+""", executable=True)
+        # These stubs isolate component selection from ELF/crypto validation;
+        # they are never used by the genuine compiler/linker tests above.
+        readelf = self.commands / "readelf"
+        readelf.write_text("""#!/bin/bash
+case "$1" in
+    -hW) printf '  Type: DYN (fixture)\\n' ;;
+    -lW) printf '  GNU_RELRO 0 0 0 0 0 R 0\\n  GNU_STACK 0 0 0 0 0 RW 0\\n' ;;
+    -sW) : ;;
+    -dW)
+        printf ' (FLAGS_1) Flags: NOW PIE\\n (NEEDED) [libssl.so.4]\\n (NEEDED) [libcrypto.so.4]\\n'
+        case "${@: -1}" in
+            */libssl.so) printf ' (SONAME) [libssl.so.4]\\n' ;;
+            */libcrypto.so) printf ' (SONAME) [libcrypto.so.4]\\n' ;;
+        esac
+        ;;
+    *) exit 1 ;;
+esac
+""")
+        readelf.chmod(0o755)
+        ldd = self.commands / "ldd"
+        ldd.write_text("""#!/bin/bash
+printf 'libssl.so.4 => %s/libssl.so (0x0)\\n' "$OPENSSL_LIBDIR"
+printf 'libcrypto.so.4 => %s/libcrypto.so (0x0)\\n' "$OPENSSL_LIBDIR"
+""")
+        ldd.chmod(0o755)
+
+    def write(self, path, content="fixture\n", executable=False):
+        target = self.prefix / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        if executable:
+            target.chmod(0o755)
+        return target
+
+    def install_lua(self):
+        self.write("luajit/bin/luajit", "#!/bin/bash\nexit 0\n", executable=True)
+        self.write("luajit/lib/libluajit-5.1.so")
+        self.write("lualib/cjson.so")
+        for name in ("core", "lrucache", "string"):
+            self.write(f"lualib/resty/{name}.lua")
+
+    def install_appsec(self):
+        self.write("modules/libngx_module.so")
+        for name in ("shmem_ipc_2", "osrc_compression_utils", "osrc_nginx_attachment_util"):
+            self.write(f"openappsec/lib/lib{name}.so")
+
+    def verify(self, **settings):
+        environment = os.environ.copy()
+        environment.update({
+            "PATH": str(self.commands) + os.pathsep + environment["PATH"],
+            "PREFIX": str(self.prefix),
+            "NGINX_BIN": str(self.prefix / "sbin/nginx"),
+            "OPENSSL_PREFIX": str(self.prefix / "openssl"),
+            "OPENSSL_LIBDIR": str(self.prefix / "openssl/lib"),
+            "LUAJIT_PREFIX": str(self.prefix / "luajit"),
+            "MODSECURITY_PREFIX": str(self.prefix / "modsecurity"),
+            "OPENAPPSEC_PREFIX": str(self.prefix / "openappsec"),
+            "VERIFY_REPORT_DIR": str(self.report),
+            "ENABLE_FIPS": "0", "ENABLE_HTTP_LUA": "0",
+            "ENABLE_MODSECURITY": "0", "ENABLE_OPENAPPSEC": "0",
+            **settings,
+        })
+        return subprocess.run(
+            ["bash", str(VERIFY)], env=environment, text=True,
+            capture_output=True, check=False, timeout=20,
+        )
+
+    def test_disabled_components_are_not_required_or_loaded(self):
+        stale = self.write("luajit/lib/stale-disabled-component.so")
+        result = self.verify()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        config = (self.report / "captured-nginx.conf").read_text()
+        self.assertNotIn("lua_package_", config)
+        self.assertNotIn("load_module", config)
+        self.assertNotIn(str(stale), (self.report / "elf.tsv").read_text())
+
+    def test_enabled_lua_requires_its_runtime_and_helpers(self):
+        result = self.verify(ENABLE_HTTP_LUA="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("libluajit-5.1.so", result.stderr)
+        self.assertIn("cjson.so", result.stderr)
+        self.assertIn("Required Lua helper missing", result.stderr)
+
+    def test_enabled_components_are_checked_and_appsec_is_loaded(self):
+        self.install_lua()
+        self.install_appsec()
+        self.write("modsecurity/lib/libmodsecurity.so")
+        result = self.verify(ENABLE_HTTP_LUA="1", ENABLE_MODSECURITY="1", ENABLE_OPENAPPSEC="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        config = (self.report / "captured-nginx.conf").read_text()
+        self.assertIn(f'load_module "{self.prefix}/modules/libngx_module.so";', config)
+        self.assertIn("lua_package_path", config)
+        self.assertIn("lua_package_cpath", config)
+        elf_report = (self.report / "elf.tsv").read_text()
+        self.assertIn("libmodsecurity.so", elf_report)
+        self.assertIn("libosrc_nginx_attachment_util.so", elf_report)
+
+    def test_appsec_cannot_pass_with_a_missing_required_helper(self):
+        self.install_appsec()
+        missing = self.prefix / "openappsec/lib/libshmem_ipc_2.so"
+        missing.unlink()
+        result = self.verify(ENABLE_OPENAPPSEC="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"ELF artifact missing: {missing}", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,1549 +1,661 @@
 #!/usr/bin/env bash
+# Native Ubuntu 26.04/x86-64. Upstream builds run unprivileged.
 set -Eeuo pipefail
-
-CURRENT_STEP="startup"
-readonly BUILD_LOG_SEPARATOR="=================================================="
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
-if [[ -z "$REPO_ROOT" ]]; then
-  REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-fi
-DEPS_DIR="${DEPS_DIR:-$REPO_ROOT/.deps}"
-WORKDIR="${WORKDIR:-/src}"
-PREFIX="${PREFIX:-/nginx_custom/nginx}"
-EXTRA_ADD_MODULES="${EXTRA_ADD_MODULES:-}"
-PATCH_DIR="${PATCH_DIR:-$WORKDIR/nginx-patches}"
-ENABLE_OPENRESTY_PATCHES="${ENABLE_OPENRESTY_PATCHES:-0}"
-ENABLE_TLS_DYN_SIZE="${ENABLE_TLS_DYN_SIZE:-1}"
-ENABLE_PCRE_CONF_OPT="${ENABLE_PCRE_CONF_OPT:-0}"
-ENABLE_DYNAMIC_MAIL="${ENABLE_DYNAMIC_MAIL:-0}"
-ENABLE_PIE_BINARY="${ENABLE_PIE_BINARY:-0}"
-ENABLE_MODSECURITY_HARDENING="${ENABLE_MODSECURITY_HARDENING:-1}"
-ENABLE_HARDENING_PROFILE="${ENABLE_HARDENING_PROFILE:-balanced}"
-ENABLE_CET="${ENABLE_CET:-0}"
-ENABLE_LTO="${ENABLE_LTO:-0}"
-ENABLE_LD_Z_DEFS="${ENABLE_LD_Z_DEFS:-1}"
-export PATCH_DIR
-
-detect_compiler_family() {
-  local cc_bin="${CC:-clang}"
-  if "$cc_bin" --version 2>/dev/null | head -n1 | grep -qi clang; then
-    echo "clang"
-  else
-    echo "gcc"
-  fi
-}
-
-supports_cc_flag() {
-  local cc_bin="$1" flag="$2"
-  local tdir
-  tdir="$(mktemp -d)"
-  printf 'int main(void){return 0;}\n' > "$tdir/t.c"
-  "$cc_bin" "$flag" -Werror -c "$tdir/t.c" -o "$tdir/t.o" >/dev/null 2>&1
-}
-
-supports_link_flag() {
-  local cc_bin="$1" flag="$2"
-  local tdir
-  tdir="$(mktemp -d)"
-  printf 'int main(void){return 0;}\n' > "$tdir/t.c"
-  "$cc_bin" "$tdir/t.c" "$flag" -o "$tdir/t.out" >/dev/null 2>&1
-}
-
-join_by_space() { local IFS=" "; echo "$*"; }
-
-setup_hardening_flags() {
-  local compiler_family cc_bin
-  cc_bin="${CC:-clang}"
-  compiler_family="$(detect_compiler_family)"
-  echo "==> Hardening profile: $ENABLE_HARDENING_PROFILE (compiler: $compiler_family)"
-
-  local -a cc_flags ld_flags
-  case "$ENABLE_HARDENING_PROFILE" in
-    max) cc_flags=(-O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
-    perf) cc_flags=(-O3 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
-    *) cc_flags=(-O2 -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -Wno-deprecated-declarations -fno-plt) ;;
-  esac
-  ld_flags=(-m64 -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed)
-
-  if supports_link_flag "$cc_bin" "-fuse-ld=lld"; then
-    ld_flags+=(-fuse-ld=lld)
-  else
-    echo "==> lld nicht verfügbar, fallback auf Standard-Linker"
-  fi
-
-  if [[ "$ENABLE_LD_Z_DEFS" == "1" ]]; then
-    ld_flags+=(-Wl,-z,defs)
-  fi
-
-  if [[ " ${ld_flags[*]} " == *" --gc-sections "* ]]; then
-    supports_cc_flag "$cc_bin" "-ffunction-sections" && cc_flags+=(-ffunction-sections)
-    supports_cc_flag "$cc_bin" "-fdata-sections" && cc_flags+=(-fdata-sections)
-  fi
-
-  if [[ "$compiler_family" == "gcc" ]] && supports_cc_flag "$cc_bin" "-fstack-reuse=none"; then
-    cc_flags+=(-fstack-reuse=none)
-  fi
-
-  if [[ "$ENABLE_CET" == "1" ]] && supports_cc_flag "$cc_bin" "-fcf-protection=full"; then
-    cc_flags+=(-fcf-protection=full)
-  fi
-
-  if [[ "$ENABLE_LTO" == "1" ]]; then
-    if supports_cc_flag "$cc_bin" "-flto"; then
-      cc_flags+=(-flto)
-      ld_flags+=(-flto)
-    else
-      echo "==> ENABLE_LTO=1 aber -flto nicht unterstützt, skip"
-    fi
-  fi
-
-  COMMON_CC_OPT="${COMMON_CC_OPT:-$(join_by_space "${cc_flags[@]}")}"
-  PIC_CC_OPT="${PIC_CC_OPT:--fPIC}"
-  PIE_CC_OPT="${PIE_CC_OPT:--fPIE}"
-  COMMON_LD_OPT="${COMMON_LD_OPT:-$(join_by_space "${ld_flags[@]}")}"
-  PIE_LD_OPT="${PIE_LD_OPT:--pie}"
-  NGINX_LUAJIT_LD_OPT="${NGINX_LUAJIT_LD_OPT:--Wl,-rpath,/nginx_custom/luajit/lib -L/nginx_custom/luajit/lib}"
-  NGINX_CC_OPT="${NGINX_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-  NGINX_LD_OPT="${NGINX_LD_OPT:-$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT}"
-  MODSECURITY_CC_OPT="${MODSECURITY_CC_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-  MODSECURITY_CXX_OPT="${MODSECURITY_CXX_OPT:-$COMMON_CC_OPT $PIC_CC_OPT}"
-  MODSECURITY_LD_OPT="${MODSECURITY_LD_OPT:-$COMMON_LD_OPT}"
-
-  echo "==> COMMON_CC_OPT=$COMMON_CC_OPT"
-  echo "==> PIC_CC_OPT=$PIC_CC_OPT"
-  echo "==> PIE_CC_OPT=$PIE_CC_OPT"
-  echo "==> COMMON_LD_OPT=$COMMON_LD_OPT"
-  echo "==> PIE_LD_OPT=$PIE_LD_OPT"
-  echo "==> NGINX_LUAJIT_LD_OPT=$NGINX_LUAJIT_LD_OPT"
-  echo "==> NGINX_CC_OPT=$NGINX_CC_OPT"
-  echo "==> NGINX_LD_OPT=$NGINX_LD_OPT"
-}
-
-CI_DIR="${CI_DIR:-$WORKDIR/ci}"
-BUILD_INFO_DIR="$CI_DIR"
-REPO_LOG="$BUILD_INFO_DIR/repos-versions.txt"
-
-DEPS_LOCK_FILE="${DEPS_LOCK_FILE:-$DEPS_DIR/deps.lock}"
-PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$DEPS_DIR/nginx-patches.conf}"
-
-DEPS_LOCK_URL="${DEPS_LOCK_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/deps.lock}"
-DEPS_LOCK_SHA256_URL="${DEPS_LOCK_SHA256_URL:-${DEPS_LOCK_URL}.sha256}"
-PATCHES_CONF_URL="${PATCHES_CONF_URL:-https://raw.githubusercontent.com/Easton97-Jens/Easton97-Jens/main/.deps/nginx-patches.conf}"
-
-DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$DEPS_DIR/deps.lock.sha256}"
-PATCHES_CONF_SHA256_FILE="${PATCHES_CONF_SHA256_FILE:-$DEPS_DIR/nginx-patches.conf.sha256}"
-
-RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-stable}"
-
-log_err_trap() {
-  local exit_code=$?
-  local line_no=${1:-$LINENO}
-  local error_log="$CI_DIR/error-$CURRENT_STEP.log"
-
-  {
-    echo "========================================"
-    echo "FEHLER IM STEP: $CURRENT_STEP"
-    echo "Exit Code: $exit_code"
-    echo "Zeit (UTC): $(date -u)"
-    echo "Arbeitsverzeichnis: $(pwd)"
-    echo "Zeile: $line_no"
-    echo "Letzter Befehl: $BASH_COMMAND"
-    echo "========================================"
-  } >> "$error_log"
-
-  exit "$exit_code"
-}
-
-trap 'log_err_trap "$LINENO"' ERR
-
-echo "==> WORKDIR: $WORKDIR"
-echo "==> PREFIX : $PREFIX"
-echo "==> SCRIPT_DIR: $SCRIPT_DIR"
-echo "==> REPO_ROOT: $REPO_ROOT"
-echo "==> DEPS_DIR: $DEPS_DIR"
-echo "==> DEPS_LOCK_FILE: $DEPS_LOCK_FILE"
-echo "==> DEPS_LOCK_SHA256_FILE: $DEPS_LOCK_SHA256_FILE"
-echo "==> PATCHES_CONF_FILE: $PATCHES_CONF_FILE"
-echo "==> PATCHES_CONF_SHA256_FILE: $PATCHES_CONF_SHA256_FILE"
-
-sudo mkdir -p "$WORKDIR"
-sudo chown "$(id -u)":"$(id -g)" "$WORKDIR"
-cd "$WORKDIR"
-
-sudo mkdir -p "$(dirname "$PREFIX")"
-sudo chown "$(id -u)":"$(id -g)" "$(dirname "$PREFIX")"
-
-mkdir -p "$CI_DIR"
-setup_hardening_flags
-
-is_interactive() {
-  [[ -t 0 && -t 1 && -z "${CI:-}" ]]
-}
-
-get_token() {
-  if [[ -n "${DEPS_TOKEN:-}" ]]; then
-    echo "$DEPS_TOKEN"
-    return 0
-  fi
-
-  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    echo "$GITHUB_TOKEN"
-    return 0
-  fi
-
-  if is_interactive; then
-    local token
-    read -r -s -p "GitHub Token für Remote-Download: " token
-    echo
-    echo "$token"
-    return 0
-  fi
-
-  echo ""
-}
-
-ensure_token_if_needed() {
-  local token
-  token="$(get_token)"
-  if [[ -z "$token" ]]; then
-    if is_interactive; then
-      echo "❌ Token-Abfrage fehlgeschlagen (leer)" >&2
-    else
-      echo "❌ Remote-Download benötigt Token, aber kein DEPS_TOKEN/GITHUB_TOKEN gesetzt und nicht-interaktiv." >&2
-    fi
-    exit 1
-  fi
-}
-
-http_get() {
-  local url="$1"
-  local dest="$2"
-  local token="${3:-}"
-  local timeout="${HTTP_TIMEOUT:-30}"
-  local retries="${HTTP_RETRIES:-5}"
-
-  if command -v curl >/dev/null 2>&1; then
-    local args=("-fsSL" "--retry" "$retries" "--retry-delay" "2" "--connect-timeout" "$timeout" "--max-time" "$((timeout * 10))" "-o" "$dest" "$url")
-    if [[ -n "$token" ]]; then
-      args+=("-H" "Authorization: Bearer $token")
-    fi
-    curl "${args[@]}" || return $?
-    return 0
-  fi
-
-  if command -v wget >/dev/null 2>&1; then
-    local args=("-q" "--tries=$retries" "--timeout=$timeout" "-O" "$dest" "$url")
-    if [[ -n "$token" ]]; then
-      args+=("--header=Authorization: Bearer $token")
-    fi
-    wget "${args[@]}" || return $?
-    return 0
-  fi
-
-  echo "❌ Weder curl noch wget verfügbar" >&2
-  return 1
-}
-
-http_get_optional() {
-  local url="$1"
-  local dest="$2"
-  local token="${3:-}"
-  local timeout="${HTTP_TIMEOUT:-30}"
-  local retries="${HTTP_RETRIES:-3}"
-
-  if command -v curl >/dev/null 2>&1; then
-    local args=("-fsSL" "--retry" "$retries" "--retry-delay" "2" "--connect-timeout" "$timeout" "--max-time" "$((timeout * 5))" "-o" "$dest" "$url")
-    if [[ -n "$token" ]]; then
-      args+=("-H" "Authorization: Bearer $token")
-    fi
-    curl "${args[@]}" || return 1
-    return 0
-  fi
-
-  if command -v wget >/dev/null 2>&1; then
-    local args=("-q" "--tries=$retries" "--timeout=$timeout" "-O" "$dest" "$url")
-    if [[ -n "$token" ]]; then
-      args+=("--header=Authorization: Bearer $token")
-    fi
-    wget "${args[@]}" || return 1
-    return 0
-  fi
-
-  return 1
-}
-
-apply_patch() {
-  local patch_file="$1"
-  local mode="$2"
-  local dry_run="${3:-0}"
-  local patch_args=("-p1")
-
-  if [[ "$dry_run" == "1" ]]; then
-    patch_args+=("--dry-run")
-  fi
-
-  if [[ ! -f "$patch_file" ]]; then
-    if [[ "$mode" == "required" ]]; then
-      echo "❌ Patch fehlt: $patch_file" >&2
-      exit 1
-    fi
-    echo "⚠️ Patch fehlt (optional): $patch_file"
-    return 0
-  fi
-
-  if [[ "$mode" == "optional" && "$dry_run" != "1" ]] && ! patch -p1 --dry-run <"$patch_file"; then
-    echo "⚠️ Patch nicht anwendbar (optional, Quellen unverändert): $patch_file"
-    return 1
-  fi
-
-  if ! patch "${patch_args[@]}" <"$patch_file"; then
-    if [[ "$mode" == "required" ]]; then
-      echo "❌ Patch fehlgeschlagen: $patch_file" >&2
-      exit 1
-    fi
-    echo "⚠️ Patch fehlgeschlagen (optional): $patch_file"
-    return 1
-  fi
-}
-
-log_repo_head() {
-  local label="$1"
-  local repo_dir="$2"
-  local source="$3"
-  local url="${4:-}"
-  local requested_sha="${5:-}"
-
-  echo "==> Dependency $label"
-  echo "==> Source: $source"
-  [[ -n "$url" ]] && echo "==> URL: $url"
-  [[ -n "$requested_sha" ]] && echo "==> Requested SHA: $requested_sha"
-
-  if [[ -d "$repo_dir/.git" ]]; then
-    local head
-    head="$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || true)"
-    if [[ -n "$head" ]]; then
-      echo "==> Checked out HEAD: $head"
-    else
-      echo "==> Checked out HEAD: unknown"
-    fi
-  else
-    echo "==> Checked out HEAD: repo not found ($repo_dir)"
-  fi
-}
-
-log_patch_file() {
-  local patch_file="$1"
-  local target_repo="${2:-$WORKDIR/nginx}"
-  local mode="${3:-optional}"
-
-  echo "==> Patch mode: $mode"
-  echo "==> Patch file: $patch_file"
-  if [[ -f "$patch_file" ]]; then
-    echo "==> Patch basename: $(basename "$patch_file")"
-    echo "==> Patch sha256: $(sha256sum "$patch_file" | awk '{print $1}')"
-  else
-    echo "==> Patch file missing: $patch_file"
-  fi
-
-  if [[ -d "$target_repo/.git" ]]; then
-    local pre_head
-    pre_head="$(git -C "$target_repo" rev-parse HEAD 2>/dev/null || true)"
-    echo "==> Target repo: $target_repo"
-    echo "==> Git HEAD before patch: ${pre_head:-unknown}"
-  else
-    echo "==> Target repo: $target_repo (git repo not found)"
-  fi
-}
-
-patch_has_x509_openssl_risk() {
-  local patch_file="$1"
-  local risk_pattern='X509_get_subject_name|X509_NAME_get_entry|X509_NAME_ENTRY_get_data|X509_NAME[[:space:]]+\*|X509_NAME_ENTRY[[:space:]]+\*|ASN1_STRING[[:space:]]+\*|ngx_proxy_protocol\.c'
-
-  if [[ ! -f "$patch_file" ]]; then
-    return 1
-  fi
-
-  if grep -nE "$risk_pattern" "$patch_file"; then
-    echo "⚠️ Patch contains OpenSSL/X509 risk markers and will be skipped: $patch_file"
-    echo "⚠️ Risk markers: X509_get_subject_name, X509_NAME_get_entry, X509_NAME_ENTRY_get_data, X509_NAME *, X509_NAME_ENTRY *, ASN1_STRING *, ngx_proxy_protocol.c"
-    return 0
-  fi
-
-  return 1
-}
-
-extract_nginx_source_version() {
-  local nginx_repo="$1"
-  local nginx_h="$nginx_repo/src/core/nginx.h"
-  local ver_str=""
-
-  if [[ ! -f "$nginx_h" ]]; then
-    echo "❌ nginx header nicht gefunden: $nginx_h" >&2
-    return 1
-  fi
-
-  ver_str="$(awk '/^[[:space:]]*#define[[:space:]]+NGINX_VERSION[[:space:]]+"/ {gsub(/"/,"",$3); print $3; exit}' "$nginx_h")"
-
-  if [[ -n "$ver_str" ]]; then
-    echo "$ver_str"
-    return 0
-  fi
-
-  echo "❌ Konnte NGINX_VERSION nicht aus $nginx_h lesen" >&2
-  return 1
-}
-
-select_openresty_nginx_patch_dir() {
-  local patch_base="$1"
-  local nginx_version="$2"
-  local nginx_major="${nginx_version%%.*}"
-  local nginx_minor=""
-  local candidate=""
-  local -a available=()
-  local -a matches=()
-
-  if [[ ! "$nginx_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "❌ Unerwartetes NGINX_VERSION Format: $nginx_version" >&2
-    return 1
-  fi
-
-  nginx_minor="$(awk -F. '{print $1"."$2}' <<<"$nginx_version")"
-
-  mapfile -t available < <(
-    find "$patch_base" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V
-  )
-
-  if [[ -d "$patch_base/$nginx_version" ]]; then
-    or_patch_dir="$patch_base/$nginx_version"
-    or_patch_version="$nginx_version"
-    or_patch_match_mode="exact"
-    return 0
-  fi
-
-  mapfile -t matches < <(
-    printf '%s\n' "${available[@]}" | awk -v mm="$nginx_minor" -F. '$1"."$2 == mm && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print}' | sort -V
-  )
-  if ((${#matches[@]} > 0)); then
-    candidate="${matches[-1]}"
-    or_patch_dir="$patch_base/$candidate"
-    or_patch_version="$candidate"
-    or_patch_match_mode="major.minor"
-    return 0
-  fi
-
-  mapfile -t matches < <(
-    printf '%s\n' "${available[@]}" | awk -v major="$nginx_major" -F. '$1 == major && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {print}' | sort -V
-  )
-  if ((${#matches[@]} > 0)); then
-    candidate="${matches[-1]}"
-    or_patch_dir="$patch_base/$candidate"
-    or_patch_version="$candidate"
-    or_patch_match_mode="major"
-    return 0
-  fi
-
-  echo "ERROR: no OpenResty nginx patch directory matches Nginx source version $nginx_version" >&2
-  echo "ERROR: searched exact '$nginx_version', major+minor '$nginx_minor.x', major '$nginx_major.x.x' under: $patch_base" >&2
-  echo "Available OpenResty nginx patch versions:" >&2
-  if ((${#available[@]} > 0)); then
-    printf '  - %s\n' "${available[@]}" >&2
-  else
-    echo "  (none found)" >&2
-  fi
-  return 1
-}
-
-log_tarball() {
-  local name="$1" src="$2" version="$3"
-  echo -e "TARBALL\t${name}\t${src}\t${version}" >> "$REPO_LOG.tmp"
-}
-
-write_repo_versions() {
-  echo "==> Sammle Repo-Informationen"
-  echo -e "type\tname\turl_or_source\tref_or_version" > "$REPO_LOG"
-
-  find "$WORKDIR" -type d -name ".git" | while read -r gitdir; do
-    repo_dir="$(dirname "$gitdir")"
-    name="$(basename "$repo_dir")"
-    url="$(git -C "$repo_dir" remote get-url origin 2>/dev/null || echo unknown)"
-    ref="$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || echo unknown)"
-    echo -e "GIT\t${name}\t${url}\t${ref}" >> "$REPO_LOG"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=lib/native-config.sh
+source "$SCRIPT_DIR/lib/native-config.sh"
+log() { printf '==> %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+as_root() { if (( EUID == 0 )); then "$@"; else sudo -- "$@"; fi; }
+
+setup_defaults() {
+  WORKDIR="${WORKDIR:-$REPO_ROOT/.build/nginx}"
+  PREFIX="${PREFIX:-/opt/nginx}"
+  OPENSSL_PREFIX="${OPENSSL_PREFIX:-$PREFIX/openssl}"
+  LUAJIT_PREFIX="${LUAJIT_PREFIX:-$PREFIX/luajit}"
+  MODSECURITY_PREFIX="${MODSECURITY_PREFIX:-$PREFIX/modsecurity}"
+  APPSEC_PREFIX="${APPSEC_PREFIX:-$PREFIX/openappsec}"
+  CI_DIR="${CI_DIR:-$WORKDIR/ci}"
+  DEPS_DIR="${DEPS_DIR:-$REPO_ROOT/.deps}"
+  DEPS_LOCK_FILE="${DEPS_LOCK_FILE:-$DEPS_DIR/deps.lock}"
+  DEPS_LOCK_SHA256_FILE="${DEPS_LOCK_SHA256_FILE:-$DEPS_DIR/deps.lock.sha256}"
+  PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$DEPS_DIR/nginx-patches.conf}"
+  PATCHES_CONF_SHA256_FILE="${PATCHES_CONF_SHA256_FILE:-$DEPS_DIR/nginx-patches.conf.sha256}"
+  CC="${CC:-clang}"; CXX="${CXX:-clang++}"; JOBS="${JOBS:-$(nproc)}"
+  NGINX_USER="${NGINX_USER:-www-data}"; NGINX_GROUP="${NGINX_GROUP:-www-data}"
+  RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-system}"
+  local key
+  for key in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC CET; do
+    key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-1}"
   done
+  for key in VTS STS LTO OPENRESTY_PATCHES TLS_DYN_SIZE; do
+    key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-0}"
+  done
+  TLS_DYN_PATCH="${TLS_DYN_PATCH:-}"
+  NGINX_BIN="$PREFIX/sbin/nginx"
+  export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX LUAJIT_PREFIX
+  export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
+}
 
-  if [[ -f "$REPO_LOG.tmp" ]]; then
-    cat "$REPO_LOG.tmp" >> "$REPO_LOG"
-    rm -f "$REPO_LOG.tmp"
-  fi
+validate_settings() {
+  local key value other
+  for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX WORKDIR CI_DIR; do
+    value="${!key}"
+    [[ "$value" =~ ^/[a-zA-Z0-9_./+-]+$ && "$value" != / ]] ||
+      die "$key must be an absolute path without spaces or shell metacharacters"
+    [[ "$(realpath -m -- "$value")" == "$value" ]] ||
+      die "$key must be canonical (no symlinks, '..' or trailing slash)"
+  done
+  for key in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC CET VTS STS LTO OPENRESTY_PATCHES TLS_DYN_SIZE; do
+    key="ENABLE_$key"; [[ "${!key}" =~ ^[01]$ ]] || die "$key must be 0 or 1"
+  done
+  [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "JOBS must be a positive integer"
+  [[ "$NGINX_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$NGINX_GROUP" =~ ^[a-z_][a-z0-9_-]*$ ]] ||
+    die "Invalid NGINX_USER/NGINX_GROUP"
+  for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+    value="${!key}"
+    case "$value" in /usr|/usr/local|/opt|/etc|/bin|/lib|/lib64|/sbin|/var|/home|/root) die "Use a dedicated $key, not $value";; esac
+    [[ "$WORKDIR/" != "$value/"* && "$value/" != "$WORKDIR/"* ]] ||
+      die "WORKDIR and installed code must be separate"
+  done
+  for key in OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+    value="${!key}"
+    [[ "$PREFIX/" != "$value/"* ]] || die "$key must not contain the NGINX prefix"
+    for other in OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+      [[ "$key" == "$other" ]] && continue
+      [[ "$value/" != "${!other}/"* ]] || die "Component prefixes must not overlap: $key and $other"
+    done
+  done
+  [[ "${REMOTE_DEPS:-0}" == 0 ]] ||
+    die "Remote mutable metadata is disabled; check out reviewed .deps files."
+  [[ -z "${OPENSSL_CONF:-}" && -z "${OPENSSL_MODULES:-}" && -z "${LD_LIBRARY_PATH:-}" ]] ||
+    die "Unset OPENSSL_CONF, OPENSSL_MODULES and LD_LIBRARY_PATH; private compiled-in paths are used."
+}
 
-  echo "Build-Info-Datei: $REPO_LOG"
+interactive_settings() {
+  [[ -t 0 ]] || die "--interactive requires a terminal"
+  local old_prefix="$PREFIX" old_workdir="$WORKDIR"
+  native_ask PREFIX "NGINX-Installationsordner"
+  [[ "$OPENSSL_PREFIX" != "$old_prefix/openssl" ]] || OPENSSL_PREFIX="$PREFIX/openssl"
+  [[ "$LUAJIT_PREFIX" != "$old_prefix/luajit" ]] || LUAJIT_PREFIX="$PREFIX/luajit"
+  [[ "$MODSECURITY_PREFIX" != "$old_prefix/modsecurity" ]] || MODSECURITY_PREFIX="$PREFIX/modsecurity"
+  [[ "$APPSEC_PREFIX" != "$old_prefix/openappsec" ]] || APPSEC_PREFIX="$PREFIX/openappsec"
+  native_ask OPENSSL_PREFIX "OpenSSL-Installationsordner"
+  native_ask LUAJIT_PREFIX "LuaJIT-Installationsordner"
+  native_ask MODSECURITY_PREFIX "ModSecurity-Installationsordner"
+  native_ask APPSEC_PREFIX "open-appsec-Installationsordner"
+  native_ask WORKDIR "Beschreibbarer Build-Ordner"
+  [[ "$CI_DIR" != "$old_workdir/ci" ]] || CI_DIR="$WORKDIR/ci"
+  native_ask CC "C-Compiler"; native_ask CXX "C++-Compiler"; native_ask JOBS "Parallele Build-Prozesse"
+  printf 'FIPS aktiviert Provider-Prüfungen; ein eigener OpenSSL-4.1-Build ist damit nicht zertifiziert.\n' >&2
+  local feature
+  for feature in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC VTS STS CET; do
+    native_ask_bool "ENABLE_$feature" "$feature aktivieren"
+  done
+  native_ask_bool ENABLE_OPENRESTY_PATCHES "Festgelegte OpenResty-Patches anwenden (Abbruch bei Fehlern)"
 }
 
 verify_checksum() {
-  local label="$1"
-  local target_file="$2"
-  local sha_file="$3"
-  local workdir="$4"
-
-  if [[ ! -f "$sha_file" ]]; then
-    echo "::warning::SHA256-Datei fehlt, Skip: $sha_file"
-    return 0
-  fi
-
-  local first_line
-  first_line="$(grep -m 1 -E '\S' "$sha_file" || true)"
-
-  if [[ -z "$first_line" ]]; then
-    echo "::warning::SHA256-Datei leer, Skip: $sha_file"
-    return 0
-  fi
-
-  echo "==> Prüfe SHA256 von $label"
-  if [[ "$first_line" =~ ^[0-9a-fA-F]{64}[[:space:]]+ ]]; then
-    pushd "$workdir" >/dev/null
-    if ! sha256sum -c "$sha_file"; then
-      popd >/dev/null
-      echo "::error::SHA256 mismatch für $label" >&2
-      exit 1
-    fi
-    popd >/dev/null
-    echo "==> SHA256 OK"
-    return 0
-  fi
-
-  if [[ "$first_line" =~ ^[0-9a-fA-F]{64}$ ]]; then
-    local expected actual
-    expected="$first_line"
-    actual="$(sha256sum "$target_file" | awk '{print $1}')"
-    if [[ "$expected" != "$actual" ]]; then
-      echo "::error::SHA256 mismatch für $label" >&2
-      exit 1
-    fi
-    echo "==> SHA256 OK"
-    return 0
-  fi
-
-  echo "::error::SHA256-Datei hat unbekanntes Format: $sha_file" >&2
-  exit 1
-}
-
-verify_patches_conf_sha() {
-  local file="$1"
-
-  verify_checksum "nginx-patches.conf" "$file" "$PATCHES_CONF_SHA256_FILE" "$REPO_ROOT"
-}
-
-resolve_deps_file() {
-  local local_file="$1"
-  local remote_url="$2"
-  local work_name="$3"
-  local out_var="$4"
-  local token=""
-
-  if [[ -f "$local_file" && "${REMOTE_DEPS:-0}" != "1" ]]; then
-    printf -v "$out_var" "%s" "$local_file"
-    return 0
-  fi
-
-  if [[ "${REMOTE_DEPS:-0}" == "1" || ! -f "$local_file" ]]; then
-    ensure_token_if_needed
-    token="$(get_token)"
-
-    local target_dir="$WORKDIR/.deps"
-    local target_file="$target_dir/$work_name"
-    mkdir -p "$target_dir"
-
-    echo "==> Lade $work_name von URL: $remote_url"
-    http_get "$remote_url" "$target_file" "$token"
-
-    printf -v "$out_var" "%s" "$target_file"
-    return 0
-  fi
+  local label="$1" target="$2" checksum_file="$3" expected actual
+  local -a lines=()
+  [[ -f "$target" && -s "$checksum_file" ]] || die "$label: target or mandatory SHA256 file missing"
+  mapfile -t lines < <(sed '/^[[:space:]]*$/d' "$checksum_file")
+  (( ${#lines[@]} == 1 )) || die "$label: checksum file must contain exactly one digest"
+  [[ "${lines[0]}" =~ ^([a-fA-F0-9]{64})([[:space:]].*)?$ ]] ||
+    die "$label: invalid SHA256 format"
+  expected="${BASH_REMATCH[1],,}"
+  actual="$(sha256sum -- "$target")"; actual="${actual%% *}"
+  # Hash the consumed target, never the filename embedded in a .sha256.
+  [[ "$actual" == "$expected" ]] || die "$label: SHA256 mismatch for $target"
 }
 
 ensure_deps_lock() {
-  local use_remote="false"
-  local deps_lock_source="local"
-  local deps_lock_sha_file="$DEPS_LOCK_SHA256_FILE"
-
-  if [[ "${REMOTE_DEPS:-0}" == "1" || ! -f "$DEPS_LOCK_FILE" ]]; then
-    use_remote="true"
-    deps_lock_source="remote"
-  fi
-
-  echo "==> deps.lock Quelle: $deps_lock_source"
-
-  if [[ "$use_remote" == "true" ]]; then
-    ensure_token_if_needed
-    local token
-    token="$(get_token)"
-
-    local target_dir="$WORKDIR/.deps"
-    local target_file="$target_dir/deps.lock"
-    local target_sha="$target_dir/deps.lock.sha256"
-    mkdir -p "$target_dir"
-
-    echo "==> deps.lock URL: $DEPS_LOCK_URL"
-    http_get "$DEPS_LOCK_URL" "$target_file" "$token"
-
-    echo "==> Versuche deps.lock.sha256 zu laden: $DEPS_LOCK_SHA256_URL"
-    if http_get_optional "$DEPS_LOCK_SHA256_URL" "$target_sha" "$token"; then
-      deps_lock_sha_file="$target_sha"
-      echo "==> Verwende remote SHA256-Datei: $deps_lock_sha_file"
-    else
-      echo "::warning::Remote SHA256 nicht verfügbar, Skip verification (${DEPS_LOCK_SHA256_URL})"
-      deps_lock_sha_file="$target_sha"
-    fi
-
-    DEPS_LOCK="$target_file"
-  else
-    echo "==> deps.lock Pfad: $DEPS_LOCK_FILE"
-    DEPS_LOCK="$DEPS_LOCK_FILE"
-  fi
-
-  if [[ ! -f "$DEPS_LOCK" ]]; then
-    echo "❌ deps.lock nicht gefunden: $DEPS_LOCK" >&2
-    exit 1
-  fi
-
-  echo "==> deps.lock SHA256-Datei: $deps_lock_sha_file"
-  verify_checksum "deps.lock" "$DEPS_LOCK" "$deps_lock_sha_file" "$REPO_ROOT"
+  verify_checksum deps.lock "$DEPS_LOCK_FILE" "$DEPS_LOCK_SHA256_FILE"
+  awk -F '\t' '
+    /^#/ || /^[[:space:]]*$/ { next }
+    $1!="git" || $4!="commit" || length($5)!=40 || $5 !~ /^[0-9a-fA-F]+$/ ||
+    $2 !~ /^[A-Za-z0-9_.-]+$/ || $3 !~ /^https:\/\/github.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\.git)?$/ { exit 1 }
+    seen[$2]++ { exit 1 }
+  ' "$DEPS_LOCK_FILE" || die "Invalid or duplicate entry in deps.lock"
 }
-
-ensure_patches_conf() {
-  resolve_deps_file "$PATCHES_CONF_FILE" "$PATCHES_CONF_URL" "nginx-patches.conf" PATCHES_CONF
-
-  if [[ ! -f "$PATCHES_CONF" ]]; then
-    echo "⚠️ nginx-patches.conf nicht gefunden: $PATCHES_CONF" >&2
-    return 0
-  fi
-
-  verify_patches_conf_sha "$PATCHES_CONF"
-}
-
 deps_get() {
-  local name="$1" field="$2"
-
-  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
-    echo ""
-    return 0
+  local field=5
+  [[ "$2" == url ]] && field=3
+  awk -F '\t' -v name="$1" -v field="$field" '$1=="git" && $2==name {print $field}' "$DEPS_LOCK_FILE"
+}
+clone_pinned() {
+  local name="$1" dest="$2" url sha head
+  url="$(deps_get "$name" url)"; sha="$(deps_get "$name" sha)"
+  [[ -n "$url" && "$sha" =~ ^[a-fA-F0-9]{40}$ ]] || die "Missing pinned dependency: $name"
+  if [[ -e "$dest" ]]; then
+    [[ -d "$dest/.git" ]] || die "Existing non-repository directory: $dest"
+    head="$(git -C "$dest" rev-parse HEAD)"
+    [[ "$head" == "$sha" ]] || die "$name has another revision; select a fresh WORKDIR"
+    git -C "$dest" diff --quiet && git -C "$dest" diff --cached --quiet ||
+      die "$name contains source changes; use its individual build step or a fresh WORKDIR"
+    [[ "$(git -C "$dest" remote get-url origin)" == "$url" ]] || die "Unexpected origin for $name"
+    log "Reuse pinned, unmodified $name $sha"
+    return
   fi
-
-  if [[ "$field" == "url" ]]; then
-    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $3; exit}' "$DEPS_LOCK"
-  else
-    awk -F'\t' -v n="$name" '$1=="git" && $2==n {print $5; exit}' "$DEPS_LOCK"
-  fi
+  mkdir -p "$(dirname "$dest")"
+  git init -q "$dest"; git -C "$dest" remote add origin "$url"
+  git -C "$dest" fetch --depth=1 origin "$sha"
+  git -C "$dest" checkout --detach -q "$sha"
+  [[ "$(git -C "$dest" rev-parse HEAD)" == "$sha" ]] || die "Wrong revision: $name"
+  git -C "$dest" -c protocol.file.allow=never submodule update --init --recursive --depth=1
 }
 
-load_patch_keys_from_config() {
-  ensure_patches_conf
-
-  local cfg="$PATCHES_CONF"
-  PATCH_KEYS=""
-
-  echo "==> Lade Patch-Keys aus Config: $cfg"
-
-  if [[ ! -f "$cfg" ]]; then
-    echo "⚠️ Patch-Config nicht gefunden: $cfg – es werden keine Nginx-Patches aus Config angewendet"
-    return 0
-  fi
-
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%"${line##*[![:space:]]}"}"
-
-    [[ -z "$line" ]] && continue
-    [[ "${line:0:1}" == "#" ]] && continue
-
-    if [[ -z "$PATCH_KEYS" ]]; then
-      PATCH_KEYS="$line"
-    else
-      PATCH_KEYS+=" $line"
+assert_root_owned_path() {
+  local path="$1" mode uid
+  while [[ "$path" != / ]]; do
+    [[ ! -L "$path" ]] || die "Installation path contains symlink: $path"
+    if [[ -e "$path" ]]; then
+      uid="$(stat -c %u "$path")"; mode="$(stat -c %a "$path")"
+      [[ "$uid" == 0 ]] && (( (8#$mode & 8#022) == 0 )) ||
+        die "Installed code needs root-owned, non-writable ancestors: $path"
     fi
-  done < "$cfg"
-
-  echo "==> Patch-Keys aus Config: ${PATCH_KEYS:-<keine>}"
-}
-
-step_rust() {
-  CURRENT_STEP="Rust"
-  echo "==> [Rust] Starte Rust-Initialisierung (User: $(whoami))"
-
-  export PATH="$HOME/.cargo/bin:$PATH"
-
-  if command -v rustup >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
-    echo "==> [Rust] rustup & cargo bereits vorhanden"
-  else
-    echo "==> [Rust] rustup/cargo fehlen – versuche Installation per apt"
-
-    if command -v apt-get >/dev/null 2>&1; then
-      sudo apt-get update -y
-      sudo apt-get install -y rustc cargo || true
-      sudo apt-get install -y rustup || true
-    fi
-
-    export PATH="$HOME/.cargo/bin:$PATH"
-
-    if ! command -v rustup >/dev/null 2>&1; then
-      echo "==> [Rust] rustup nicht via apt verfügbar – nutze rustup-init"
-      local rustup_init
-      rustup_init="$WORKDIR/rustup-init"
-
-      if command -v curl >/dev/null 2>&1; then
-        curl --proto '=https' --proto-redir '=https' -fsSL -o "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
-      elif command -v wget >/dev/null 2>&1; then
-        wget --max-redirect=0 -q -O "$rustup_init" "https://static.rust-lang.org/rustup/dist/$(uname -m)-unknown-linux-gnu/rustup-init"
-      else
-        echo "❌ Weder curl noch wget verfügbar (rustup-init Download unmöglich)" >&2
-        exit 1
-      fi
-
-      chmod +x "$rustup_init"
-      "$rustup_init" -y --default-toolchain "$RUST_TOOLCHAIN"
-      export PATH="$HOME/.cargo/bin:$PATH"
-    fi
-
-    if command -v rustup >/dev/null 2>&1 && ! command -v cargo >/dev/null 2>&1; then
-      echo "==> [Rust] cargo fehlt trotz rustup – installiere Toolchain"
-      rustup toolchain install "$RUST_TOOLCHAIN"
-      rustup default "$RUST_TOOLCHAIN"
-      export PATH="$HOME/.cargo/bin:$PATH"
-    fi
-  fi
-
-  if command -v rustup >/dev/null 2>&1; then
-    echo "==> [Rust] Stelle Toolchain '$RUST_TOOLCHAIN' sicher"
-    rustup toolchain install "$RUST_TOOLCHAIN" || true
-    rustup default "$RUST_TOOLCHAIN" || true
-  fi
-
-  echo "==> [Rust] Versionen:"
-  rustc --version || true
-  cargo --version || true
-  rustup --version || true
-
-  echo "✅ [Rust] Rust Setup abgeschlossen"
-}
-
-require_rust() {
-  echo "$BUILD_LOG_SEPARATOR"
-  echo "==> [Rust-Check][DEBUG] Prüfe Rust-Umgebung (User)"
-  echo "$BUILD_LOG_SEPARATOR"
-
-  export PATH="$HOME/.cargo/bin:$PATH"
-
-  echo "==> [Rust-Check][DEBUG] Benutzer:"
-  whoami
-
-  echo
-  echo "==> [Rust-Check][DEBUG] PATH (User):"
-  echo "$PATH"
-
-  echo
-  echo "==> [Rust-Check][DEBUG] which cargo (User):"
-  which cargo || echo "!! cargo NICHT im PATH (User)"
-
-  echo
-  echo "==> [Rust-Check][DEBUG] which rustup (User):"
-  which rustup || echo "!! rustup NICHT im PATH (User)"
-
-  echo
-  echo "==> [Rust-Check][DEBUG] Aktive Toolchain (User):"
-  rustup show active-toolchain || echo "!! Kein aktiver Toolchain (User)"
-
-  echo
-  echo "==> [Rust-Check][DEBUG] cargo --version (User):"
-  cargo --version || echo "!! cargo nicht lauffähig (User)"
-
-  if ! command -v cargo >/dev/null 2>&1 || ! rustup show active-toolchain >/dev/null 2>&1; then
-    echo
-    echo "⚠️ [Rust-Check] Rust unvollständig – starte step_rust"
-    step_rust
-    export PATH="$HOME/.cargo/bin:$PATH"
-  fi
-
-  echo
-  echo "✅ [Rust-Check] Rust OK für User"
-  echo "$BUILD_LOG_SEPARATOR"
-}
-
-step_luajit() {
-  CURRENT_STEP="LuaJIT2"
-  echo "==> LuaJIT2 bauen (deps.lock, außerhalb nginx)"
-
-  local name="luajit2"
-  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  local src_dir="$src_base/$name"
-
-  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
-    echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
-    exit 1
-  fi
-
-  local url sha
-  url="$(deps_get "$name" url)"
-  sha="$(deps_get "$name" sha)"
-
-  if [[ -z "$url" || -z "$sha" ]]; then
-    echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
-    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$name' sein)." >&2
-    exit 1
-  fi
-
-  mkdir -p "$src_base"
-  rm -rf "$src_dir"
-
-  echo "==> Clone $name ($url) nach $src_dir"
-  git clone --recurse-submodules "$url" "$src_dir"
-
-  echo "==> Pin $name auf Commit $sha"
-  git -C "$src_dir" fetch --quiet origin "$sha" || true
-  git -C "$src_dir" checkout -q "$sha"
-  git -C "$src_dir" submodule update --init --recursive
-
-  cd "$src_dir"
-  make PREFIX=/nginx_custom/luajit
-  make install PREFIX=/nginx_custom/luajit
-
-  export LUAJIT_LIB=/nginx_custom/luajit/lib
-  export LUAJIT_INC=/nginx_custom/luajit/include/luajit-2.1
-
-  echo "==> LuaJIT2 installiert: LUAJIT_LIB=$LUAJIT_LIB, LUAJIT_INC=$LUAJIT_INC"
-}
-
-step_modsecurity() {
-  CURRENT_STEP="ModSecurity"
-  echo "==> ModSecurity (libmodsecurity) bauen (deps.lock, außerhalb nginx)"
-
-  local name="ModSecurity"
-  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  local src_dir="$src_base/$name"
-  local prefix_modsec="/usr/local/modsecurity"
-
-  if [[ ! -f "${DEPS_LOCK:-}" ]]; then
-    echo "❌ deps.lock nicht gefunden: ${DEPS_LOCK:-<leer>}" >&2
-    exit 1
-  fi
-
-  local url sha
-  url="$(deps_get "$name" url)"
-  sha="$(deps_get "$name" sha)"
-
-  if [[ -z "$url" || -z "$sha" ]]; then
-    echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
-    echo "   Bitte in .deps/deps.lock hinzufügen (name muss genau '$name' sein)." >&2
-    exit 1
-  fi
-
-  mkdir -p "$src_base"
-  rm -rf "$src_dir"
-
-  echo "==> Clone $name ($url) nach $src_dir"
-  git clone --recurse-submodules "$url" "$src_dir"
-
-  echo "==> Pin $name auf Commit $sha"
-  git -C "$src_dir" fetch --quiet origin "$sha" || true
-  git -C "$src_dir" checkout -q "$sha"
-  git -C "$src_dir" submodule update --init --recursive
-
-  cd "$src_dir"
-
-  echo "==> Build vorbereiten (build.sh)"
-  sh build.sh
-
-  if [[ "${ENABLE_MODSECURITY_HARDENING}" == "1" ]]; then
-    export CC="${CC:-clang}"
-    export CXX="${CXX:-clang++}"
-    export CFLAGS="$MODSECURITY_CC_OPT"
-    export CXXFLAGS="$MODSECURITY_CXX_OPT"
-    export LDFLAGS="$MODSECURITY_LD_OPT"
-    echo "==> [ModSecurity] CC=$CC"
-    echo "==> [ModSecurity] CXX=$CXX"
-    echo "==> [ModSecurity] CFLAGS=$CFLAGS"
-    echo "==> [ModSecurity] CXXFLAGS=$CXXFLAGS"
-    echo "==> [ModSecurity] LDFLAGS=$LDFLAGS"
-  else
-    echo "==> [ModSecurity] hardening disabled"
-  fi
-
-  echo "==> Konfigurieren (Prefix: $prefix_modsec)"
-  ./configure \
-    --enable-debug-logs \
-    --with-pcre2 \
-    --with-lmdb \
-    --with-libxml \
-    --with-lua \
-    --with-curl=/usr/bin/curl-config \
-    --with-yajl \
-    --prefix="$prefix_modsec"
-
-  make -j"$(nproc)"
-  sudo make install
-
-  export LIB_MODSECURITY="$prefix_modsec"
-  export LD_LIBRARY_PATH="$LIB_MODSECURITY/lib:${LD_LIBRARY_PATH:-}"
-
-  echo "==> ModSecurity installiert: LIB_MODSECURITY=$LIB_MODSECURITY"
-}
-
-step_openresty_patches() {
-  CURRENT_STEP="Patches"
-  cd "$WORKDIR"
-
-  local src_base="${DEPS_SRC_DIR:-$WORKDIR/deps-src}"
-  mkdir -p "$src_base"
-
-  echo "==> Verwende PATCH_DIR: $PATCH_DIR"
-  mkdir -p "$PATCH_DIR"
-
-  clone_pinned_or_fallback() {
-    local name="$1" url_fallback="$2" dest="$3"
-    local url sha
-    url="$(deps_get "$name" url)"
-    sha="$(deps_get "$name" sha)"
-
-    rm -rf "$dest"
-
-    if [[ -n "$url" && -n "$sha" ]]; then
-      echo "==> Clone $name (pinned aus deps.lock) -> $dest"
-      git clone --recurse-submodules "$url" "$dest"
-      git -C "$dest" fetch --quiet origin "$sha" || true
-      git -C "$dest" checkout -q "$sha"
-      git -C "$dest" submodule update --init --recursive
-      log_repo_head "$name" "$dest" "deps.lock" "$url" "$sha"
-    else
-      echo "==> Clone $name (fallback URL) -> $dest"
-      git clone --recurse-submodules "$url_fallback" "$dest"
-      log_repo_head "$name" "$dest" "fallback URL" "$url_fallback"
-    fi
-  }
-
-  if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
-    echo "==> OpenResty patches enabled"
-    echo "==> Clone OpenResty und ermittle Patch-Verzeichnis"
-    clone_pinned_or_fallback "openresty" "https://github.com/openresty/openresty.git" "$src_base/openresty"
-
-    local or_patch_base="$src_base/openresty/patches/nginx"
-    local or_patch_dir=""
-    local or_patch_version=""
-    local or_patch_match_mode=""
-  else
-    echo "==> OpenResty patches disabled"
-  fi
-
-  if [[ "$ENABLE_TLS_DYN_SIZE" == "1" ]]; then
-    echo "==> TLS dynamic records enabled"
-    echo "==> Clone ngx_http_tls_dyn_size (Ziel bleibt $WORKDIR/ngx_http_tls_dyn_size)"
-    clone_pinned_or_fallback "ngx_http_tls_dyn_size" "https://github.com/nginx-modules/ngx_http_tls_dyn_size.git" "$WORKDIR/ngx_http_tls_dyn_size"
-  else
-    echo "==> TLS dynamic records disabled"
-  fi
-
-  echo "==> Clone nginx (Ziel bleibt $WORKDIR/nginx)"
-  clone_pinned_or_fallback "nginx" "https://github.com/nginx/nginx.git" "$WORKDIR/nginx"
-
-  if [[ "$ENABLE_OPENRESTY_PATCHES" == "1" ]]; then
-    local nginx_source_version=""
-    nginx_source_version="$(extract_nginx_source_version "$WORKDIR/nginx")"
-
-    if ! select_openresty_nginx_patch_dir "$or_patch_base" "$nginx_source_version"; then
-      exit 1
-    fi
-
-    echo "==> Nginx source version: $nginx_source_version"
-    echo "==> OpenResty nginx patch version: $or_patch_version"
-    echo "==> Patch version match mode: $or_patch_match_mode"
-    echo "==> OpenResty nginx patch dir: $or_patch_dir"
-
-    if [[ "$or_patch_match_mode" == "major.minor" ]]; then
-      echo "==> OpenResty nginx patch fallback: using highest $or_patch_version patch from same major+minor series for Nginx $nginx_source_version"
-    elif [[ "$or_patch_match_mode" == "major" ]]; then
-      echo "⚠️ OpenResty nginx patch fallback: using highest $or_patch_version patch from same major series for Nginx $nginx_source_version; this may not exactly match the Nginx source version"
-    fi
-
-    echo "==> Kopiere OpenResty nginx patches: $or_patch_dir -> $PATCH_DIR"
-    cp -a "$or_patch_dir"/. "$PATCH_DIR/"
-  fi
-}
-
-step_modules_deps() {
-  CURRENT_STEP="Module"
-  echo "==> Module & Dependencies clonen (deps.lock)"
-  cd "$WORKDIR/nginx"
-
-  mkdir -p objs/lib
-  cd objs/lib
-
-  clone_pinned() {
-    local name="$1"
-    local dest="${2:-$name}"
-
-    local url sha
-    url="$(deps_get "$name" url)"
-    sha="$(deps_get "$name" sha)"
-
-    if [[ -z "$url" || -z "$sha" ]]; then
-      echo "❌ Kein deps.lock Eintrag für '$name' gefunden." >&2
-      exit 1
-    fi
-
-    rm -rf "$dest"
-    echo "==> Clone $name ($url) -> $dest"
-    git clone --recurse-submodules "$url" "$dest"
-    echo "==> Pin $name auf Commit $sha"
-    git -C "$dest" fetch --quiet origin "$sha" || true
-    git -C "$dest" checkout -q "$sha"
-    git -C "$dest" submodule update --init --recursive
-  }
-
-  clone_pinned "nginx-otel"                      "nginx-otel"
-  clone_pinned "openssl"                         "openssl"
-  clone_pinned "njs"                             "njs"
-  clone_pinned "ngx_brotli"                      "ngx_brotli"
-  clone_pinned "ngx-fancyindex"                  "ngx-fancyindex"
-  clone_pinned "headers-more-nginx-module"       "headers-more-nginx-module"
-  clone_pinned "ngx_devel_kit"                   "ngx_devel_kit"
-  clone_pinned "lua-nginx-module"                "lua-nginx-module"
-  clone_pinned "ModSecurity-nginx"               "ModSecurity-nginx"
-  clone_pinned "lua-resty-core"                  "lua-resty-core"
-  clone_pinned "xss-nginx-module"                "xss-nginx-module"
-  clone_pinned "lua-resty-lrucache"              "lua-resty-lrucache"
-  clone_pinned "ngx_http_geoip2_module"          "ngx_http_geoip2_module"
-  clone_pinned "nginx-rtmp-module"               "nginx-rtmp-module"
-  clone_pinned "nginx-ntlm-module"               "nginx-ntlm-module"
-  clone_pinned "nginx-module-vts"                "nginx-module-vts"
-  clone_pinned "nginx-fips-check-module"         "nginx-fips-check-module"
-  clone_pinned "stream-lua-nginx-module"         "stream-lua-nginx-module"
-  clone_pinned "nginx-module-sts"                "nginx-module-sts"
-  clone_pinned "nginx-module-stream-sts"         "nginx-module-stream-sts"
-  clone_pinned "ngx_waf"                         "ngx_waf"
-  clone_pinned "zstd-nginx-module"               "zstd-nginx-module"
-  clone_pinned "ngx_unbrotli"                    "ngx_unbrotli"
-  clone_pinned "nginx-auth-ldap"                 "nginx-auth-ldap"
-  clone_pinned "nginx-acme"                      "nginx-acme"
-  clone_pinned "lua-resty-websocket"             "lua-resty-websocket"
-  clone_pinned "lua-cjson"                       "lua-cjson"
-  clone_pinned "lua-resty-string"                "lua-resty-string"
-  clone_pinned "lua-resty-openidc"               "lua-resty-openidc"
-  clone_pinned "ngx_http_unzstd_filter_module"    "ngx_http_unzstd_filter_module"
-     
-  clone_pinned "pcre2" "pcre2-src"
-  echo "==> Stelle PCRE2 unter ./pcre bereit (Source-Layout wie bisher)"
-  rm -rf pcre
-  mkdir -p pcre
-  cp -a pcre2-src/. pcre/
-
-  echo "==> Hole zlib Tarball"
-  rm -f zlib-1.3.2.tar.gz
-
-  ZLIB_URL="https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
-  local zlib_sha256="${ZLIB_SHA256:-bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16}"
-
-  http_get "$ZLIB_URL" zlib-1.3.2.tar.gz || {
-    echo "❌ zlib Download fehlgeschlagen" >&2
-    exit 1
-  }
-
-  echo "==> Prüfe ZLIB_SHA256"
-  printf '%s  %s\n' "$zlib_sha256" zlib-1.3.2.tar.gz | sha256sum -c -
-
-  log_tarball "zlib" "https://zlib.net" "1.3.2"
-  echo "==> Entpacke zlib"
-
-  if [[ ! -f zlib-1.3.2.tar.gz ]]; then
-    echo "❌ zlib-1.3.2.tar.gz nicht gefunden – Abbruch" >&2
-    exit 1
-  fi
-
-  if ! tar -tzf zlib-1.3.2.tar.gz >/dev/null; then
-    echo "❌ zlib-1.3.2.tar.gz ist beschädigt oder kein gültiges gzip-Archiv" >&2
-    exit 1
-  fi
-
-  rm -rf zlib
-  mkdir -p zlib
-  tar --strip-components=1 -xzf zlib-1.3.2.tar.gz -C zlib
-
-  if [[ ! -f zlib/configure ]]; then
-    echo "❌ zlib Entpacken fehlgeschlagen (configure nicht gefunden)" >&2
-    exit 1
-  fi
-
-  echo "✅ zlib erfolgreich entpackt nach: $(pwd)/zlib"
-
-  cd "$WORKDIR/nginx"
-}
-
-step_apply_patches() {
-  CURRENT_STEP="Patches_nginx"
-  cd "$WORKDIR/nginx"
-
-  echo "==> Wende Nginx-Patches an (Config-gesteuert, best effort)"
-  echo "   PATCH_DIR    : $PATCH_DIR"
-  echo "   PATCHES_CONF : ${PATCHES_CONF:-}" 
-
-  if [[ "$ENABLE_TLS_DYN_SIZE" == "1" ]]; then
-    echo "==> TLS dynamic records enabled"
-    local tls_patch=""
-    tls_patch="$(find "$WORKDIR/ngx_http_tls_dyn_size" -type f -name 'nginx__dynamic_tls_records_*.patch' | sort -V | tail -n 1 || true)"
-
-    if [[ -n "$tls_patch" && -f "$tls_patch" ]]; then
-      echo "==> Verwende TLS Patch: $(basename "$tls_patch")"
-      log_patch_file "$tls_patch" "$WORKDIR/nginx" "optional"
-      if patch_has_x509_openssl_risk "$tls_patch"; then
-        echo "⚠️ Optionaler TLS Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$tls_patch")"
-      elif apply_patch "$tls_patch" optional; then
-        git -C "$WORKDIR/nginx" status --short || true
-        git -C "$WORKDIR/nginx" diff --stat || true
-      else
-        echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$tls_patch")"
-      fi
-    else
-      echo "==> No TLS dynamic records patch found"
-    fi
-  else
-    echo "==> TLS dynamic records disabled"
-  fi
-
-  if [[ "$ENABLE_OPENRESTY_PATCHES" != "1" ]]; then
-    echo "==> OpenResty patch keys disabled"
-    return 0
-  fi
-  echo "==> OpenResty patches enabled"
-
-  if [[ ! -d "$PATCH_DIR" ]]; then
-    echo "⚠️ Patch-Verzeichnis existiert nicht: $PATCH_DIR – keine weiteren Patches"
-    return 0
-  fi
-
-  if [[ -z "${PATCH_KEYS:-}" ]]; then
-    load_patch_keys_from_config
-  else
-    echo "==> PATCH_KEYS ist bereits per ENV gesetzt: $PATCH_KEYS"
-  fi
-
-  if [[ -z "${PATCH_KEYS:-}" ]]; then
-    echo "⚠️ Keine Patch-Keys definiert – es werden keine Nginx-Patches aus Config angewendet"
-    return 0
-  fi
-
-  local failed=()
-
-  for key in $PATCH_KEYS; do
-    echo "==> Suche Patch für Key: $key"
-
-    mapfile -t candidates < <(
-      find "$PATCH_DIR" -maxdepth 1 -type f -name "nginx-*-${key}.patch" 2>/dev/null | sort -V
-    )
-
-    if ((${#candidates[@]} == 0)); then
-      echo "⚠️ Kein Patch für Key '$key' gefunden (Pattern: nginx-*-${key}.patch)"
-      failed+=("$key (not found)")
-      continue
-    fi
-
-    local chosen="${candidates[-1]}"
-    echo "==> Wähle Patch: $(basename "$chosen")"
-    log_patch_file "$chosen" "$WORKDIR/nginx" "optional"
-
-    if patch_has_x509_openssl_risk "$chosen"; then
-      echo "⚠️ Optionaler Patch übersprungen (OpenSSL/X509 risk markers): $(basename "$chosen")"
-      failed+=("$key (skipped x509/openssl risk)")
-      continue
-    fi
-
-    if ! apply_patch "$chosen" optional; then
-      echo "⚠️ Optionaler Patch fehlgeschlagen, Build läuft weiter: $(basename "$chosen")"
-      failed+=("$key (apply failed)")
-      continue
-    fi
-
-    git -C "$WORKDIR/nginx" status --short || true
-    git -C "$WORKDIR/nginx" diff --stat || true
+    path="$(dirname "$path")"
   done
+}
+install_stage() {
+  local stage="$1" prefix source_path relative target
+  [[ "$stage/" == "$WORKDIR/"* ]] || die "Staging directory is outside WORKDIR"
+  # Only allowed private prefixes, never stage /usr. Most prefixes nest in PREFIX.
+  local -a installed=()
+  for prefix in "$PREFIX" "$OPENSSL_PREFIX" "$LUAJIT_PREFIX" "$MODSECURITY_PREFIX" "$APPSEC_PREFIX"; do
+    local covered=0 previous
+    for previous in "${installed[@]}"; do
+      [[ "$prefix/" != "$previous/"* ]] || covered=1
+    done
+    (( covered == 0 )) || continue
+    source_path="$stage$prefix"
+    [[ -d "$source_path" ]] || continue
+    assert_root_owned_path "$prefix"
+    as_root install -d -m 0755 -o root -g root "$prefix"
+    while IFS= read -r -d '' relative; do
+      relative="${relative#"$source_path/"}"; target="$prefix/$relative"
+      if [[ "$prefix" == "$PREFIX" && ( "$relative" == conf/* || "$relative" == html/* ) && -e "$target" ]]; then
+        assert_root_owned_path "$target"
+        continue
+      fi
+      if [[ -d "$source_path/$relative" && ! -L "$source_path/$relative" ]]; then
+        assert_root_owned_path "$target"
+        as_root install -d -m 0755 -o root -g root "$target"
+      else
+        assert_root_owned_path "$(dirname "$target")"
+        if [[ -L "$target" && ! -L "$source_path/$relative" ]]; then
+          die "Review existing destination symlink: $target"
+        fi
+        as_root cp --remove-destination -P --no-preserve=ownership -- "$source_path/$relative" "$target"
+        [[ -L "$source_path/$relative" ]] || as_root chmod go-w "$target"
+      fi
+    done < <(find "$source_path" -mindepth 1 -print0)
+    installed+=("$prefix")
+  done
+}
+new_stage() { mkdir -p "$WORKDIR/stage"; mktemp -d "$WORKDIR/stage/$1.XXXXXX"; }
 
-  if ((${#failed[@]} > 0)); then
-    echo "⚠️ Einige Patches konnten nicht angewendet werden:"
-    printf '   - %s\n' "${failed[@]}"
-  else
-    echo "✅ Alle aus Config gewünschten Patches wurden erfolgreich angewendet"
+probe_flag() {
+  local language="$1" flag="$2" compiler="$CC" temp result=0
+  [[ "$language" == c++ ]] && compiler="$CXX"
+  temp="$(mktemp -d "$WORKDIR/flag-probe.XXXXXX")"
+  printf 'int main(void) { return 0; }\n' > "$temp/test.c"
+  "$compiler" -x "$language" -Werror "$flag" "$temp/test.c" -o "$temp/test" >/dev/null 2>&1 || result=$?
+  rm -rf -- "$temp"; return "$result"
+}
+setup_hardening_flags() {
+  command -v "$CC" >/dev/null && command -v "$CXX" >/dev/null || die "Install the selected compiler first (deps command)"
+  local flag
+  HARDEN_CC_FLAGS="-O2 -g -march=x86-64 -mtune=generic -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -fno-plt -ffunction-sections -fdata-sections"
+  for flag in -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3; do
+    probe_flag c "$flag" && probe_flag c++ "$flag" || die "Compiler rejects required flag $flag"
+  done
+  for flag in -ftrivial-auto-var-init=zero -fstrict-flex-arrays=3; do
+    if probe_flag c "$flag" && probe_flag c++ "$flag"; then HARDEN_CC_FLAGS+=" $flag"
+    else log "Optional compiler flag unavailable: $flag"; fi
+  done
+  if [[ "$ENABLE_CET" == 1 ]]; then
+    probe_flag c -fcf-protection=full && probe_flag c++ -fcf-protection=full ||
+      die "Compiler rejects requested CET flag"
+    HARDEN_CC_FLAGS+=" -fcf-protection=full"
   fi
+  HARDEN_LD_FLAGS="-Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed"
+  if [[ "$ENABLE_LTO" == 1 ]]; then
+    probe_flag c -flto && probe_flag c++ -flto || die "Requested LTO compiler/linker probe failed"
+    HARDEN_CC_FLAGS+=" -flto"; HARDEN_LD_FLAGS+=" -flto"
+  fi
+  LIB_CC_FLAGS="$HARDEN_CC_FLAGS -fPIC"
+  export HARDEN_CC_FLAGS HARDEN_LD_FLAGS LIB_CC_FLAGS
+  printf 'CC=%s\nCXX=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$CC" "$CXX" "$LIB_CC_FLAGS" "$HARDEN_LD_FLAGS" > "$CI_DIR/hardening-flags.txt"
+}
+check_build_profile() {
+  local key digest candidate existing
+  if [[ ! -f "$WORKDIR/build-profile.sha256" ]]; then
+    existing="$(find "$WORKDIR" -type d -name .git -prune -o -type f \
+      \( -name '*.o' -o -name '*.a' -o -name '*.so' -o -name '*.so.*' -o -path '*/objs/nginx' \) -print -quit)"
+    [[ -z "$existing" ]] || die "Unstamped native artifacts exist ($existing); use a fresh WORKDIR"
+  fi
+  candidate="$(mktemp "$WORKDIR/profile.XXXXXX")"
+  {
+    for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX \
+      CC CXX HARDEN_CC_FLAGS HARDEN_LD_FLAGS RUST_TOOLCHAIN NGINX_USER NGINX_GROUP \
+      ENABLE_FIPS ENABLE_HTTP3 ENABLE_BROTLI ENABLE_ZSTD ENABLE_GEOIP2 ENABLE_ACME \
+      ENABLE_HTTP_LUA ENABLE_MODSECURITY ENABLE_OPENAPPSEC ENABLE_VTS ENABLE_STS \
+      ENABLE_OPENRESTY_PATCHES ENABLE_TLS_DYN_SIZE TLS_DYN_PATCH; do
+      printf '%s=%s\n' "$key" "${!key}"
+    done
+    "$CC" --version
+    "$CXX" --version
+    sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh"
+  } > "$candidate"
+  digest="$(sha256sum "$candidate")"; digest="${digest%% *}"
+  if [[ -f "$WORKDIR/build-profile.sha256" && "$(cat "$WORKDIR/build-profile.sha256")" != "$digest" ]]; then
+    rm -f "$candidate"
+    die "Build inputs/flags changed; use a fresh WORKDIR so cached objects cannot bypass new hardening"
+  fi
+  mv "$candidate" "$CI_DIR/build-profile.txt"
+  printf '%s\n' "$digest" > "$WORKDIR/build-profile.sha256"
+}
+build_environment() {
+  export CPPFLAGS=
+  unset CARGO_ENCODED_RUSTFLAGS
+  export LUAJIT_LIB="$LUAJIT_PREFIX/lib" LUAJIT_INC="$LUAJIT_PREFIX/include/luajit-2.1"
+  export LIB_MODSECURITY="$MODSECURITY_PREFIX"
+  export OPENSSL_DIR="$OPENSSL_PREFIX" OPENSSL_LIB_DIR="$OPENSSL_PREFIX/lib"
+  export OPENSSL_INCLUDE_DIR="$OPENSSL_PREFIX/include" OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=0
+  unset X86_64_UNKNOWN_LINUX_GNU_OPENSSL_DIR X86_64_UNKNOWN_LINUX_GNU_OPENSSL_LIB_DIR
+  unset X86_64_UNKNOWN_LINUX_GNU_OPENSSL_INCLUDE_DIR X86_64_UNKNOWN_LINUX_GNU_OPENSSL_STATIC
+  export PKG_CONFIG_PATH="$OPENSSL_PREFIX/lib/pkgconfig:$LUAJIT_PREFIX/lib/pkgconfig:$MODSECURITY_PREFIX/lib/pkgconfig"
+  export CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" LDFLAGS="$HARDEN_LD_FLAGS"
+  export RUSTFLAGS="-C relocation-model=pic -C force-frame-pointers=yes -C overflow-checks=yes"
+  export NGX_RUSTC_OPT=--locked
+  export CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_INCREMENTAL=false
 }
 
-step_configure_nginx() {
-  CURRENT_STEP="configure_nginx"
+step_deps() {
+  # shellcheck source=/etc/os-release
+  source /etc/os-release
+  [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 && "$(uname -m)" == x86_64 ]] ||
+    die "The package installer supports Ubuntu 26.04 x86-64"
+  as_root apt-get update
+  as_root apt-get install -y --no-install-recommends \
+    build-essential clang lld libclang-dev cmake ninja-build git ca-certificates \
+    curl python3 perl pkgconf autoconf automake libtool libtool-bin patch \
+    binutils file rustc cargo zlib1g-dev libpcre2-dev libbrotli-dev libzstd-dev \
+    libmaxminddb-dev libyajl-dev libxml2-dev libcurl4-openssl-dev liblmdb-dev
+}
+step_rust() {
+  [[ "$ENABLE_ACME" == 1 ]] || return 0
+  if [[ "$RUST_TOOLCHAIN" != system ]]; then
+    [[ "$RUST_TOOLCHAIN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+      die "RUST_TOOLCHAIN must be system or an installed exact version"
+    command -v rustup >/dev/null || die "Install the selected Rust toolchain separately"
+    rustup run "$RUST_TOOLCHAIN" rustc --version >/dev/null || die "Requested Rust toolchain is not installed"
+    export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
+    export NGX_CARGO="$(rustup which --toolchain "$RUST_TOOLCHAIN" cargo)"
+    export RUSTC="$(rustup which --toolchain "$RUST_TOOLCHAIN" rustc)"
+  else
+    export NGX_CARGO=/usr/bin/cargo RUSTC=/usr/bin/rustc
+  fi
+  [[ -x "$NGX_CARGO" && -x "$RUSTC" ]] || die "Selected cargo/rustc required for nginx-acme"
+  { "$RUSTC" --version; "$NGX_CARGO" --version; } > "$CI_DIR/rust-toolchain.txt"
+}
+step_clone() {
+  clone_pinned nginx "$WORKDIR/nginx"
+  mkdir -p "$WORKDIR/nginx/objs/lib"
+  local lib="$WORKDIR/nginx/objs/lib" module
+  clone_pinned openssl "$WORKDIR/deps-src/openssl"
+  clone_pinned pcre2 "$lib/pcre"
+  clone_pinned headers-more-nginx-module "$lib/headers-more-nginx-module"
+  if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+    clone_pinned luajit2 "$WORKDIR/deps-src/luajit2"
+    for module in ngx_devel_kit lua-nginx-module lua-resty-core lua-resty-lrucache lua-cjson lua-resty-string; do
+      clone_pinned "$module" "$lib/$module"
+    done
+  fi
+  if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
+    clone_pinned ModSecurity "$WORKDIR/deps-src/ModSecurity"
+    clone_pinned ModSecurity-nginx "$lib/ModSecurity-nginx"
+  fi
+  [[ "$ENABLE_BROTLI" == 0 ]] || clone_pinned ngx_brotli "$lib/ngx_brotli"
+  [[ "$ENABLE_ZSTD" == 0 ]] || clone_pinned zstd-nginx-module "$lib/zstd-nginx-module"
+  [[ "$ENABLE_GEOIP2" == 0 ]] || clone_pinned ngx_http_geoip2_module "$lib/ngx_http_geoip2_module"
+  [[ "$ENABLE_ACME" == 0 ]] || clone_pinned nginx-acme "$lib/nginx-acme"
+  [[ "$ENABLE_VTS" == 0 ]] || clone_pinned nginx-module-vts "$lib/nginx-module-vts"
+  if [[ "$ENABLE_STS" == 1 ]]; then
+    clone_pinned nginx-module-sts "$lib/nginx-module-sts"
+    clone_pinned nginx-module-stream-sts "$lib/nginx-module-stream-sts"
+  fi
+  [[ "$ENABLE_OPENAPPSEC" == 0 ]] || clone_pinned openappsec-attachment "$WORKDIR/openappsec-attachment"
+  [[ "$ENABLE_OPENRESTY_PATCHES" == 0 ]] || clone_pinned openresty "$WORKDIR/deps-src/openresty"
+  [[ "$ENABLE_TLS_DYN_SIZE" == 0 ]] || clone_pinned ngx_http_tls_dyn_size "$WORKDIR/ngx_http_tls_dyn_size"
+  local archive="$WORKDIR/deps-src/zlib-1.3.2.tar.gz"
+  mkdir -p "$WORKDIR/deps-src"
+  if [[ ! -f "$archive" ]]; then
+    curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
+      https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz -o "$archive"
+  fi
+  printf '%s  %s\n' bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16 "$archive" | sha256sum -c -
+  if [[ ! -d "$lib/zlib" ]]; then
+    mkdir "$lib/zlib"
+    tar --extract --gzip --file="$archive" --directory="$lib/zlib" --strip-components=1 --no-same-owner --no-same-permissions
+  fi
+}
+step_luajit() (
+  [[ "$ENABLE_HTTP_LUA" == 1 ]] || exit 0
+  cd "$WORKDIR/deps-src/luajit2"
+  local stage
+  stage="$(new_stage luajit)"
+  make clean PREFIX="$LUAJIT_PREFIX" CC="$CC" HOST_CC="$CC"
+  # LuaJIT removes FORTIFY in its own Makefile; preserve and document that exception.
+  make -j"$JOBS" PREFIX="$LUAJIT_PREFIX" CC="$CC" HOST_CC="$CC" \
+    CFLAGS="$LIB_CC_FLAGS" LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$LUAJIT_PREFIX/lib" TARGET_LDFLAGS=-pie \
+    2>&1 | tee "$CI_DIR/luajit-build.log"
+  make install PREFIX="$LUAJIT_PREFIX" DESTDIR="$stage"
+  install_stage "$stage"
+)
+step_openssl() (
+  cd "$WORKDIR/deps-src/openssl"
+  local stage
+  [[ ! -L "$OPENSSL_PREFIX/ssl/openssl.cnf" ]] || die "OpenSSL policy must not be a symlink"
+  if [[ -f "$OPENSSL_PREFIX/ssl/openssl.cnf" ]] &&
+     ! grep -q '^# Managed by build-nginx.sh; private OpenSSL only.$' "$OPENSSL_PREFIX/ssl/openssl.cnf"; then
+    die "Review existing $OPENSSL_PREFIX/ssl/openssl.cnf before replacing its policy"
+  fi
+  [[ ! -f Makefile ]] || make clean
+  stage="$(new_stage openssl)"
+  local -a options=(linux-x86_64 shared threads enable-pie no-ktls no-comp
+    no-ssl3 no-tls1 no-tls1_1 no-weak-ssl-ciphers no-legacy no-engine
+    "--prefix=$OPENSSL_PREFIX" "--openssldir=$OPENSSL_PREFIX/ssl" --libdir=lib)
+  [[ "$ENABLE_FIPS" == 0 ]] || options+=(enable-fips)
+  # Feature options only on CLI; raw flags there can suppress environment flags.
+  env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
+    LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$OPENSSL_PREFIX/lib" \
+    ./Configure "${options[@]}" 2>&1 | tee "$CI_DIR/openssl-configure.log"
+  make -j"$JOBS" 2>&1 | tee "$CI_DIR/openssl-build.log"
+  env OPENSSL_CONF=/dev/null make test 2>&1 | tee "$CI_DIR/openssl-tests.log"
+  make DESTDIR="$stage" install_sw install_ssldirs
+  [[ "$ENABLE_FIPS" == 0 ]] || make DESTDIR="$stage" install_fips
+  rm -f "$stage$OPENSSL_PREFIX/ssl/openssl.cnf"
+  install_stage "$stage"
+  if [[ "$ENABLE_FIPS" == 1 ]]; then
+    # Bind MAC/self-tests to the final installed module, on this machine.
+    # Never strip or modify fips.so after this step.
+    env OPENSSL_CONF=/dev/null "$OPENSSL_PREFIX/bin/openssl" fipsinstall \
+      -module "$OPENSSL_PREFIX/lib/ossl-modules/fips.so" -out "$stage/fipsmodule.cnf" -pedantic \
+      2>&1 | tee "$CI_DIR/openssl-fipsinstall.log"
+    as_root install -m 0644 -o root -g root "$stage/fipsmodule.cnf" "$OPENSSL_PREFIX/ssl/fipsmodule.cnf"
+    cat > "$stage/openssl.cnf" <<EOF
+# Managed by build-nginx.sh; private OpenSSL only.
+config_diagnostics = 1
+openssl_conf = openssl_init
+.include $OPENSSL_PREFIX/ssl/fipsmodule.cnf
+[openssl_init]
+providers = provider_sect
+alg_section = algorithm_sect
+[provider_sect]
+fips = fips_sect
+base = base_sect
+[base_sect]
+activate = 1
+[algorithm_sect]
+default_properties = fips=yes
+EOF
+  else
+    cat > "$stage/openssl.cnf" <<'EOF'
+# Managed by build-nginx.sh; private OpenSSL only.
+config_diagnostics = 1
+openssl_conf = openssl_init
+[openssl_init]
+providers = provider_sect
+[provider_sect]
+default = default_sect
+[default_sect]
+activate = 1
+EOF
+  fi
+  if [[ -f "$OPENSSL_PREFIX/ssl/openssl.cnf" ]] &&
+     ! grep -q '^# Managed by build-nginx.sh; private OpenSSL only.$' "$OPENSSL_PREFIX/ssl/openssl.cnf"; then
+    die "Review existing $OPENSSL_PREFIX/ssl/openssl.cnf before replacing its policy"
+  fi
+  as_root install -m 0644 -o root -g root "$stage/openssl.cnf" "$OPENSSL_PREFIX/ssl/openssl.cnf"
+  "$OPENSSL_PREFIX/bin/openssl" version -a > "$CI_DIR/openssl-version.txt"
+)
+step_modsecurity() (
+  [[ "$ENABLE_MODSECURITY" == 1 ]] || exit 0
+  cd "$WORKDIR/deps-src/ModSecurity"
+  local stage
+  stage="$(new_stage modsecurity)"
+  [[ ! -f Makefile ]] || make distclean
+  sh build.sh
+  # ModSecurity Lua rules are independent of NGINX Lua/CrowdSec.
+  env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
+    LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$MODSECURITY_PREFIX/lib" \
+    ./configure "--prefix=$MODSECURITY_PREFIX" --disable-static --disable-debug-logs \
+      --with-pcre2 --with-lmdb --with-libxml --without-lua --with-curl=/usr/bin/curl-config --with-yajl \
+      2>&1 | tee "$CI_DIR/modsecurity-configure.log"
+  make -j"$JOBS" 2>&1 | tee "$CI_DIR/modsecurity-build.log"
+  make DESTDIR="$stage" install
+  install_stage "$stage"
+)
+apply_required_patch() {
+  local file="$1" status=applied
+  [[ -f "$file" ]] || die "Requested patch is missing: $file"
+  if git -C "$WORKDIR/nginx" apply --reverse --check "$file" >/dev/null 2>&1; then
+    status=already-in-source
+    log "Patch changes already present; leaving source intact: $(basename "$file")"
+  else
+    git -C "$WORKDIR/nginx" apply --check "$file" ||
+      die "Patch does not apply to this exact NGINX revision: $file"
+    git -C "$WORKDIR/nginx" apply "$file"
+  fi
+  printf '%s\t' "$status" >> "$CI_DIR/applied-patches.txt"
+  sha256sum "$file" >> "$CI_DIR/applied-patches.txt"
+}
+step_patches() {
+  local version patch_dir key path
+  version="$(awk '/^#define NGINX_VERSION/ {gsub(/"/,"",$3);print $3}' "$WORKDIR/nginx/src/core/nginx.h")"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine NGINX version"
+  : > "$CI_DIR/applied-patches.txt"
+  if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
+    verify_checksum nginx-patches.conf "$PATCHES_CONF_FILE" "$PATCHES_CONF_SHA256_FILE"
+    patch_dir="$WORKDIR/deps-src/openresty/patches/nginx/$version"
+    [[ -d "$patch_dir" ]] || die "No exact OpenResty patch directory for NGINX $version"
+    while IFS= read -r key || [[ -n "$key" ]]; do
+      [[ "$key" =~ ^[[:space:]]*(#|$) ]] && continue
+      [[ "$key" =~ ^[A-Za-z0-9_.-]+$ ]] || die "Invalid patch key: $key"
+      path="$patch_dir/nginx-$version-$key.patch"
+      apply_required_patch "$path"
+    done < "$PATCHES_CONF_FILE"
+  fi
+  if [[ "$ENABLE_TLS_DYN_SIZE" == 1 ]]; then
+    [[ -n "$TLS_DYN_PATCH" && "$TLS_DYN_PATCH" =~ ^[A-Za-z0-9_.-]+\.patch$ ]] ||
+      die "Specify the exact reviewed TLS_DYN_PATCH filename"
+    apply_required_patch "$WORKDIR/ngx_http_tls_dyn_size/$TLS_DYN_PATCH"
+  fi
+  git -C "$WORKDIR/nginx" diff --binary > "$CI_DIR/nginx-source.patch"
+}
+
+step_configure() (
   cd "$WORKDIR/nginx"
-
-  require_rust
-
-  echo "==> Setze LuaJIT-Umgebung für ./auto/configure"
-
-  LUAJIT_PREFIX="${LUAJIT_PREFIX:-/nginx_custom/luajit}"
-  export LUAJIT_LIB="$LUAJIT_PREFIX/lib"
-  export LUAJIT_INC="$LUAJIT_PREFIX/include/luajit-2.1"
-  export LIB_MODSECURITY=/usr/local/modsecurity
-
-  echo "  LUAJIT_LIB = $LUAJIT_LIB"
-  echo "  LUAJIT_INC = $LUAJIT_INC"
-  echo "  LIB_MODSECURITY = $LIB_MODSECURITY"
-  ls -R "$LUAJIT_PREFIX" || echo "WARNUNG: LuaJIT-Prefix-Verzeichnis nicht gefunden"
-
-  echo "==> Konfiguriere Nginx"
-
-  local nginx_cc_opt="$NGINX_CC_OPT"
-  local nginx_ld_opt="$NGINX_LD_OPT"
-  if [[ "${ENABLE_PIE_BINARY}" == "1" ]]; then
-    nginx_cc_opt="$COMMON_CC_OPT $PIC_CC_OPT $PIE_CC_OPT"
-    nginx_ld_opt="$COMMON_LD_OPT $NGINX_LUAJIT_LD_OPT $PIE_LD_OPT"
+  step_rust; build_environment
+  local cc_flags="$LIB_CC_FLAGS -Wno-deprecated-declarations -I$OPENSSL_PREFIX/include"
+  local ld_flags="$HARDEN_LD_FLAGS -L$OPENSSL_PREFIX/lib -Wl,-rpath,$OPENSSL_PREFIX/lib"
+  local -a args=(
+    "--prefix=$PREFIX" "--sbin-path=$NGINX_BIN" "--modules-path=$PREFIX/modules"
+    "--conf-path=$PREFIX/conf/nginx.conf" "--pid-path=$PREFIX/run/nginx.pid"
+    "--error-log-path=$PREFIX/logs/error.log" "--http-log-path=$PREFIX/logs/access.log"
+    "--http-client-body-temp-path=$PREFIX/temp/client_body"
+    "--http-proxy-temp-path=$PREFIX/temp/proxy" "--http-fastcgi-temp-path=$PREFIX/temp/fastcgi"
+    "--http-uwsgi-temp-path=$PREFIX/temp/uwsgi" "--http-scgi-temp-path=$PREFIX/temp/scgi"
+    "--user=$NGINX_USER" "--group=$NGINX_GROUP" "--with-cc=$CC"
+    --with-compat --with-threads --with-file-aio
+    --with-http_ssl_module --with-http_v2_module --with-http_realip_module
+    --with-http_auth_request_module --with-http_stub_status_module --with-http_gzip_static_module
+    --with-stream --with-stream_ssl_module --with-stream_ssl_preread_module --with-stream_realip_module
+    --without-http_ssi_module --without-http_autoindex_module --without-http_memcached_module
+    --with-pcre=objs/lib/pcre --with-pcre-jit "--with-pcre-opt=$LIB_CC_FLAGS"
+    --with-zlib=objs/lib/zlib "--with-zlib-opt=$LIB_CC_FLAGS"
+    --add-module=objs/lib/headers-more-nginx-module)
+  [[ "$ENABLE_HTTP3" == 0 ]] || args+=(--with-http_v3_module)
+  if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+    ld_flags+=" -L$LUAJIT_PREFIX/lib -Wl,-rpath,$LUAJIT_PREFIX/lib"
+    args+=(--add-module=objs/lib/ngx_devel_kit --add-module=objs/lib/lua-nginx-module)
   fi
-
-  local configure_args=(
-    --with-cc=clang
-    --with-debug
-    --sbin-path=/nginx_custom/nginx
-    --prefix=/nginx_custom/nginx
-    --modules-path=modules
-    --conf-path=conf/nginx.conf
-    --pid-path=logs/nginx.pid
-    --http-log-path=logs/access.log
-    --error-log-path=logs/error.log
-    --http-client-body-temp-path=temp/client_body_temp
-    --http-proxy-temp-path=temp/proxy_temp
-    --http-fastcgi-temp-path=temp/fastcgi_temp
-    --http-scgi-temp-path=temp/scgi_temp
-    --http-uwsgi-temp-path=temp/uwsgi_temp
-    --with-pcre=objs/lib/pcre
-    --with-cc-opt="$nginx_cc_opt"
-    --with-ld-opt="$nginx_ld_opt"
-    --with-compat
-    --without-select_module
-    --without-poll_module
-    --without-http_ssi_module
-    --without-http_memcached_module
-    --with-file-aio
-    --with-zlib=objs/lib/zlib
-    --with-openssl=objs/lib/openssl
-    --with-openssl-opt="no-shared enable-tls1_2 enable-tls1_3 enable-cmp enable-cms enable-ts enable-rfc3779 enable-sm2 enable-sm3 enable-sm4 enable-srtp enable-srp enable-psk enable-fips enable-ktls enable-ec_nistp_64_gcc_128 enable-quic enable-fips-securitychecks enable-fips-post enable-tfo enable-zlib"
-    --with-pcre-jit
-    --with-stream
-    --with-stream_ssl_module
-    --with-stream_ssl_preread_module
-    --with-http_v2_module
-    --with-http_v3_module
-    --with-stream_realip_module
-    --with-http_ssl_module
-    --with-http_realip_module
-    --with-http_gunzip_module
-    --with-http_addition_module
-    --with-http_gzip_static_module
-    --with-http_auth_request_module
-    --with-http_sub_module
-    --with-http_stub_status_module
-    --with-libatomic
-    --with-http_degradation_module
-    --with-http_dav_module
-    --with-http_mp4_module
-    --with-http_random_index_module
-    --with-http_slice_module
-    --with-http_xslt_module
-    --with-http_image_filter_module
-    --with-cpp_test_module
-    --add-module=objs/lib/ModSecurity-nginx
-    --add-module=objs/lib/ngx_http_geoip2_module
-    --add-module=objs/lib/ngx_brotli
-    --add-module=objs/lib/ngx-fancyindex
-    --add-module=objs/lib/nginx-rtmp-module 
-    --add-module=objs/lib/njs/nginx 
-    --add-module=objs/lib/headers-more-nginx-module
-    --add-module=objs/lib/ngx_devel_kit
-    --add-module=objs/lib/nginx-module-vts
-    --add-module=objs/lib/nginx-module-sts
-    --add-module=objs/lib/nginx-module-stream-sts
-    --add-module=objs/lib/lua-nginx-module
-    --add-module=objs/lib/zstd-nginx-module
-    --add-module=objs/lib/ngx_unbrotli
-    --add-module=objs/lib/nginx-auth-ldap
-    --add-module=objs/lib/xss-nginx-module
-    --add-module=objs/lib/nginx-ntlm-module
-    --add-module=objs/lib/nginx-acme
-    --add-module=objs/lib/ngx_http_unzstd_filter_module
-  )
-
-  if [[ "${ENABLE_DYNAMIC_MAIL}" == "1" ]]; then
-    configure_args+=(--with-mail=dynamic)
-    echo "==> ENABLE_DYNAMIC_MAIL=1, building mail as dynamic module with -fPIC"
-  else
-    configure_args+=(--with-mail)
-    echo "==> ENABLE_DYNAMIC_MAIL=0, using static mail module"
+  if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
+    ld_flags+=" -L$MODSECURITY_PREFIX/lib -Wl,-rpath,$MODSECURITY_PREFIX/lib"
+    args+=(--add-module=objs/lib/ModSecurity-nginx)
   fi
-
-  if [[ "${ENABLE_PCRE_CONF_OPT}" == "1" ]]; then
-    configure_args+=(--with-pcre-conf-opt=" --enable-pcre2-16 --enable-pcre2-32 --enable-valgrind --enable-jit-sealloc")
-  else
-    echo "==> ENABLE_PCRE_CONF_OPT=0, skip --with-pcre-conf-opt"
+  [[ "$ENABLE_BROTLI" == 0 ]] || args+=(--add-module=objs/lib/ngx_brotli)
+  [[ "$ENABLE_ZSTD" == 0 ]] || args+=(--add-module=objs/lib/zstd-nginx-module)
+  [[ "$ENABLE_GEOIP2" == 0 ]] || args+=(--add-module=objs/lib/ngx_http_geoip2_module)
+  [[ "$ENABLE_ACME" == 0 ]] || args+=(--add-module=objs/lib/nginx-acme)
+  [[ "$ENABLE_VTS" == 0 ]] || args+=(--add-module=objs/lib/nginx-module-vts)
+  if [[ "$ENABLE_STS" == 1 ]]; then
+    args+=(--add-module=objs/lib/nginx-module-stream-sts --add-module=objs/lib/nginx-module-sts)
   fi
-
-  ./auto/configure "${configure_args[@]}" 2>&1 | tee "$BUILD_INFO_DIR/nginx-configure.log"
-
-  echo "==> Configure-Validierung: ./objs/nginx -V"
-  ./objs/nginx -V 2>&1 | tee "$BUILD_INFO_DIR/nginx-version.log" || true
-
-  echo "$BUILD_LOG_SEPARATOR"
-  echo "==> LINKER-DIAGNOSE NACH ./auto/configure"
-  echo "==> (Aus objs/Makefile extrahiert)"
-  echo "--------------------------------------------------"
-
-  if [[ -f objs/Makefile ]]; then
-    echo "==> CC:"
-    grep -E '^CC\s*=' objs/Makefile || echo "CC nicht gefunden"
-
-    echo
-    echo "==> LD:"
-    grep -E '^LD\s*=' objs/Makefile || echo "LD nicht gefunden"
-
-    echo
-    echo "==> CORE LIBS:"
-    grep -E '^CORE_LIBS\s*=' objs/Makefile || echo "CORE_LIBS nicht gefunden"
-
-    echo
-    echo "==> ALL LIBS:"
-    grep -E '^-l| -l' objs/Makefile | head -n 20
-  else
-    echo "!! objs/Makefile NICHT gefunden – keine Linker-Diagnose möglich"
-  fi
-
-  echo "$BUILD_LOG_SEPARATOR"
-}
-
-step_build_nginx() {
-  CURRENT_STEP="bauen_nginx"
+  # cpp_test unconditionally includes mail headers. Neither module belongs here.
+  # PIE is executable-only; no global -z defs for host-loaded modules.
+  args+=("--with-cc-opt=$cc_flags" "--with-ld-opt=$ld_flags")
+  ./auto/configure "${args[@]}" 2>&1 | tee "$CI_DIR/nginx-configure.log"
+  python3 - <<'PY'
+from pathlib import Path
+import re
+p = Path("objs/Makefile")
+text = p.read_text()
+pattern = r"(?m)^(\t\$\(LINK\) )(?=[^\n]*\bobjs/nginx(?:\s|$))"
+text, count = re.subn(pattern, r"\1-pie ", text)
+if count != 1:
+    raise SystemExit("Cannot identify NGINX executable link rule; refuse unverified PIE build")
+p.write_text(text)
+PY
+  cp objs/Makefile "$CI_DIR/nginx-Makefile.txt"
+)
+step_build() (
   cd "$WORKDIR/nginx"
-
-  require_rust
-
-  echo "==> Setze LuaJIT-Umgebung für ./auto/configure"
-
-  LUAJIT_PREFIX="${LUAJIT_PREFIX:-/nginx_custom/luajit}"
-  export LUAJIT_LIB="$LUAJIT_PREFIX/lib"
-  export LUAJIT_INC="$LUAJIT_PREFIX/include/luajit-2.1"
-  export LIB_MODSECURITY=/usr/local/modsecurity
-
-  echo "  LUAJIT_LIB = $LUAJIT_LIB"
-  echo "  LUAJIT_INC = $LUAJIT_INC"
-  echo "  LIB_MODSECURITY = $LIB_MODSECURITY"
-  ls -R "$LUAJIT_PREFIX" || echo "WARNUNG: LuaJIT-Prefix-Verzeichnis nicht gefunden"
-
-  echo "==> Baue Nginx (verbose, damit Linker-Zeile sichtbar ist)"
-  echo "==> Befehl: make -j$(nproc) V=1"
-
-  make  V=1 2>&1 | tee "$BUILD_INFO_DIR/nginx-make-V1.log"
-
-  echo "==> Build-Log (mit Linker-Zeile) gespeichert in: $BUILD_INFO_DIR/nginx-make-V1.log"
-  echo "==> Build-Validierung: file objs/nginx"
-  file objs/nginx | tee "$BUILD_INFO_DIR/nginx-file.log"
-  echo "==> Build-Validierung: ldd objs/nginx"
-  ldd objs/nginx | tee "$BUILD_INFO_DIR/nginx-ldd.log" || true
-}
-
-step_install_nginx() {
-  CURRENT_STEP="installieren_nginx"
-
-  require_rust
-
+  step_rust; build_environment
+  make -j"$JOBS" V=1 2>&1 | tee "$CI_DIR/nginx-build.log"
+)
+step_install() (
   cd "$WORKDIR/nginx"
-  echo "==> Installiere Nginx"
-  make install
+  local stage directory
+  stage="$(new_stage nginx)"
+  make DESTDIR="$stage" install
+  install_stage "$stage"
+  as_root install -d -m 0755 -o root -g root "$PREFIX/run" "$PREFIX/logs"
+  for directory in client_body proxy fastcgi uwsgi scgi; do
+    as_root install -d -m 0750 -o "$NGINX_USER" -g "$NGINX_GROUP" "$PREFIX/temp/$directory"
+  done
+)
+step_lua() (
+  [[ "$ENABLE_HTTP_LUA" == 1 ]] || exit 0
+  local lib="$WORKDIR/nginx/objs/lib" stage
+  stage="$(new_stage lua)"
+  mkdir -p "$stage$PREFIX/lualib"
+  cp -a "$lib/lua-resty-core/lib/." "$stage$PREFIX/lualib/"
+  cp -a "$lib/lua-resty-lrucache/lib/." "$stage$PREFIX/lualib/"
+  cp -a "$lib/lua-resty-string/lib/." "$stage$PREFIX/lualib/"
+  cd "$lib/lua-cjson"
+  make clean
+  make -j"$JOBS" CC="$CC" CFLAGS="$LIB_CC_FLAGS" LDFLAGS="$HARDEN_LD_FLAGS" \
+    LUA_INCLUDE_DIR="$LUAJIT_PREFIX/include/luajit-2.1" 2>&1 | tee "$CI_DIR/lua-cjson-build.log"
+  make DESTDIR="$stage" LUA_CMODULE_DIR="$PREFIX/lualib" install
+  install_stage "$stage"
+)
+step_manifest() {
+  local path
+  {
+    printf 'Build UTC: '; date -u +%FT%TZ
+    printf 'Repository revision: '; git -C "$REPO_ROOT" rev-parse HEAD
+    "$CC" --version; "$CXX" --version
+    [[ ! -x "$NGINX_BIN" ]] || "$NGINX_BIN" -V 2>&1
+    printf '\nPinned metadata:\n'; sha256sum "$DEPS_LOCK_FILE"
+    [[ ! -f "$CI_DIR/applied-patches.txt" ]] || cat "$CI_DIR/applied-patches.txt"
+    printf '\nSources (HEAD and working-tree diff digest):\n'
+    while IFS= read -r -d '' path; do
+      path="${path%/.git}"
+      printf '%s ' "$path"; git -C "$path" rev-parse HEAD
+      git -C "$path" diff --binary | sha256sum
+      git -C "$path" submodule status --recursive
+    done < <(find "$WORKDIR" -type d -name .git -print0)
+  } > "$CI_DIR/build-manifest.txt"
+  dpkg-query -W -f='${Package}\t${Version}\n' > "$CI_DIR/installed-packages.txt"
+  find "$PREFIX" -type f \( -name nginx -o -name '*.so*' -o -name openssl \) -exec sha256sum {} + > "$CI_DIR/artifact-sha256.txt"
 }
-
-step_install_lua_resty() {
-  CURRENT_STEP="installieren_lua-resty"
-  echo "==> Installiere lua-resty-*"
-  cd "$WORKDIR/nginx/objs/lib/lua-resty-core"
-  make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
-  cd ../lua-resty-lrucache
-  make install LUA_LIB_DIR=/nginx_custom/nginx/lualib
+step_verify() {
+  env PREFIX="$PREFIX" NGINX_BIN="$NGINX_BIN" OPENSSL_PREFIX="$OPENSSL_PREFIX" \
+    OPENSSL_LIBDIR="$OPENSSL_PREFIX/lib" LUAJIT_PREFIX="$LUAJIT_PREFIX" \
+    MODSECURITY_PREFIX="$MODSECURITY_PREFIX" APPSEC_PREFIX="$APPSEC_PREFIX" \
+    ENABLE_FIPS="$ENABLE_FIPS" ENABLE_HTTP_LUA="$ENABLE_HTTP_LUA" \
+    ENABLE_MODSECURITY="$ENABLE_MODSECURITY" ENABLE_OPENAPPSEC="$ENABLE_OPENAPPSEC" CI_DIR="$CI_DIR" \
+    bash "$SCRIPT_DIR/verify-nginx-build.sh"
 }
-
-step_openappsec_attachment_all() {
-  CURRENT_STEP="openappsec-attachment"
-  echo "==> Installiere openappsec Attachment (clone + build + install)"
-
-  local name="openappsec-attachment"
-  local url sha
-
-  url="$(deps_get "$name" url)"
-  sha="$(deps_get "$name" sha)"
-
-  if [[ -z "$url" || -z "$sha" ]]; then
-    echo "❌ Kein deps.lock-Eintrag für '$name' gefunden!" >&2
-    echo "   (Beispiel – TABs, keine Spaces):" >&2
-    printf "   git\topenappsec-attachment\thttps://github.com/openappsec/attachment.git\tcommit\t<commit-sha>\n" >&2
-    exit 1
-  fi
-
-  cd "$WORKDIR"
-  rm -rf openappsec-attachment
-  echo "==> Klone $name ($url)"
-  git clone --recurse-submodules "$url" openappsec-attachment
-  git -C openappsec-attachment fetch --quiet origin "$sha" || true
-  git -C openappsec-attachment checkout -q "$sha"
-  git -C openappsec-attachment submodule update --init --recursive
-
-  local attach_dir="$WORKDIR/openappsec-attachment"
-  echo "📂 Repo bereit: $attach_dir"
-
-  local nginx_src_path="$WORKDIR/nginx"
-
-  if [[ ! -d "$nginx_src_path" ]]; then
-    echo "❌ Fehler – NGINX-Source wurde nicht gefunden: $nginx_src_path" >&2
-    exit 1
-  fi
-
-  if [[ "$nginx_src_path" == "/src/nginx" ]]; then
-    echo "==> NGINX-Source liegt bereits unter /src/nginx – kein Symlink nötig"
-  else
-    echo "==> Linke eigenen NGINX-Source → /src/nginx"
-    sudo mkdir -p /src
-    sudo rm -rf /src/nginx
-    sudo ln -s "$nginx_src_path" /src/nginx
-  fi
-
-  local root_cmake="$attach_dir/CMakeLists.txt"
-  if [[ -f "$root_cmake" ]]; then
-    echo "==> Passe CMakeLists.txt (Top-Level) an"
-    sed -i '/add_subdirectory(docker)/d'          "$root_cmake"
-    sed -i '/add_subdirectory(nodes)/d'           "$root_cmake"
-    sed -i '/add_subdirectory(shmem_ipc_2)/d'     "$root_cmake"
-    sed -i '/add_subdirectory(nano_attachment)/d' "$root_cmake"
-
-    if ! grep -q 'add_subdirectory(core)' "$root_cmake"; then
-      echo 'add_subdirectory(core)' >> "$root_cmake"
-    fi
-    if ! grep -q 'add_subdirectory(attachments)' "$root_cmake"; then
-      echo 'add_subdirectory(attachments)' >> "$root_cmake"
-    fi
-  else
-    echo "⚠️ $root_cmake nicht gefunden – überspringe Top-Level-Anpassung"
-  fi
-
-  local ngx_cmake="$attach_dir/attachments/nginx/ngx_module/CMakeLists.txt"
-  if [[ -f "$ngx_cmake" ]]; then
-    echo "==> Passe attachments/nginx/ngx_module/CMakeLists.txt an"
-
-    sed -i 's#CREATE_INCLUDE_LIST(NGX_INCLUDES)#set(NGX_INCLUDES "/src/nginx" "/src/nginx/src" "/src/nginx/src/core" "/src/nginx/src/event" "/src/nginx/src/event/quic" "/src/nginx/src/http" "/src/nginx/src/http/v2" "/src/nginx/src/http/v3" "/src/nginx/src/http/modules" "/src/nginx/src/mail" "/src/nginx/src/stream" "/src/nginx/src/os/unix" "/src/nginx/objs")#g' "$ngx_cmake"
-    sed -i 's#READ_COMPILE_FLAGS(CC_FLAG_LIST)#set(CC_FLAG_LIST "")#g' "$ngx_cmake"
-  else
-    echo "⚠️ $ngx_cmake nicht gefunden – nginx-Modul-CMake wird nicht angepasst"
-  fi
-
-  local nginx_bin="$PREFIX/nginx"
-  local nginx_modules_dir="$PREFIX/modules"
-
-  echo "==> Verwende nginx_bin: $nginx_bin"
-
-  if [[ ! -x "$nginx_bin" ]]; then
-    echo "❌ NGINX Binary nicht gefunden/ausführbar: $nginx_bin" >&2
-    exit 1
-  fi
-
-  cd "$attach_dir"
-
-  echo "==> CMake konfigurieren"
-  cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX=build_out .
-
-  echo "==> make install"
-  local jobs
-  jobs="$(nproc 2>/dev/null || echo 2)"
-  make install -j"$jobs"
-
-  echo "==> Kopiere runtime-Libraries nach /usr/lib"
-
-  sudo cp build_out/lib/libosrc_shmem_ipc*.so            /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libshmem_ipc_2*.so               /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libosrc_compression_utils*.so    /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libosrc_nginx_attachment_util*.so /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libnano_attachment*.so           /usr/lib/ 2>/dev/null || true
-  sudo cp build_out/lib/libnano_attachment_util*.so      /usr/lib/ 2>/dev/null || true
-
-  echo "==> Kopiere Modul nach $nginx_modules_dir"
-  sudo mkdir -p "$nginx_modules_dir"
-  sudo cp build_out/lib/libngx_module.so "$nginx_modules_dir/"
-
-  echo ""
-  echo "🎉 openappsec Attachment erfolgreich gebaut & installiert!"
-  echo "📌 nginx.conf Hinweis:"
-  echo "    load_module $nginx_modules_dir/libngx_module.so;"
-  echo ""
+usage() {
+  cat <<'EOF'
+Usage: build-nginx.sh [--config FILE] [--interactive] COMMAND
+Commands: deps clone rust luajit openssl modsecurity patches configure build install
+          lua openappsec verify manifest all
+deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
+it never starts/reloads NGINX or configures external WAF agents.
+Use an unprivileged build account with sudo for installation. Configuration files
+contain literal KEY=value settings; examples/native-nginx.conf lists the defaults.
+EOF
 }
-
-cmd="${1:-all}"
-
-case "$cmd" in
-  rust) ;;
-  *) ensure_deps_lock ;;
-esac
-
-case "$cmd" in
-  rust)
-    step_rust
-    ;;
-  luajit)
-    step_luajit
-    ;;
-  modsecurity)
-    step_modsecurity
-    ;;
-  openresty-patches)
-    step_openresty_patches
-    ;;
-  modules-deps)
-    step_modules_deps
-    ;;
-  brotli-otel)
-    step_brotli_otel
-    ;;
-  patches)
-    step_apply_patches
-    ;;
-  configure)
-    step_configure_nginx
-    ;;
-  build-nginx)
-    step_build_nginx
-    ;;
-  install-nginx)
-    step_install_nginx
-    ;;
-  install-lua-resty)
-    step_install_lua_resty
-    ;;
-  write-repo-versions)
-    write_repo_versions
-    ;;
-  openappsec)
-    step_openappsec_attachment_all
-    ;;
-  all)
-    step_rust
-    step_luajit
-    step_modsecurity
-    step_openresty_patches
-    step_modules_deps
-    step_apply_patches
-    step_configure_nginx
-    step_build_nginx
-    step_install_nginx
-    step_install_lua_resty
-    write_repo_versions
-    step_openappsec_attachment_all
-    ;;
-  *)
-    echo "Unbekannter Befehl: $cmd"
-    echo "Benutzung: $0 [all|rust|luajit|modsecurity|openresty-patches|modules-deps|brotli-otel|patches|configure|build-nginx|install-nginx|install-lua-resty|write-repo-versions]"
-    exit 1
-    ;;
-esac
-
-echo "==> Build fertig (Command: $cmd)"
+main() {
+  local config="" interactive=0 command="" arg path
+  while (( $# )); do
+    arg="$1"; shift
+    case "$arg" in
+      --config) (( $# )) || die "--config needs a filename"; config="$1"; shift ;;
+      --interactive) interactive=1 ;;
+      --help|-h) usage; return ;;
+      --*) die "Unknown option: $arg" ;;
+      *) [[ -z "$command" ]] || die "Choose one command"; command="$arg" ;;
+    esac
+  done
+  [[ -z "$config" ]] || load_native_config "$config" || die "Invalid configuration"
+  setup_defaults
+  if (( interactive )); then interactive_settings; setup_defaults; fi
+  validate_settings
+  command="${command:-all}"
+  if [[ "$command" == deps ]]; then step_deps; return; fi
+  (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not with sudo"
+  [[ "$(uname -m)" == x86_64 ]] || die "This compiler profile targets x86-64"
+  mkdir -p "$WORKDIR" "$CI_DIR"
+  for path in "$PREFIX" "$OPENSSL_PREFIX" "$LUAJIT_PREFIX" "$MODSECURITY_PREFIX" "$APPSEC_PREFIX"; do
+    assert_root_owned_path "$path"
+  done
+  ensure_deps_lock
+  case "$command" in
+    clone|openresty-patches|modules-deps) step_clone ;;
+    patches) step_patches ;;
+    rust) step_rust ;;
+    manifest|write-repo-versions) step_manifest ;;
+    *)
+      setup_hardening_flags; check_build_profile; build_environment
+      # shellcheck source=build-openappsec-native.sh
+      source "$SCRIPT_DIR/build-openappsec-native.sh"
+      case "$command" in
+        luajit) step_luajit ;;
+        openssl) step_openssl ;;
+        modsecurity) step_modsecurity ;;
+        configure) step_configure ;;
+        build|build-nginx) step_build ;;
+        install|install-nginx) step_install ;;
+        lua|install-lua-resty) step_lua ;;
+        openappsec) [[ "$ENABLE_OPENAPPSEC" == 0 ]] || step_openappsec ;;
+        verify) step_verify ;;
+        all)
+          step_rust; step_clone; step_patches; step_luajit; step_openssl
+          step_modsecurity; step_configure; step_build; step_install; step_lua
+          [[ "$ENABLE_OPENAPPSEC" == 0 ]] || step_openappsec
+          step_manifest; step_verify
+          ;;
+        *) usage; die "Unknown command: $command" ;;
+      esac
+      ;;
+  esac
+  log "Completed: $command"
+}
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

@@ -11,9 +11,13 @@ spec = importlib.util.spec_from_file_location("check_nginx_patches", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
+OPENRESTY_SHA = "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e"
 
 
 class CheckNginxPatchesTests(unittest.TestCase):
+    def setUp(self):
+        mod.upstream_patch_directory.cache_clear()
+
     def create_symlink(self, link, target):
         try:
             link.symlink_to(target)
@@ -122,9 +126,8 @@ class CheckNginxPatchesTests(unittest.TestCase):
             outside = Path(directory) / "outside.patch"
             outside.write_text("outside content", encoding="utf-8")
             self.create_symlink(root / "resolver_hosts.patch", outside)
-            entry = mod.Entry("resolver_hosts", 1, "active", "resolver_hosts")
             with self.assertRaises(ValueError):
-                mod.analyze([entry], root, "1.31.8", None)
+                mod.find_local_patch("resolver_hosts", root, "1.31.8")
 
     def test_local_nginx_header_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -133,15 +136,14 @@ class CheckNginxPatchesTests(unittest.TestCase):
             outside = Path(directory) / "outside.h"
             outside.write_text('#define NGINX_VERSION "1.31.8"\n', encoding="utf-8")
             self.create_symlink(root / "src/core/nginx.h", outside)
-            info = mod.NginxInfo()
             with self.assertRaises(ValueError):
-                mod.detect_nginx_version(root, info)
+                mod.find_nginx_h(root)
 
     def test_upstream_directory_is_fetched_once_for_multiple_patch_names(self):
-        payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch"}]'
+        payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch", "type": "file", "path": "patches/nginx/1.31.8/nginx-1.31.8-resolver_hosts.patch"}]'
         with patch.object(mod, "fetch_url", return_value=payload) as fetch:
-            exists, source = mod.upstream_patch_exists("resolver_hosts", "1.31.8", "test-token")
-            missing, missing_source = mod.upstream_patch_exists("missing_patch", "1.31.8", "test-token")
+            exists, source = mod.upstream_patch_exists("resolver_hosts", "1.31.8", "test-token", OPENRESTY_SHA)
+            missing, missing_source = mod.upstream_patch_exists("missing_patch", "1.31.8", "test-token", OPENRESTY_SHA)
         self.assertTrue(exists)
         self.assertFalse(missing)
         self.assertEqual(source, missing_source)
@@ -149,10 +151,10 @@ class CheckNginxPatchesTests(unittest.TestCase):
 
     def test_missing_upstream_patch_is_reported_as_missing(self):
         entry = mod.Entry(name="missing_patch", line=1, state="active", raw="missing_patch")
-        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        source = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref={OPENRESTY_SHA}"
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(mod, "upstream_patch_exists", return_value=(False, source)):
-                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None, mod.OpenRestyInfo(commit=OPENRESTY_SHA))
         self.assertEqual(entry.status, "Missing")
         self.assertEqual(summary["missing patches"], 1)
         self.assertEqual(failures, 1)
@@ -162,10 +164,10 @@ class CheckNginxPatchesTests(unittest.TestCase):
 
     def test_existing_upstream_patch_is_reported_as_ok(self):
         entry = mod.Entry(name="resolver_hosts", line=1, state="active", raw="resolver_hosts")
-        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        source = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref={OPENRESTY_SHA}"
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(mod, "upstream_patch_exists", return_value=(True, source)):
-                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None, mod.OpenRestyInfo(commit=OPENRESTY_SHA))
         self.assertEqual(entry.status, "OK")
         self.assertEqual(summary["missing patches"], 0)
         self.assertEqual(failures, 0)

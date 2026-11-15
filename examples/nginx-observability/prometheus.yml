@@ -1,0 +1,11 @@
+# Monitoring PC: merge this job into your existing scrape_configs.
+# The target must match OTEL_PROMETHEUS_LISTEN on that same PC.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: nginx-otel-gateway
+    honor_labels: true
+    honor_timestamps: true
+    static_configs:
+      - targets: ["127.0.0.1:9464"]

@@ -1,5 +1,40 @@
 # Repository maintenance checks
 
+## Native NGINX for Ubuntu 26.04
+
+The native build supports a declarative configuration file or interactive prompts.
+Its default prefix is /opt/nginx, with private OpenSSL, LuaJIT, ModSecurity and
+open-appsec subdirectories. Upstream compilation runs without root privileges;
+only staged installation requires sudo.
+
+Read [the native NGINX guide](docs/native-nginx.de.md) and start from
+[examples/native-nginx.conf](examples/native-nginx.conf):
+
+~~~bash
+cp examples/native-nginx.conf native-nginx.conf
+bash scripts/build-nginx.sh --config ./native-nginx.conf deps
+bash scripts/build-nginx.sh --config ./native-nginx.conf all
+~~~
+
+Alternatively run the build with --interactive after installing its prerequisites.
+The build does not activate a production NGINX service or configure ModSecurity
+rules, CrowdSec or the external open-appsec agent. The enabled FIPS provider is
+checked for actual operation; this does **not** establish CMVP validation of the
+custom build or every module.
+
+[Native OpenTelemetry setup](examples/nginx-observability/README.de.md) provides
+configuration and systemd templates for sending local NGINX metrics to another
+PC over mutual TLS. The configure-otelcol-native.sh helper accepts the same safe
+configuration format and interactive input, and renders target-host installation
+instructions. It does not install or start services on the machine running it.
+
+The native NGINX CI builds both the unpatched and selected OpenResty-patched
+profiles on Ubuntu 26.04, checks final ELF/library properties and FIPS behavior,
+then tests local TLS 1.2/1.3, Lua, module loading and stub_status.
+This build workflow uses a read-only repository token and retains evidence as
+optional short-lived artifacts; it does not push build logs into main or perform
+artifact cleanup. The separate cleanup workflow continues to manage retention.
+
 ## Custom Unbound TLS providers
 
 `scripts/build-custom-unbound.sh --tls-provider NAME` selects an explicit TLS provider. The default is `aws-lc`. The GitHub build matrix checks OpenSSL, AWS-LC, and BoringSSL separately, including a local DNS-over-TLS query and checks that TLS libraries come from the selected provider's installation.
@@ -82,7 +117,7 @@ Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHu
 
 ## Artifact cleanup
 
-Before every workflow artifact upload, the workflow performs a repository-wide artifact cleanup. It lists all GitHub Actions artifacts for the repository, groups them by logical artifact name, keeps only the newest artifact in each logical group, and deletes older artifacts to reduce repository-wide artifact storage pressure.
+Most existing workflows perform a repository-wide artifact cleanup before uploading; the native NGINX build is the read-only exception described above. It lists all GitHub Actions artifacts for the repository, groups them by logical artifact name, keeps only the newest artifact in each logical group, and deletes older artifacts to reduce repository-wide artifact storage pressure.
 
 Logical artifact groups ignore generated numeric suffixes that are commonly used for run IDs or attempts. For example, `custom-unbound-openssl-27057922177` and `custom-unbound-openssl-26391112689` are both cleaned as the `custom-unbound-openssl` group, while stable report names such as `nginx-patch-report` and `actions-version-report` stay unchanged.
 

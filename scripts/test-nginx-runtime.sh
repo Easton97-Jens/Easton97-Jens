@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Local CI smoke test only: starts an isolated NGINX on loopback, then stops it.
+# No production configuration or external WAF agent is changed.
+set -Eeuo pipefail
+PREFIX="${PREFIX:-/opt/nginx}"
+NGINX_BIN="${NGINX_BIN:-$PREFIX/sbin/nginx}"
+OPENSSL_PREFIX="${OPENSSL_PREFIX:-$PREFIX/openssl}"
+CI_DIR="${CI_DIR:-${WORKDIR:-$PWD/.build/nginx}/ci}"
+ENABLE_HTTP_LUA="${ENABLE_HTTP_LUA:-1}"
+ENABLE_OPENAPPSEC="${ENABLE_OPENAPPSEC:-1}"
+mkdir -p "$CI_DIR"
+runtime="$(mktemp -d "$CI_DIR/runtime.XXXXXX")"
+nginx_pid=""
+cleanup() {
+  if [[ -n "$nginx_pid" ]]; then
+    kill -QUIT "$nginx_pid" 2>/dev/null || true
+    wait "$nginx_pid" 2>/dev/null || true
+  fi
+  rm -f "$runtime/key.pem"
+}
+trap cleanup EXIT
+[[ -z "${OPENSSL_CONF:-}" && -z "${OPENSSL_MODULES:-}" && -z "${LD_LIBRARY_PATH:-}" ]] ||
+  { echo "Remove process-wide OpenSSL/library overrides before testing" >&2; exit 1; }
+read -r http_port tls_port < <(python3 - <<'PY'
+import socket
+with socket.socket() as first, socket.socket() as second:
+    first.bind(("127.0.0.1", 0))
+    second.bind(("127.0.0.1", 0))
+    print(first.getsockname()[1], second.getsockname()[1])
+PY
+)
+"$OPENSSL_PREFIX/bin/openssl" req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+  -sha256 -noenc -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+  -keyout "$runtime/key.pem" -out "$runtime/cert.pem" > "$runtime/cert.log" 2>&1
+mkdir -p "$runtime/tmp"
+cat > "$runtime/nginx.conf" <<EOF
+daemon off;
+master_process off;
+pid $runtime/nginx.pid;
+error_log $runtime/error.log notice;
+events { worker_connections 64; }
+http {
+  access_log $runtime/access.log;
+  client_body_temp_path $runtime/tmp/client;
+  proxy_temp_path $runtime/tmp/proxy;
+  fastcgi_temp_path $runtime/tmp/fastcgi;
+  scgi_temp_path $runtime/tmp/scgi;
+  uwsgi_temp_path $runtime/tmp/uwsgi;
+EOF
+if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+  cat >> "$runtime/nginx.conf" <<EOF
+  lua_package_path "$PREFIX/lualib/?.lua;$PREFIX/lualib/?/init.lua;;";
+  lua_package_cpath "$PREFIX/lualib/?.so;;";
+EOF
+fi
+cat >> "$runtime/nginx.conf" <<EOF
+  server {
+    listen 127.0.0.1:$http_port;
+    listen 127.0.0.1:$tls_port ssl;
+    server_name localhost;
+    ssl_certificate $runtime/cert.pem;
+    ssl_certificate_key $runtime/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384;
+    ssl_conf_command Ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;
+    ssl_ecdh_curve prime256v1:secp384r1;
+    location = / { return 200 "native-nginx-ok\n"; }
+    location = /stub_status { stub_status; }
+EOF
+if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+  cat >> "$runtime/nginx.conf" <<'EOF'
+    location = /lua {
+      content_by_lua_block {
+        local json = require "cjson"
+        local cache = require "resty.lrucache"
+        assert(cache.new(4))
+        ngx.say(json.encode({ok = true}))
+      }
+    }
+EOF
+fi
+printf '  }\n}\n' >> "$runtime/nginx.conf"
+"$NGINX_BIN" -t -p "$runtime/" -c "$runtime/nginx.conf"
+if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then
+  # Load/ABI check only. Agent behavior and WAF policy belong to separate setup.
+  { printf 'load_module %s/modules/libngx_module.so;\n' "$PREFIX"; cat "$runtime/nginx.conf"; } > "$runtime/attachment.conf"
+  "$NGINX_BIN" -t -p "$runtime/" -c "$runtime/attachment.conf"
+fi
+"$NGINX_BIN" -p "$runtime/" -c "$runtime/nginx.conf" > "$runtime/process.log" 2>&1 &
+nginx_pid=$!
+ready=0
+for attempt in {1..30}; do
+  if curl --silent --show-error --fail --max-time 1 "http://127.0.0.1:$http_port/" > "$runtime/http.txt" 2>/dev/null; then
+    ready=1; break
+  fi
+  kill -0 "$nginx_pid"
+  sleep 0.2
+done
+[[ "$ready" == 1 && "$(cat "$runtime/http.txt")" == native-nginx-ok ]]
+curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$http_port/stub_status" > "$runtime/status.txt"
+grep -q 'Active connections:' "$runtime/status.txt"
+if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+  curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$http_port/lua" |
+    python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": True}'
+fi
+for protocol in 1.2 1.3; do
+  curl --fail --silent --show-error --max-time 10 --cacert "$runtime/cert.pem" \
+    "--tlsv$protocol" --tls-max "$protocol" --resolve "localhost:$tls_port:127.0.0.1" \
+    "https://localhost:$tls_port/" > "$runtime/tls-$protocol.txt"
+  [[ "$(cat "$runtime/tls-$protocol.txt")" == native-nginx-ok ]]
+done
+printf 'PASS: HTTP, stub_status, selected Lua/attachment checks, TLS 1.2 and TLS 1.3\n' |
+  tee "$CI_DIR/runtime-summary.txt"
