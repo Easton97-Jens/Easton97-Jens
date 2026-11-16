@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
+_Automatisch erzeugt: 2026-11-16 10:41:17 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -155,7 +155,7 @@ _Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 - 🔢 Local HEAD: `6f9d7c1373262c541324a16a358785b33ef116cf`
 - 🏷️ Local describe: `pcre2-10.49`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `b55af00d6a4795cd5eb3e9e166a888ab85b1c246`
+- ☁️ Remote HEAD: `b1502463ea22714354b1487dc267b130a7267e41`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `pcre2-10.49` (Commit `6f9d7c1373262c541324a16a358785b33ef116cf`)
 - 📌 Tag-Status: **Up to date**
@@ -210,10 +210,10 @@ _Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 
 - 🌐 URL: `https://github.com/nginx/njs.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/njs`
-- 🔢 Local HEAD: `2786bd98a5363849f5641b624469251800e677f0`
-- 🏷️ Local describe: `1.0.2-66-g2786bd98`
+- 🔢 Local HEAD: `8edb36aa0979c54e57d033cd73dc10dab6f98713`
+- 🏷️ Local describe: `1.0.2-67-g8edb36aa`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `2786bd98a5363849f5641b624469251800e677f0`
+- ☁️ Remote HEAD: `8edb36aa0979c54e57d033cd73dc10dab6f98713`
 - 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `1.0.2` (Commit `72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -756,7 +756,7 @@ _Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 - 🔢 Local HEAD: `2f4e3a5fec05394068cfa7379890ab552483a8a6`
 - 🏷️ Local describe: `openssl-4.1.0`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `021b8c18ad1217fe938f96f098e1105a53d6ee12`
+- ☁️ Remote HEAD: `6c59c6c0e71d819d7f81831ba148b37d52896957`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `rsaref` (Commit `9d98df23f38afa21e159d910335b49fb196206e8`)
 - 📌 Tag-Status: **UPDATE verfügbar**
@@ -819,7 +819,7 @@ _Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 - 🔢 Local HEAD: `f0cd7067d950921427c91ade4ecf060e944f88eb`
 - 🏷️ Local describe: `release-1.26.2`
 - 🌿 Default branch: `master`
-- ☁️ Remote HEAD: `f0653284d69076f22c769170714045019ab4c261`
+- ☁️ Remote HEAD: `390a2e2d7c8c2ef6a74cf00d4e178585310eede9`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `release-1.26.2` (Commit `f0cd7067d950921427c91ade4ecf060e944f88eb`)
 - 📌 Tag-Status: **Up to date**
@@ -839,7 +839,7 @@ _Automatisch erzeugt: 2026-11-14 17:52:55 UTC_
 - 🔢 Local HEAD: `6a22a4d7a111f6b52391910e40ad3681a09cfb9c`
 - 🏷️ Local describe: `v1.26.0`
 - 🌿 Default branch: `main`
-- ☁️ Remote HEAD: `9a764b6324552cda4ac4ea55d0b4f353fad01511`
+- ☁️ Remote HEAD: `9595a0dda7990b95cc2ff728d2524d7db0a8b7f3`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.26.0` (Commit `6a22a4d7a111f6b52391910e40ad3681a09cfb9c`)
 - 📌 Tag-Status: **Up to date**
