@@ -10,7 +10,7 @@ fi
 step_openappsec() (
   set -euo pipefail
   local variable
-  for variable in WORKDIR PREFIX APPSEC_PREFIX CC CXX HARDEN_CC_FLAGS HARDEN_LD_FLAGS JOBS CI_DIR; do
+  for variable in WORKDIR PREFIX OPENSSL_PREFIX APPSEC_PREFIX CC CXX HARDEN_CC_FLAGS HARDEN_LD_FLAGS JOBS CI_DIR; do
     [[ -n "${!variable:-}" ]] || { printf 'Missing build variable: %s\n' "$variable" >&2; exit 1; }
   done
   declare -F log die install_stage >/dev/null || {
@@ -28,6 +28,8 @@ step_openappsec() (
   [[ -f "$source_dir/CMakeLists.txt" ]] || die "Missing pinned attachment source: $source_dir"
   [[ -f "$nginx_source/objs/ngx_auto_config.h" && -f "$nginx_source/objs/ngx_auto_headers.h" ]] ||
     die 'Configure NGINX before building its open-appsec attachment.'
+  [[ -f "$OPENSSL_PREFIX/include/openssl/ssl.h" && -f "$nginx_source/objs/lib/pcre/src/pcre2.h" ]] ||
+    die 'Build the matching private OpenSSL and PCRE2 headers before the attachment.'
   [[ -x "$nginx_bin" ]] || die "Install the matching NGINX binary first: $nginx_bin"
   mkdir -p "$CI_DIR"
 
@@ -83,7 +85,14 @@ if(NOT IS_ABSOLUTE "${NGINX_SOURCE_DIR}" OR
    NOT EXISTS "${NGINX_SOURCE_DIR}/objs/ngx_auto_config.h")
     message(FATAL_ERROR "NGINX_SOURCE_DIR must name the configured NGINX source tree")
 endif()
+if(NOT IS_ABSOLUTE "${NGINX_OPENSSL_INCLUDE_DIR}" OR
+   NOT EXISTS "${NGINX_OPENSSL_INCLUDE_DIR}/openssl/ssl.h" OR
+   NOT EXISTS "${NGINX_SOURCE_DIR}/objs/lib/pcre/src/pcre2.h")
+    message(FATAL_ERROR "Matching private OpenSSL and PCRE2 headers are required")
+endif()
 set(NGX_INCLUDES
+    "${NGINX_OPENSSL_INCLUDE_DIR}"
+    "${NGINX_SOURCE_DIR}/objs/lib/pcre/src"
     "${NGINX_SOURCE_DIR}"
     "${NGINX_SOURCE_DIR}/src"
     "${NGINX_SOURCE_DIR}/src/core"
@@ -162,6 +171,7 @@ PY
     -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
     -DCMAKE_INSTALL_PREFIX="$APPSEC_PREFIX" \
     -DNGINX_SOURCE_DIR="$nginx_source" \
+    -DNGINX_OPENSSL_INCLUDE_DIR="$OPENSSL_PREFIX/include" \
     -DATTACHMENT_TYPE=nginx 2>&1 | tee "$CI_DIR/openappsec-configure.log"
 
   cmake --build "$build_dir" --target ngx_module --parallel "$JOBS" --verbose \

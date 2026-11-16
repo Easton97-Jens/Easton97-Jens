@@ -602,6 +602,137 @@ class NativeArtifactFixtureTests(NativeShellTest):
         self.assertFalse((self.workdir / "build-profile.sha256").exists())
 
 
+@unittest.skipUnless(shutil.which("make"), "make required")
+class NativeInstallRustTests(NativeShellTest):
+    TOOLCHAIN = "1.99.0"
+
+    def setUp(self):
+        super().setUp()
+        self.nginx = self.work / "uncreated-work" / "nginx"
+        self.nginx.mkdir(parents=True)
+        self.reports = self.work / "uncreated-ci"
+        self.reports.mkdir()
+        self.prefix = self.work / "uncreated-prefix"
+        self.tools = self.work / "path-tools"
+        self.tools.mkdir()
+        self.selected = self.work / "selected-toolchain"
+        self.selected.mkdir()
+        self.rustc = self.selected / "rustc"
+        self.cargo = self.selected / "cargo"
+        self.write_executable(self.rustc,
+                              '#!/bin/sh\n[ "$1" = --version ] || exit 98\n'
+                              'printf "rustc selected-fixture 1.99.0\\n"\n')
+        self.write_executable(self.tools / "rustc",
+                              '#!/bin/sh\nprintf "unexpected PATH compiler\\n" '
+                              '> "$NATIVE_TEST_REPORTS/path-compiler-used"\nexit 96\n')
+        self.write_executable(self.tools / "rustup", r'''#!/bin/sh
+case "$*" in
+    'run 1.99.0 rustc --version') exec "$NATIVE_TEST_TOOLCHAIN/rustc" --version ;;
+    'which --toolchain 1.99.0 cargo') printf '%s/cargo\n' "$NATIVE_TEST_TOOLCHAIN" ;;
+    'which --toolchain 1.99.0 rustc') printf '%s/rustc\n' "$NATIVE_TEST_TOOLCHAIN" ;;
+    *) printf 'Unexpected fixture rustup command\n' >&2; exit 98 ;;
+esac
+''')
+        self.write_executable(self.cargo, r'''#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+if sys.argv[1:] == ["--version"]:
+    print("cargo selected-fixture 1.99.0")
+    raise SystemExit(0)
+if sys.argv[1:] != ["build", "--locked"]:
+    raise SystemExit("Unexpected fixture cargo command")
+reports = Path(os.environ["NATIVE_TEST_REPORTS"])
+environment = {name: os.environ.get(name) for name in (
+    "RUSTC", "RUSTUP_TOOLCHAIN", "OPENSSL_DIR", "RUSTFLAGS", "NGX_RUSTC_OPT",
+)}
+(reports / "install-cargo-environment.json").write_text(json.dumps(environment))
+# Reproduce Cargo's compiler selection: a missing RUSTC falls back to PATH.
+compiler = os.environ.get("RUSTC") or "rustc"
+result = subprocess.run([compiler, "--version"], check=True, capture_output=True, text=True)
+(reports / "install-compiler.txt").write_text(result.stdout)
+''')
+        # A generated NGINX Makefile already contains Cargo's selected path.
+        # Its install target may still run the Rust dependency in a new process.
+        (self.nginx / "Makefile").write_text(
+            ".PHONY: install acme\n"
+            "install: acme\n"
+            '\tmkdir -p "$(DESTDIR)$(PREFIX)/sbin"\n'
+            '\tprintf "fixture nginx\\n" > "$(DESTDIR)$(PREFIX)/sbin/nginx"\n'
+            "acme:\n"
+            f'\tprintf "make dependency started\\n" > "{self.reports}/make-started"\n'
+            f'\t"{self.cargo}" build --locked\n'
+        )
+
+    def write_executable(self, path, content):
+        path.write_text(content)
+        path.chmod(0o755)
+
+    def install(self):
+        return self.run_shell(
+            r'''
+unset -f make mkdir rustup
+unset RUSTC NGX_CARGO RUSTUP_TOOLCHAIN
+setup_defaults
+LIB_CC_FLAGS='-O2 -fPIC -fstack-protector-strong'
+HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now,-z,noexecstack'
+# The real Make/Cargo dependency chain runs. Replace only deployment with
+# a copy into the temporary test prefix; no ownership changes or sudo run.
+install_stage() {
+    [[ "$1/" == "$WORKDIR/stage/"* && "$PREFIX" == "$NATIVE_TEST_TARGET" ]] || return 98
+    mkdir -p "$PREFIX/sbin"
+    cp "$1$PREFIX/sbin/nginx" "$PREFIX/sbin/nginx"
+}
+as_root() {
+    [[ "${1-}" == install && "${2-}" == -d ]] || return 98
+    printf '%s\n' "$*" >> "$CI_DIR/deployment-directory-requests"
+}
+step_install
+''',
+            overrides={
+                "PATH": str(self.tools) + os.pathsep + os.environ.get("PATH", ""),
+                "NATIVE_TEST_REPORTS": str(self.reports),
+                "NATIVE_TEST_TOOLCHAIN": str(self.selected),
+                "NATIVE_TEST_TARGET": str(self.prefix),
+                "RUST_TOOLCHAIN": self.TOOLCHAIN,
+                "ENABLE_ACME": "1", "JOBS": "1",
+                "OPENSSL_PREFIX": str(self.prefix / "openssl"),
+            },
+        )
+
+    def test_install_make_dependency_uses_selected_rust_compiler_and_build_environment(self):
+        self.assert_success(self.install())
+        environment = json.loads((self.reports / "install-cargo-environment.json").read_text())
+        self.assertEqual(environment["RUSTC"], str(self.rustc))
+        self.assertEqual(environment["RUSTUP_TOOLCHAIN"], self.TOOLCHAIN)
+        self.assertEqual(environment["OPENSSL_DIR"], str(self.prefix / "openssl"))
+        self.assertEqual(environment["NGX_RUSTC_OPT"], "--locked")
+        self.assertIn("relocation-model=pic", environment["RUSTFLAGS"])
+        self.assertEqual((self.reports / "install-compiler.txt").read_text(),
+                         "rustc selected-fixture 1.99.0\n")
+        self.assertFalse((self.reports / "path-compiler-used").exists())
+        self.assertEqual((self.prefix / "sbin/nginx").read_text(), "fixture nginx\n")
+
+    def test_missing_or_failed_selected_compiler_stops_install_before_make_and_deployment(self):
+        for failure in ("missing", "failed"):
+            with self.subTest(compiler=failure):
+                if failure == "missing":
+                    self.rustc.unlink()
+                else:
+                    self.write_executable(self.rustc, "#!/bin/sh\nexit 42\n")
+                result = self.install()
+                self.assert_rejected(result)
+                self.assertIn("Requested Rust toolchain is not installed", result.stderr)
+                self.assertFalse((self.reports / "make-started").exists())
+                self.assertFalse((self.reports / "install-cargo-environment.json").exists())
+                self.assertFalse((self.reports / "path-compiler-used").exists())
+                self.assertFalse((self.reports / "deployment-directory-requests").exists())
+                self.assertFalse(self.prefix.exists())
+
+
 @unittest.skipUnless(shutil.which("gcc") and shutil.which("make"), "gcc/make required")
 class NativeRebuildTests(NativeShellTest):
     def test_text_export_manifest_with_so_suffix_is_not_a_native_object(self):

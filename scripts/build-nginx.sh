@@ -681,9 +681,12 @@ step_build() (
 )
 step_install() (
   cd "$WORKDIR/nginx"
+  # install depends on the ACME Cargo target too. A separately invoked install
+  # must retain the selected compiler instead of falling back to PATH/rustup.
+  step_rust; build_environment
   local stage directory
   stage="$(new_stage nginx)"
-  make DESTDIR="$stage" install
+  make DESTDIR="$stage" install 2>&1 | tee "$CI_DIR/nginx-install.log"
   install_stage "$stage"
   as_root install -d -m 0755 -o root -g root "$PREFIX/run" "$PREFIX/logs"
   for directory in client_body proxy fastcgi uwsgi scgi; do
