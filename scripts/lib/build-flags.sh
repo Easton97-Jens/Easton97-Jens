@@ -16,8 +16,64 @@ load_build_flags() {
 
   while IFS= read -r line || [[ -n "$line" ]]; do
     ((number+=1))
-    line="${line%$'\r'}"
+    line="${line%
+
+    if [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
+      case "$key" in
+        BUILD_CC_OPT|BUILD_LD_OPT|NGINX_CC_EXTRA|OPENSSL_TEST_ENABLE_OPTIONS|\
+        OPENSSL_TEST_DISABLE_OPTIONS|OPENSSL_UNBOUND_OPTIONS|\
+        OPENSSL_NGINX_OPTIONS|NGINX_BASE_OPTIONS) ;;
+        *) build_flags_error "$file:$number: unknown group $key"; return 1 ;;
+      esac
+      [[ ! -v "seen[$key]" ]] ||
+        { build_flags_error "$file:$number: duplicate group $key"; return 1; }
+      seen["$key"]=1
+      current="$key"
+      printf -v "$key" '%s' ''
+      # Legacy one-line format is accepted; every word is checked separately.
+      if [[ -n "$value" ]]; then
+        read -r -a words <<< "$value"
+        for token in "${words[@]}"; do
+          [[ "$token" =~ ^[A-Za-z0-9_+./=,:-]+$ ]] ||
+            { build_flags_error "$file:$number: unsafe flag in $key"; return 1; }
+          printf -v "$key" '%s' "${!key:+${!key} }$token"
+        done
+      fi
+    elif [[ "$line" =~ ^[[:space:]]+([A-Za-z0-9_+./=,:-]+)[[:space:]]*$ ]]; then
+      [[ -n "$current" ]] ||
+        { build_flags_error "$file:$number: flag without group"; return 1; }
+      token="${BASH_REMATCH[1]}"
+      printf -v "$current" '%s' "${!current:+${!current} }$token"
+    else
+      build_flags_error "$file:$number: expected GROUP= or one indented literal flag"
+      return 1
+    fi
+  done < "$file"
+
+  for key in "${required[@]}"; do
+    [[ -v "seen[$key]" && -n "${!key}" ]] ||
+      { build_flags_error "$file: missing or empty group $key"; return 1; }
+    export "$key"
+  done
+}
+
+build_flags_words() {
+  local key="$1" array="$2"
+  local -a words=()
+  read -r -a words <<< "${!key}"
+  local -n target="$array"
+  target+=("${words[@]}")
+}
+\r'}"
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    # Inline descriptions start after whitespace and '#'; never interpret them.
+    if [[ "$line" == *'#'* ]]; then
+      [[ "$line" =~ ^(.*[[:space:]])#.*$ ]] ||
+        { build_flags_error "$file:$number: '#' requires whitespace"; return 1; }
+      line="${BASH_REMATCH[1]}"
+    fi
+    [[ "$line" =~ ^[[:space:]]*$ ]] && continue
 
     if [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]]; then
       key="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"

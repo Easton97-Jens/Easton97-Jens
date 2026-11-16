@@ -27,8 +27,11 @@ class BuildFlagsTests(unittest.TestCase):
         result = self.run_reader(CONFIG.read_text())
         self.assertEqual(result.returncode, 0, result.stderr)
         config = CONFIG.read_text()
-        self.assertIn("OPENSSL_UNBOUND_OPTIONS=\n  enable-quic\n  enable-ktls", config)
-        self.assertIn("  enable-thread-pool\n  enable-tfo", config)
+        self.assertIn("OPENSSL_UNBOUND_OPTIONS=\n", config)
+        self.assertIn("  enable-quic", config)
+        self.assertIn("  enable-ktls", config)
+        self.assertIn("  enable-thread-pool", config)
+        self.assertIn("  enable-tfo", config)
 
     def test_custom_unbound_uses_shared_flags_for_every_provider(self):
         script = (ROOT / "scripts/build-custom-unbound.sh").read_text()
@@ -41,7 +44,7 @@ class BuildFlagsTests(unittest.TestCase):
 
     def test_reject_shell_commands(self):
         result = self.run_reader(CONFIG.read_text().replace(
-            "  -O2\n", "  -O2; touch /tmp/sentinel\n", 1))
+            "  -O2 ", "  -O2; touch /tmp/sentinel ", 1))
         self.assertNotEqual(result.returncode, 0)
 
     def test_one_flag_per_line(self):
@@ -53,22 +56,50 @@ class BuildFlagsTests(unittest.TestCase):
                 headers += 1
                 continue
             self.assertTrue(line.startswith("  "), line)
-            self.assertEqual(len(line.split()), 1, line)
+            flag, marker, comment = line.partition("#")
+            self.assertEqual(marker, "#", line)
+            self.assertTrue(comment.strip(), line)
+            self.assertEqual(len(flag.split()), 1, line)
         self.assertEqual(headers, 8)
 
     def test_reject_unindented_flag(self):
-        data = CONFIG.read_text().replace("  -O2\n", "-O2\n", 1)
+        data = CONFIG.read_text().replace("  -O2 ", "-O2 ", 1)
         self.assertNotEqual(self.run_reader(data).returncode, 0)
 
     def test_reject_two_indented_flags(self):
-        data = CONFIG.read_text().replace("  -O2\n", "  -O2 -g\n", 1)
+        data = CONFIG.read_text().replace("  -O2 ", "  -O2 -g ", 1)
         self.assertNotEqual(self.run_reader(data).returncode, 0)
 
     def test_legacy_inline_format(self):
-        data = CONFIG.read_text().replace(
-            "BUILD_CC_OPT=\n  -O2\n  -fstack-protector-strong\n",
-            "BUILD_CC_OPT=-O2 -fstack-protector-strong\n", 1)
-        self.assertEqual(self.run_reader(data).returncode, 0)
+        lines = CONFIG.read_text().splitlines()
+        index = lines.index("BUILD_CC_OPT=")
+        self.assertTrue(lines[index + 1].strip().startswith("-O2 "))
+        self.assertTrue(lines[index + 2].strip().startswith("-fstack-protector-strong "))
+        lines[index:index + 3] = ["BUILD_CC_OPT=-O2 -fstack-protector-strong # Altformat"]
+        self.assertEqual(self.run_reader("\n".join(lines)).returncode, 0)
+
+    def test_inline_comments_are_ignored(self):
+        result = self.run_reader(CONFIG.read_text())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no-ktls", result.stdout)
+        self.assertNotIn("Kernel-TLS", result.stdout)
+        self.assertNotIn("#", result.stdout)
+
+    def test_no_deprecated_keeps_unbound_ecdsa_available(self):
+        # Unbound uses ECDSA_sign on OpenSSL configurations without EVP_PKEY_fromdata.
+        text = CONFIG.read_text()
+        self.assertIn("no-deprecated nicht setzen", text)
+        self.assertNotIn("  no-deprecated ", text)
+
+    def test_comment_requires_separator(self):
+        altered = CONFIG.read_text().replace("  -O2 ", "  -O2#", 1)
+        self.assertNotEqual(self.run_reader(altered).returncode, 0)
+
+    def test_reject_flag_after_comment(self):
+        # A misleading second option in a comment must never be interpreted as a flag.
+        altered = CONFIG.read_text().replace("  -O2 ", "  -O2 # -fomit-frame-pointer ", 1)
+        result = self.run_reader(altered)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_reject_duplicate(self):
         result = self.run_reader(CONFIG.read_text() + "\nBUILD_CC_OPT=-O0\n")

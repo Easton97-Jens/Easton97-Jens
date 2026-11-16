@@ -684,3 +684,8 @@ Die Datei wird **nicht als Shellcode ausgeführt**: Der gemeinsame Leser erlaubt
 ### Lesbare Flagblöcke und Unbound-Buildvoraussetzungen
 
 In `.deps/build-flags.conf` stehen die Optionen nun **jeweils untereinander**: Die Schlüsselzeile ist `BUILD_CC_OPT=`, darunter folgt pro eingerückter Zeile genau ein Flag. Der gemeinsame Parser liest die Blöcke ohne `source`/`eval`, lehnt nicht deklarierte Schlüssel und ausführbare Eingaben ab und akzeptiert weiterhin bisherige einzeilige Einstellungen. Die Reihenfolge der Flags bleibt erhalten. Der deklarierte Linker `-fuse-ld=lld` benötigt das Paket `lld`; die Custom-Unbound-CI installiert dieses und das Skript prüft das Vorhandensein von `ld.lld` vor dem Kompilieren. Die veraltete GOST-Engine-Erkennung wird mit `--disable-gost` für OpenSSL 4, AWS-LC und BoringSSL deaktiviert.
+
+
+### Kurze Kommentare hinter den Build-Flags
+
+Jedes aktive Flag in `.deps/build-flags.conf` hat nun rechts einen kurzen Kommentar mit seiner Wirkung. Der gemeinsame Parser verwirft nur diese Inline-Kommentare und reicht weiterhin ausschließlich die geprüften Flags an die Buildprogramme weiter. Im Testprofil wird `no-deprecated` bewusst nicht mehr aktiviert, weil der verwendete Unbound-Quellstand noch veraltete OpenSSL-ECDSA-APIs prüft. Die veralteten TLS-Protokolle, schwachen Chiffren und der Legacy-Provider bleiben weiterhin deaktiviert. ECDSA für DNSSEC bleibt aktiviert. Sonar-/CI-Prüfungen müssen nach dieser Änderung erneut laufen.
