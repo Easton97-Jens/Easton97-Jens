@@ -500,6 +500,40 @@ Beliebige empfangene TLVs werden nicht unverändert weitergereicht. Der aktuelle
 enthält außerdem die zu OpenSSL 4 passenden const-Typen für die X509-Abfragen;
 der untersuchte alte 1.31.3-Patch ist hierfür nicht erforderlich.
 
+#### Was der alte OpenResty-Patch tatsächlich ändert
+
+Verglichen wurden der vollständige
+[`stream_proxy_protocol_v2`-Patch für 1.31.3](https://github.com/openresty/openresty/blob/1779c93a7eb5ab5b3c0fc45b9224107db9f3829e/patches/nginx/1.31.3/nginx-1.31.3-stream_proxy_protocol_v2.patch)
+und der oben verlinkte native Writer einschließlich seiner Stream-Aufrufstellen.
+Die beiden Implementierungen sind nicht bytegleich:
+
+| Bereich | Alter OpenResty-Patch | Gepinnter NGINX 1.31.8 |
+| --- | --- | --- |
+| Stream-Konfiguration | Fügt `off/on/v2`, größere Puffer und den IPv4-/IPv6-Writer hinzu | Nativ enthalten |
+| TLS-Angaben | Schreibt TLS-Version, Cipher, Zertifikatsstatus, Client-CN und Signatur-/Schlüsselalgorithmus | Ebenfalls vorhanden, wenn NGINX selbst TLS terminiert |
+| SNI und CRC32c | Im Patch ausdrücklich nicht implementiert | Im nativen Writer implementiert |
+| ALPN | Innerhalb des SSL-TLV-Unterbereichs geschrieben | Eigenes TLV auf der oberen Ebene |
+| Zertifikatsprüfung | Ohne Clientzertifikat bleibt `verify` durch Nullinitialisierung 0; `CERT_CONN` hängt von erfolgreicher Prüfung ab | Beginnt mit `verify=1`; unterscheidet aktuelles Zertifikat und wiederaufgenommene Sitzung |
+| OCSP-Fehler | Verhindert `CERT_CONN`, ändert den Prüfstatus aber nicht | Setzt bei sonst gültiger Prüfung den Fehlerstatus auf `CERT_REVOKED` |
+| Client-CN/X509 | Rohe ASN.1-Bytes und ältere nicht-const Zeigertypen | Konvertierung in UTF-8 und Behandlung der OpenSSL-4-const-API |
+| NPN | Fallback, falls kein ALPN ausgehandelt wurde | Nur ALPN; kein NPN-Fallback |
+| Mail-Aufruf | Ergänzt beim vorhandenen Mail-Writer-Aufruf den Versionsparameter `1` | Begründet keine Pflicht zum Bau des Mail-Moduls |
+
+Die [PROXY-Spezifikation von HAProxy](https://github.com/haproxy/haproxy/blob/master/doc/proxy-protocol.txt)
+beschreibt ALPN als eigenes TLV, den Client-CN in UTF-8 und `verify=0` für ein
+vorgelegtes, erfolgreich geprüftes Zertifikat. Das spricht für die native
+Umsetzung. Der NPN-Fallback ist ein tatsächlicher Legacy-Unterschied; der alte
+Patch aktiviert NPN allerdings nicht selbst. Der gepinnte Stream-TLS-Code
+registriert einen ALPN-Callback und keinen NPN-Advertise-Callback.
+
+**Entscheidung:** Den alten Backport für diesen Pin deaktiviert lassen und
+`proxy_protocol v2;` bei einem geeigneten Backend gezielt verwenden. Im
+OpenResty-Verzeichnis für 1.31.8 gibt es diesen Patch nicht mehr. Für den
+vorgesehenen TLS-1.2-/TLS-1.3-Aufbau ist kein Bedarf am alten NPN-Verhalten belegt.
+Ein Backend, das von der alten TLV-Anordnung oder Zertifikatsdarstellung abhängt,
+benötigt einen eigenen Kompatibilitätstest. Diese Entscheidung beruht auf dem
+verglichenen Code und seinen Unterschieden.
+
 PROXY v2 und seine CRC32c-Prüfsumme verschlüsseln oder authentifizieren keine
 Metadaten. Auch bei `proxy_ssl on` sendet NGINX den PROXY-Kopf vor dem TLS-Handshake
 zum Backend. Die Backend-Strecke muss deshalb bei entsprechendem Schutzbedarf
