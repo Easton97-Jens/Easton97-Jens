@@ -159,9 +159,23 @@ CET-Abdeckung von Assembler, JIT-Code oder fremden Systembibliotheken.
 
 Eine konkrete Ausnahme ist LuaJIT: Sein gepinntes
 [`src/Makefile`](https://github.com/openresty/luajit2/blob/a9381a0912c2423a51fb1986d2d6f19ca9e8daed/src/Makefile)
-setzt `-U_FORTIFY_SOURCE`. Diese upstream vorgesehene Ausnahme bleibt erhalten.
-Ein Fortify-Flag im äußeren Make-Aufruf beweist daher gerade für
-LuaJIT keine aktive Fortify-Instrumentierung.
+setzt nach den äußeren Compilerflags sowohl `-U_FORTIFY_SOURCE` als auch
+`-fno-stack-protector`. Beide Upstream-Vorgaben bleiben erhalten. Der
+[OpenResty-Maintainer erklärt in Issue #91](https://github.com/openresty/luajit2/issues/91#issuecomment-617539959),
+dass LuaJIT Stack-Protector nicht unterstützt; der aktuelle Pin deaktiviert ihn
+weiterhin. Ein späteres `TARGET_CFLAGS` könnte dies technisch überschreiben,
+belegt aber keine unterstützte Konfiguration. Für Fortify enthält derselbe
+Thread einen älteren Nutzerbericht über erfolgreiche Debian-9/10-Tests mit
+Fortify 2, keine Freigabe für dieses Ubuntu-26.04-/Clang-/Fortify-3-Profil.
+
+Der [native CI-Lauf](https://github.com/Easton97-Jens/Easton97-Jens/actions/runs/43783504573)
+bestätigt die Grenze: LuaJIT-Programm und
+LuaJIT-Bibliothek haben keine Canary-/Fortify-Symbole. Die übrigen elf geprüften
+ELF-Artefakte weisen beide Symbolmerkmale auf. Alle 13 Artefakte erfüllen die
+geprüften RELRO-/NOW-/NX-Eigenschaften; die drei ausführbaren Programme,
+einschließlich LuaJIT, sind PIE. Für LuaJIT werden Stack-Canaries und Fortify
+deshalb ausdrücklich nicht als erfüllt ausgewiesen. Ein Flag im äußeren
+Make-Aufruf reicht als Nachweis nicht aus.
 
 Die Lockdatei fixiert konkrete Quellstände. Ein Pin sichert die Wiederholbarkeit
 der Auswahl; Sicherheitsupdates erfordern trotzdem eine bewusste Aktualisierung,
