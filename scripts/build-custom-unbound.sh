@@ -718,6 +718,8 @@ configure_unbound() {
     "--enable-dns64"
     "--enable-tfo-client"
     "--enable-tfo-server"
+    # OpenSSL 4 / AWS-LC / BoringSSL do not provide the legacy GOST ENGINE.
+    "--disable-gost"
   )
 
   [[ -d "$INSTALL_PREFIX/deps/nghttp2" ]] && cfg+=("--with-libnghttp2=$INSTALL_PREFIX/deps/nghttp2")
@@ -732,9 +734,6 @@ configure_unbound() {
       ;;
     aws-lc|boringssl)
       cfg+=("--with-ssl=$TLS_DEP_PREFIX" "--without-libngtcp2")
-      if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
-        cfg+=("--disable-gost")
-      fi
       ;;
     mbedtls)
       die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
@@ -870,6 +869,9 @@ main() {
   load_build_flags "$REPO_ROOT/.deps/build-flags.conf" ||
     die "Cannot load the shared build flags"
   export CFLAGS="$BUILD_CC_OPT" CXXFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"
+  if [[ " $BUILD_LD_OPT " == *" -fuse-ld=lld "* ]]; then
+    require_cmd ld.lld
+  fi
 
   [[ "$DEPS_LOCK" = /* ]] || DEPS_LOCK="$REPO_ROOT/$DEPS_LOCK"
   [[ "$DEPS_LOCK_SHA256" = /* ]] || DEPS_LOCK_SHA256="$REPO_ROOT/$DEPS_LOCK_SHA256"

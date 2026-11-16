@@ -165,6 +165,9 @@ need_cmd gcc
 need_cmd dig
 need_cmd perl
 need_cmd curl
+if [[ " $ld_opt " == *" -fuse-ld=lld "* ]]; then
+  need_cmd ld.lld
+fi
 
 verify_deps_lock_checksum
 
@@ -366,12 +369,9 @@ pushd unbound-src >/dev/null
 unbound_conf_args=(
   "--prefix=$PREFIX_UNBOUND"
   "--with-ssl=$SSL_PREFIX"
+  # The legacy GOST engine needs unsupported OpenSSL-1.0 APIs.
+  "--disable-gost"
 )
-
-# AWS-LC -> GOST aus, sonst configure error (OpenSSL 1.0.0 needed)
-if [[ "$SSL_IMPL" == "aws-lc" ]]; then
-  unbound_conf_args+=(--disable-gost)
-fi
 
 log "Unbound configure args: ${unbound_conf_args[*]}"
 

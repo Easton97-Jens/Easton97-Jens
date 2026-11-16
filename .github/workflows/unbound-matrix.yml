@@ -6,12 +6,16 @@ on:
     paths:
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
+      - '.deps/build-flags.conf'
+      - 'scripts/lib/build-flags.sh'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   pull_request:
     paths:
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
+      - '.deps/build-flags.conf'
+      - 'scripts/lib/build-flags.sh'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   workflow_dispatch: {}

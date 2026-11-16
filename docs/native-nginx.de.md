@@ -679,3 +679,8 @@ Die Datei wird **nicht als Shellcode ausgeführt**: Der gemeinsame Leser erlaubt
 ### Gemeinsame Flags für den Custom-Unbound-Build
 
 `scripts/build-custom-unbound.sh` liest jetzt dieselbe deklarative `.deps/build-flags.conf` über `scripts/lib/build-flags.sh`. Die Compiler- und Linkerflags aus `BUILD_CC_OPT` beziehungsweise `BUILD_LD_OPT` werden in OpenSSL, AWS-LC, BoringSSL, optionale CMake-/Autotools-Abhängigkeiten und Unbound übernommen und in der Konsole protokolliert. `OPENSSL_UNBOUND_OPTIONS` enthält genau die zuvor im Custom-Unbound-Skript direkt angegebenen OpenSSL-Configure-Optionen, getrennt vom umfangreichen experimentellen `OPENSSL_TEST_*`-Profil und vom privaten NGINX-OpenSSL-FIPS-Profil. Nicht unterstützte Optionen brechen beim Configure-Schritt sichtbar ab; FIPS-Validierung ist damit nicht belegt. Die TLS-Provider-Auswahl bleibt unverändert, und der bestehende Linkage-Verifier kontrolliert weiterhin die tatsächlich benutzte TLS-Bibliothek.
+
+
+### Lesbare Flagblöcke und Unbound-Buildvoraussetzungen
+
+In `.deps/build-flags.conf` stehen die Optionen nun **jeweils untereinander**: Die Schlüsselzeile ist `BUILD_CC_OPT=`, darunter folgt pro eingerückter Zeile genau ein Flag. Der gemeinsame Parser liest die Blöcke ohne `source`/`eval`, lehnt nicht deklarierte Schlüssel und ausführbare Eingaben ab und akzeptiert weiterhin bisherige einzeilige Einstellungen. Die Reihenfolge der Flags bleibt erhalten. Der deklarierte Linker `-fuse-ld=lld` benötigt das Paket `lld`; die Custom-Unbound-CI installiert dieses und das Skript prüft das Vorhandensein von `ld.lld` vor dem Kompilieren. Die veraltete GOST-Engine-Erkennung wird mit `--disable-gost` für OpenSSL 4, AWS-LC und BoringSSL deaktiviert.

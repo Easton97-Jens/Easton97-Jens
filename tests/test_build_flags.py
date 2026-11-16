@@ -27,8 +27,8 @@ class BuildFlagsTests(unittest.TestCase):
         result = self.run_reader(CONFIG.read_text())
         self.assertEqual(result.returncode, 0, result.stderr)
         config = CONFIG.read_text()
-        self.assertIn("OPENSSL_UNBOUND_OPTIONS=enable-quic enable-ktls", config)
-        self.assertIn("enable-thread-pool enable-tfo", config)
+        self.assertIn("OPENSSL_UNBOUND_OPTIONS=\n  enable-quic\n  enable-ktls", config)
+        self.assertIn("  enable-thread-pool\n  enable-tfo", config)
 
     def test_custom_unbound_uses_shared_flags_for_every_provider(self):
         script = (ROOT / "scripts/build-custom-unbound.sh").read_text()
@@ -41,8 +41,34 @@ class BuildFlagsTests(unittest.TestCase):
 
     def test_reject_shell_commands(self):
         result = self.run_reader(CONFIG.read_text().replace(
-            "BUILD_CC_OPT=-O2", "BUILD_CC_OPT=-O2; touch /tmp/sentinel"))
+            "  -O2\n", "  -O2; touch /tmp/sentinel\n", 1))
         self.assertNotEqual(result.returncode, 0)
+
+    def test_one_flag_per_line(self):
+        headers = 0
+        for line in CONFIG.read_text().splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if line.endswith("=") and not line[0].isspace():
+                headers += 1
+                continue
+            self.assertTrue(line.startswith("  "), line)
+            self.assertEqual(len(line.split()), 1, line)
+        self.assertEqual(headers, 8)
+
+    def test_reject_unindented_flag(self):
+        data = CONFIG.read_text().replace("  -O2\n", "-O2\n", 1)
+        self.assertNotEqual(self.run_reader(data).returncode, 0)
+
+    def test_reject_two_indented_flags(self):
+        data = CONFIG.read_text().replace("  -O2\n", "  -O2 -g\n", 1)
+        self.assertNotEqual(self.run_reader(data).returncode, 0)
+
+    def test_legacy_inline_format(self):
+        data = CONFIG.read_text().replace(
+            "BUILD_CC_OPT=\n  -O2\n  -fstack-protector-strong\n",
+            "BUILD_CC_OPT=-O2 -fstack-protector-strong\n", 1)
+        self.assertEqual(self.run_reader(data).returncode, 0)
 
     def test_reject_duplicate(self):
         result = self.run_reader(CONFIG.read_text() + "\nBUILD_CC_OPT=-O0\n")
