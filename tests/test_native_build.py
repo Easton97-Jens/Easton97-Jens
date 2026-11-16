@@ -349,6 +349,7 @@ class NativePatchTest(NativeShellTest):
         self.source.write_bytes(self.SOURCE)
         self.reports = self.work / "uncreated-ci"
         self.reports.mkdir()
+        self.patch_report = self.reports / "applied-patches.txt"
         self.patch = self.work / "daemon_destroy_pool.patch"
         self.patch.write_bytes(self.PATCH)
         self.repo_root = self.work / "policy-repo"
@@ -385,9 +386,6 @@ git() {
             + local_git + '\napply_required_patch "$1"\n',
             self.patch, self.repo_root, self.lock,
         )
-
-    def report_rows(self):
-        return (self.reports / "applied-patches.txt").read_text().splitlines()
 
 
 class NativeTlsPatchSelectionTests(NativePatchTest):
@@ -427,7 +425,7 @@ step_patches
         self.assert_success(self.run_patches(self.PATCH_NAME))
         self.assertEqual(self.source.read_bytes(), self.EXPECTED)
         self.assertEqual(self.patch.read_bytes(), self.PATCH)
-        self.assertEqual(self.report_rows(), [
+        self.assertEqual(self.patch_report.read_text().splitlines(), [
             "applied\t" + hashlib.sha256(self.PATCH).hexdigest() + "  " + str(self.patch)
         ])
 
@@ -458,7 +456,7 @@ class NativePatchBoundaryTests(NativePatchTest):
         self.assert_success(self.apply_patch())
         self.assertEqual(self.source.read_bytes(), self.EXPECTED)
         self.assertEqual(self.patch.read_bytes(), self.PATCH)
-        self.assertEqual(self.report_rows(), [
+        self.assertEqual(self.patch_report.read_text().splitlines(), [
             "applied\t" + hashlib.sha256(self.PATCH).hexdigest() + "  " + str(self.patch)
         ])
 
@@ -467,7 +465,7 @@ class NativePatchBoundaryTests(NativePatchTest):
         self.assert_success(self.apply_patch())
         self.assertEqual(self.source.read_bytes(), self.EXPECTED)
         self.assertEqual(
-            [row.split("\t", 1)[0] for row in self.report_rows()],
+            [row.split("\t", 1)[0] for row in self.patch_report.read_text().splitlines()],
             ["applied", "already-in-source"],
         )
 
@@ -484,14 +482,14 @@ class NativePatchBoundaryTests(NativePatchTest):
         self.assertEqual(self.patch.read_bytes(), original)
         normalized = self.reports / "normalized-patches" / self.patch.name
         self.assertEqual(normalized.read_bytes(), original + b"\n")
-        self.assertEqual(self.report_rows(), [
+        self.assertEqual(self.patch_report.read_text().splitlines(), [
             "applied\t" + hashlib.sha256(original).hexdigest() + "  " + str(self.patch),
             "prepared-copy\t" + hashlib.sha256(original + b"\n").hexdigest()
             + "  " + str(normalized),
         ])
         self.assert_success(self.apply_patch())
         self.assertEqual(self.source.read_bytes(), self.EXPECTED)
-        self.assertTrue(self.report_rows()[2].startswith("already-in-source\t"))
+        self.assertTrue(self.patch_report.read_text().splitlines()[2].startswith("already-in-source\t"))
 
     def test_wrong_context_is_fatal_without_changing_the_source(self):
         changed_source = self.SOURCE.replace(b"exit(0)", b"exit(1)")
@@ -551,7 +549,7 @@ class NativePatchOverrideBoundaryTests(NativePatchTest):
         self.assertEqual(self.patch.read_bytes(), self.PATCH)
         prepared = self.reports / "normalized-patches" / self.patch.name
         self.assertEqual(prepared.read_bytes(), self.replacement.read_bytes())
-        self.assertEqual(self.report_rows(), [
+        self.assertEqual(self.patch_report.read_text().splitlines(), [
             "applied\t" + self.entry["upstream_sha256"] + "  " + str(self.patch),
             "prepared-copy\t" + self.entry["replacement_sha256"] + "  " + str(prepared),
         ])

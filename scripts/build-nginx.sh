@@ -74,7 +74,11 @@ validate_settings() {
     die "Invalid NGINX_USER/NGINX_GROUP"
   for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
     value="${!key}"
-    case "$value" in /usr|/usr/local|/opt|/etc|/bin|/lib|/lib64|/sbin|/var|/home|/root) die "Use a dedicated $key, not $value";; esac
+    case "$value" in
+      /usr|/usr/local|/opt|/etc|/bin|/lib|/lib64|/sbin|/var|/home|/root)
+        die "Use a dedicated $key, not $value" ;;
+      *) : ;; # Other canonical dedicated prefixes continue through the checks below.
+    esac
     [[ "$WORKDIR/" != "$value/"* && "$value/" != "$WORKDIR/"* ]] ||
       die "WORKDIR and installed code must be separate"
   done
@@ -139,9 +143,9 @@ ensure_deps_lock() {
   ' "$DEPS_LOCK_FILE" || die "Invalid or duplicate entry in deps.lock"
 }
 deps_get() {
-  local field=5
-  [[ "$2" == url ]] && field=3
-  awk -F '\t' -v name="$1" -v field="$field" '$1=="git" && $2==name {print $field}' "$DEPS_LOCK_FILE"
+  local dependency="$1" property="$2" field=5
+  [[ "$property" == url ]] && field=3
+  awk -F '\t' -v name="$dependency" -v field="$field" '$1=="git" && $2==name {print $field}' "$DEPS_LOCK_FILE"
 }
 clone_pinned() {
   local name="$1" dest="$2" url sha head
@@ -215,7 +219,11 @@ install_stage() {
     installed+=("$prefix")
   done
 }
-new_stage() { mkdir -p "$WORKDIR/stage"; mktemp -d "$WORKDIR/stage/$1.XXXXXX"; }
+new_stage() {
+  local component="$1"
+  mkdir -p "$WORKDIR/stage"
+  mktemp -d "$WORKDIR/stage/$component.XXXXXX"
+}
 
 probe_flag() {
   local language="$1" flag="$2" compiler="$CC" temp result=0

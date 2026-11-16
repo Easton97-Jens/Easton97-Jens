@@ -163,6 +163,31 @@ class PatchSourcePinTests(unittest.TestCase):
         self.assertIn("unsupported openresty repo URL", report)
         self.assertFalse(any("api.github.com" in url for url in requests))
 
+    def test_duplicate_openresty_lock_records_are_rejected_before_directory_fetch(self):
+        lock = self.root / "deps.lock"
+        duplicate = f"git openresty https://github.com/openresty/openresty.git commit {OPENRESTY_SHA}\n"
+        lock.write_text(lock.read_text(encoding="utf-8") + duplicate, encoding="utf-8")
+        status, report, requests = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("duplicate openresty dependency", report)
+        self.assertFalse(any("api.github.com" in url for url in requests))
+
+    def test_malformed_openresty_lock_records_are_rejected_before_directory_fetch(self):
+        for record in (
+            "git openresty https://github.com/openresty/openresty.git commit",
+            f"git openresty https://github.com/openresty/openresty.git branch {OPENRESTY_SHA}",
+            f"git openresty https://github.com/openresty/openresty.git commit {OPENRESTY_SHA} extra",
+        ):
+            with self.subTest(record=record):
+                (self.root / "deps.lock").write_text(
+                    f"git nginx https://github.com/nginx/nginx.git commit {NGINX_SHA}\n{record}\n",
+                    encoding="utf-8",
+                )
+                status, report, requests = self.run_main()
+                self.assertEqual(status, 1)
+                self.assertIn("invalid openresty lock record", report)
+                self.assertFalse(any("api.github.com" in url for url in requests))
+
     def test_short_or_malformed_openresty_pin_is_rejected(self):
         for commit in (OPENRESTY_SHA[:8], "master", OPENRESTY_SHA + "bad"):
             with self.subTest(commit=commit):

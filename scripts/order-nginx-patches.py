@@ -4,24 +4,27 @@
 Only the NGINX section and its version-test idioms are interpreted as data.
 Unsupported control flow, ambiguous applications and unknown selections fail.
 Optional extra-order data has three columns: KEY before|after ANCHOR (or *).
+CLI inputs must be inside this checkout or explicitly configured WORKDIR/CI_DIR.
 """
 
 import argparse
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 import shlex
 import sys
 
 
-KEY = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\Z")
-VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
-VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))\Z")
-VERSION_TOKEN = r"(?:\$\{(?:main_ver|ver)\}|\$(?:main_ver|ver)|[0-9]+\.[0-9]+\.[0-9]+)"
+KEY = re.compile(r"\w[\w.-]*\Z", re.ASCII)
+VERSION = re.compile(r"\d+\.\d+\.\d+\Z", re.ASCII)
+VARIABLE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))\Z", re.ASCII)
+VERSION_TOKEN = r"(?:\$\{(?:main_ver|ver)\}|\$(?:main_ver|ver)|\d+\.\d+\.\d+)"
 PATCH_PATH = re.compile(
     r"(?:\$root|\$\{root\})/patches/nginx/(?P<directory>" + VERSION_TOKEN + r")/nginx-"
-    r"(?P<version>" + VERSION_TOKEN + r")-(?P<key>[A-Za-z0-9_][A-Za-z0-9_.-]*)\.patch\Z"
+    r"(?P<version>" + VERSION_TOKEN + r")-(?P<key>\w[\w.-]*)\.patch\Z", re.ASCII
 )
+INLINE_VERSION_COMMAND = re.compile(r"`([^`]*)`|\$\(([^()]*)\)")
 
 
 class RecipeError(ValueError):
@@ -72,7 +75,9 @@ def selected_keys(text):
         key = line.strip()
         if not key or key.startswith("#"):
             continue
-        key = re.split(r"\s+#", key, maxsplit=1)[0].rstrip()
+        prefix, separator, _ = key.partition("#")
+        if separator and prefix[-1:].isspace():
+            key = prefix.rstrip()
         if not KEY.fullmatch(key):
             raise RecipeError(f"Selection line {number}: expected one literal patch key")
         if key in result:
@@ -154,23 +159,25 @@ class Recipe:
         words = shlex.split(expression)
         return self.value(words[0]) if len(words) == 1 else None
 
-    def condition(self, statement):
-        body = re.sub(r"^(?:if|elif)\s+", "", statement)
-        body = re.sub(r";\s*then\s*(?:#.*)?$", "", body).strip()
+    def inline_versions(self, body):
         # Inline ver-ge expressions are recognized, never evaluated by a shell.
-        unknown = False
-
-        def substitute(match):
-            nonlocal unknown
+        pieces = []
+        cursor = 0
+        for match in INLINE_VERSION_COMMAND.finditer(body):
             command = match.group(1) if match.group(1) is not None else match.group(2)
             value = self.version_comparison(command)
             if value is None:
-                unknown = True
-                return "UNKNOWN"
-            return value
+                return None
+            pieces.extend((body[cursor:match.start()], value))
+            cursor = match.end()
+        pieces.append(body[cursor:])
+        return "".join(pieces)
 
-        body = re.sub(r"`([^`]*)`|\$\(([^()]*)\)", substitute, body)
-        if unknown:
+    def condition(self, statement):
+        body = re.sub(r"^(?:if|elif)\s+", "", statement)
+        body = re.sub(r";\s*then\s*(?:#.*)?$", "", body).strip()
+        body = self.inline_versions(body)
+        if body is None:
             return None
         words = shlex.split(body)
         if len(words) == 5 and words[0] in ("[", "[[") and words[-1] in ("]", "]]"):
@@ -207,60 +214,63 @@ class Recipe:
             raise RecipeError(f"Recipe line {number}: unsupported compound patch command")
         return words
 
-    def consume(self, line, number):
-        if not line or line.startswith("#"):
-            return
+    def open_branch(self, number, keyword):
+        if not self.branches or self.branches[-1].has_else:
+            raise RecipeError(f"Recipe line {number}: unexpected {keyword}")
+        return self.branches[-1]
+
+    def consume_control_flow(self, line, number):
         if re.match(r"^if\s", line):
             condition = self.condition(line)
             self.branches.append(Branch(condition, condition))
-            return
+            return True
         if re.match(r"^elif\s", line):
-            if not self.branches or self.branches[-1].has_else:
-                raise RecipeError(f"Recipe line {number}: unexpected elif")
-            branch = self.branches[-1]
+            branch = self.open_branch(number, "elif")
             condition = self.condition(line)
             branch.current = conjunction(negate(branch.taken), condition)
             branch.taken = disjunction(branch.taken, condition)
-            return
+            return True
         if re.fullmatch(r"else\s*(?:#.*)?", line):
-            if not self.branches or self.branches[-1].has_else:
-                raise RecipeError(f"Recipe line {number}: unexpected else")
-            branch = self.branches[-1]
+            branch = self.open_branch(number, "else")
             branch.current, branch.taken, branch.has_else = negate(branch.taken), True, True
-            return
+            return True
         if re.fullmatch(r"fi\s*(?:#.*)?", line):
             if not self.branches:
                 raise RecipeError(f"Recipe line {number}: unexpected fi")
             self.branches.pop()
-            return
-        if re.match(r"^(?:for|while|until|case|function)\b", line) or re.match(r"^[\w]+\s*\(\)\s*\{", line):
+            return True
+        if re.match(r"^(?:for|while|until|case|function)\b", line) or re.match(r"^\w+\s*\(\)\s*\{", line):
             self.opaque.append(number)
-            return
+            return True
         if re.fullmatch(r"(?:done|esac|})\s*(?:#.*)?", line):
             if self.opaque:
                 self.opaque.pop()
+            return True
+        return False
+
+    def consume_assignment(self, line):
+        assignment = re.fullmatch(r"([A-Za-z_]\w*)=(.*)", line, re.ASCII)
+        if assignment is None:
+            return False
+        active = self.active()
+        if active is not False:
+            self.variables[assignment.group(1)] = self.expression(assignment.group(2)) if active else None
+        return True
+
+    def consume_copy(self, words, number):
+        positional = [word for word in words[1:] if not word.startswith("-")]
+        if len(positional) != 2:
             return
-        assignment = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)", line)
-        if assignment:
-            active = self.active()
-            if active is not False:
-                self.variables[assignment.group(1)] = self.expression(assignment.group(2)) if active else None
+        reference = self.patch_reference(positional[0], number)
+        if reference is None:
             return
-        if not re.match(r"^(?:patch|cp)\s", line):
-            return
-        words = self.command_head(shell_words(line), number)
-        if words[0] == "cp":
-            positional = [word for word in words[1:] if not word.startswith("-")]
-            if len(positional) != 2:
-                return
-            reference = self.patch_reference(positional[0], number)
-            if reference:
-                key, matches_version = reference
-                self.copied.add(key)
-                active = conjunction(self.active(), matches_version)
-                if active is not False:
-                    self.aliases[positional[1].removeprefix("./")] = (key, active)
-            return
+        key, matches_version = reference
+        self.copied.add(key)
+        active = conjunction(self.active(), matches_version)
+        if active is not False:
+            self.aliases[positional[1].removeprefix("./")] = (key, active)
+
+    def consume_application(self, words, number):
         if words.count("<") != 1 or words.index("<") + 2 != len(words):
             raise RecipeError(f"Recipe line {number}: expected patch input redirection")
         token = words[-1]
@@ -278,6 +288,21 @@ class Recipe:
             if key in self.active_order:
                 raise RecipeError(f"Recipe line {number}: ambiguous repeated application of {key}")
             self.active_order.append(key)
+
+    def consume(self, line, number):
+        if not line or line.startswith("#"):
+            return
+        if self.consume_control_flow(line, number):
+            return
+        if self.consume_assignment(line):
+            return
+        if not re.match(r"^(?:patch|cp)\s", line):
+            return
+        words = self.command_head(shell_words(line), number)
+        if words[0] == "cp":
+            self.consume_copy(words, number)
+        else:
+            self.consume_application(words, number)
 
 
 def extra_rules(text):
@@ -298,34 +323,44 @@ def extra_rules(text):
     return result
 
 
+def extra_rule_error(key, recipe, extras):
+    if key in recipe.active_order:
+        return f"{key}: now applied by the recipe; review its obsolete extra-order rule" if key in extras else None
+    if key in recipe.seen:
+        return f"{key}: recipe does not apply this patch to NGINX {recipe.version}"
+    if key not in extras:
+        reason = "only copied, never applied" if key in recipe.copied else "not present in recipe"
+        return f"{key}: {reason}; an explicit reviewed extra-order rule is required"
+    _, anchor = extras[key]
+    if anchor != "*" and anchor not in recipe.active_order:
+        return f"{key}: extra-order anchor {anchor} has no active recipe application"
+    return None
+
+
+def extra_placements(selected, recipe, extras):
+    before, after = {}, {}
+    errors = []
+    for key in selected:
+        error = extra_rule_error(key, recipe, extras)
+        if error:
+            errors.append(error)
+            continue
+        if key in recipe.active_order:
+            continue
+        relation, anchor = extras[key]
+        bucket = before if relation == "before" else after
+        bucket.setdefault(anchor, []).append(key)
+    if errors:
+        raise RecipeError("Cannot order the selected patches:\n  " + "\n  ".join(errors))
+    return before, after
+
+
 def order_patches(selection, recipe_text, version, extra_text=""):
     if not VERSION.fullmatch(version):
         raise RecipeError("NGINX version must be numeric major.minor.patch")
     selected = selected_keys(selection)
     recipe = Recipe(recipe_text, version)
-    extras = extra_rules(extra_text)
-    before, after = {}, {}
-    errors = []
-    for key in selected:
-        if key in recipe.active_order:
-            if key in extras:
-                errors.append(f"{key}: now applied by the recipe; review its obsolete extra-order rule")
-            continue
-        if key in recipe.seen:
-            errors.append(f"{key}: recipe does not apply this patch to NGINX {version}")
-            continue
-        if key not in extras:
-            reason = "only copied, never applied" if key in recipe.copied else "not present in recipe"
-            errors.append(f"{key}: {reason}; an explicit reviewed extra-order rule is required")
-            continue
-        relation, anchor = extras[key]
-        if anchor != "*" and anchor not in recipe.active_order:
-            errors.append(f"{key}: extra-order anchor {anchor} has no active recipe application")
-            continue
-        bucket = before if relation == "before" else after
-        bucket.setdefault(anchor, []).append(key)
-    if errors:
-        raise RecipeError("Cannot order the selected patches:\n  " + "\n  ".join(errors))
+    before, after = extra_placements(selected, recipe, extra_rules(extra_text))
     result = list(before.get("*", []))
     for key in recipe.active_order:
         result.extend(before.get(key, []))
@@ -338,6 +373,33 @@ def order_patches(selection, recipe_text, version, extra_text=""):
     return result
 
 
+def permitted_input_roots():
+    roots = [Path(__file__).resolve().parents[1]]
+    for name in ("WORKDIR", "CI_DIR"):
+        value = os.environ.get(name)
+        if not value:
+            continue
+        root = Path(value)
+        if not root.is_absolute() or root == Path("/") or ".." in root.parts:
+            raise RecipeError(f"{name} must name an absolute canonical input directory")
+        resolved = root.resolve(strict=True)
+        if root != resolved or not resolved.is_dir():
+            raise RecipeError(f"{name} must name an existing canonical input directory")
+        roots.append(resolved)
+    return roots
+
+
+def read_input(path, roots):
+    if ".." in path.parts:
+        raise RecipeError(f"Input path contains parent traversal: {path}")
+    resolved = path.resolve(strict=True)
+    if not any(resolved.is_relative_to(root) for root in roots):
+        raise RecipeError(f"Input path is outside the permitted input roots: {path}")
+    if not resolved.is_file():
+        raise RecipeError(f"Input must be a regular file: {path}")
+    return resolved.read_text(encoding="utf-8")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path)
@@ -346,9 +408,10 @@ def main(argv=None):
     parser.add_argument("--extra-order", type=Path)
     args = parser.parse_args(argv)
     try:
+        roots = permitted_input_roots()
         result = order_patches(
-            args.config.read_text(), args.recipe.read_text(), args.version,
-            args.extra_order.read_text() if args.extra_order else "",
+            read_input(args.config, roots), read_input(args.recipe, roots), args.version,
+            read_input(args.extra_order, roots) if args.extra_order else "",
         )
     except (RecipeError, OSError, UnicodeError) as error:
         print(f"Patch-order error: {error}", file=sys.stderr)

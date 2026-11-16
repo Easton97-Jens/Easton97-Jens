@@ -215,6 +215,14 @@ Einordnungen aus [`deps/nginx-patch-order.tsv`](../deps/nginx-patch-order.tsv):
 Abfolge vor `safe_resolver_ipv6_option`. Fehlt für einen ausstehenden Patch eine
 verifizierte Einordnung für diese Version, bricht der Schritt ab.
 
+Der Sortierhelfer liest seine Eingabedateien nur innerhalb des Repositorys oder
+der ausdrücklich gesetzten Verzeichnisse `WORKDIR` und `CI_DIR`. Diese Wurzeln
+müssen absolute, kanonische Verzeichnisse sein. Pfade mit `..`, Ausbrüche über
+Symlinks und Eingaben, die keine regulären Dateien sind, werden abgewiesen.
+Das Buildskript exportiert die beiden Verzeichnisse bereits. Bei einem direkten
+Aufruf des Helfers mit Dateien außerhalb des Repositorys muss `WORKDIR` oder
+`CI_DIR` vorher auf das tatsächlich vorgesehene Verzeichnis gesetzt werden.
+
 Der vollständige Abgleich hat außerdem alte Kontextzeilen in mehreren Dateien
 dieses Versionsordners gefunden. Die eng begrenzten Anpassungen liegen sichtbar
 unter `patches/nginx/1.31.8/`. Das Manifest

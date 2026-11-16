@@ -67,8 +67,9 @@ pass() { printf 'PASS: %s\n' "$*"; }
 warn() { printf 'WARN: %s\n' "$*" >&2; warnings=$((warnings + 1)); }
 fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 need() {
-    command -v "$1" >/dev/null 2>&1 || {
-        echo "Required command not found: $1" >&2
+    local command_name="$1"
+    command -v "$command_name" >/dev/null 2>&1 || {
+        echo "Required command not found: $command_name" >&2
         exit 2
     }
 }

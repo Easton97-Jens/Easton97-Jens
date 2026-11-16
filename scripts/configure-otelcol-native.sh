@@ -33,6 +33,7 @@ while (($#)); do
         --config) config_file="$2" ;;
         --output-dir) output_dir="$2" ;;
         --role) role_override="$2" ;;
+        *) fail "Unsupported value option: $1" ;;
       esac
       shift 2
       ;;

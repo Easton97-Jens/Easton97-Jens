@@ -152,6 +152,17 @@ def stop_owned_process(process):
     raise RuntimeError("Owned NGINX process did not exit after SIGKILL")
 
 
+def verified_backend_result(results, deadline, original_client, original_destination, frontend):
+    success, result = results.get(timeout=min(1, remaining(deadline)))
+    if not success:
+        raise ProtocolError(result)
+    if result["source"] != original_client:
+        raise ProtocolError(f"Wrong original-client tuple: {result['source']} != {original_client}")
+    if result["destination"] != original_destination or original_destination != list(frontend):
+        raise ProtocolError("PROXY v2 destination is not the NGINX frontend address and port")
+    return result
+
+
 def run_test(binary, runtime):
     process = None
     worker = None
@@ -207,13 +218,9 @@ stream {{
                 client.settimeout(remaining(deadline))
                 if client.recv(1):
                     raise ProtocolError("Unexpected bytes after backend response")
-            success, result = results.get(timeout=min(1, remaining(deadline)))
-            if not success:
-                raise ProtocolError(result)
-            if result["source"] != original_client:
-                raise ProtocolError(f"Wrong original-client tuple: {result['source']} != {original_client}")
-            if result["destination"] != original_destination or original_destination != list(frontend):
-                raise ProtocolError("PROXY v2 destination is not the NGINX frontend address and port")
+            result = verified_backend_result(
+                results, deadline, original_client, original_destination, frontend,
+            )
             return {"status": "passed", "backend": list(backend), **result}
         except Exception as error:
             if not results.empty():
@@ -230,6 +237,29 @@ stream {{
                     worker.join(timeout=1)
                     if worker.is_alive():
                         raise RuntimeError("Backend test thread did not stop within its deadline")
+
+
+def self_test_backend_results(parsed):
+    source = ["127.0.0.1", 45678]
+    destination = ["127.0.0.1", 18443]
+    frontend = tuple(destination)
+    results = queue.Queue()
+    results.put((True, parsed))
+    if verified_backend_result(results, time.monotonic() + 10, source, destination, frontend) != parsed:
+        raise AssertionError("Valid backend report was changed")
+    invalid = [
+        (False, "Backend failed", frontend),
+        (True, {**parsed, "source": ["127.0.0.1", 1]}, frontend),
+        (True, {**parsed, "destination": ["127.0.0.1", 1]}, frontend),
+        (True, parsed, ("127.0.0.1", 1)),
+    ]
+    for success, report, listener in invalid:
+        results.put((success, report))
+        try:
+            verified_backend_result(results, time.monotonic() + 10, source, destination, listener)
+        except ProtocolError:
+            continue
+        raise AssertionError("Failed backend or incorrect original address tuple was accepted")
 
 
 def self_test():
@@ -255,7 +285,9 @@ def self_test():
         except ProtocolError:
             continue
         raise AssertionError("Malformed PROXY v2 header was accepted")
-    print("PASS: PROXY v2 parser, IPv4/network-order ports, optional TLVs and nine malformed headers")
+    self_test_backend_results(parsed)
+    print("PASS: PROXY v2 parser, IPv4/network-order ports, optional TLVs, nine malformed headers "
+          "and backend/original-address checks")
 
 
 def interrupted(signum, _frame):

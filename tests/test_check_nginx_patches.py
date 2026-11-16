@@ -150,6 +150,17 @@ class CheckNginxPatchesTests(unittest.TestCase):
         self.assertEqual(source, missing_source)
         fetch.assert_called_once()
 
+    def test_non_ascii_version_digits_are_rejected_before_fetch(self):
+        for version in ("１.３１.８", "١.٣١.٨", "1.٣١.8", "1.31.８"):
+            with self.subTest(version=version):
+                with patch.object(mod, "fetch_url") as fetch:
+                    exists, source = mod.upstream_patch_exists(
+                        "resolver_hosts", version, None, OPENRESTY_SHA,
+                    )
+                self.assertFalse(exists)
+                self.assertIn("invalid nginx version", source)
+                fetch.assert_not_called()
+
     def test_missing_upstream_patch_is_reported_as_missing(self):
         entry = mod.Entry(name="missing_patch", line=1, state="active", raw="missing_patch")
         source = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref={OPENRESTY_SHA}"

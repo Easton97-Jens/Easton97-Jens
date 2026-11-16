@@ -14,6 +14,7 @@ from pathlib import Path, PureWindowsPath
 
 ALLOWED_NGINX_REPO = "https://github.com/nginx/nginx.git"
 ALLOWED_OPENRESTY_REPO = "https://github.com/openresty/openresty.git"
+UPSTREAM_CHECK_FAILED = "upstream check failed"
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
 PATCH_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
 INLINE_ENTRY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*[ \t]+#")
@@ -22,7 +23,7 @@ LOCK_RE = re.compile(
 )
 SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 FULL_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
-VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$", re.ASCII)
 CATEGORY_TLS = "SSL / TLS"
 CATEGORY_DNS = "Resolver / DNS"
 CATEGORY_SECURITY = "Security / CVE"
@@ -396,7 +397,7 @@ def fetch_url(url: str, token: str | None = None, timeout: int = 20) -> str:
 @lru_cache(maxsize=8)
 def upstream_patch_directory(version: str, token: str | None, commit: str) -> tuple[frozenset[str], str]:
     if not VERSION_RE.fullmatch(version) or not FULL_SHA_RE.fullmatch(commit):
-        return frozenset(), "upstream check failed: invalid nginx version or openresty commit SHA"
+        return frozenset(), f"{UPSTREAM_CHECK_FAILED}: invalid nginx version or openresty commit SHA"
     directory = f"patches/nginx/{version}"
     url = f"https://api.github.com/repos/openresty/openresty/contents/{directory}?ref={commit}"
     try:
@@ -414,16 +415,40 @@ def upstream_patch_directory(version: str, token: str | None, commit: str) -> tu
                 normalize_patch_name(name)
                 names.add(name)
     except (OSError, ValueError) as exc:
-        return frozenset(), f"upstream check failed: {exc}"
+        return frozenset(), f"{UPSTREAM_CHECK_FAILED}: {exc}"
     return frozenset(names), url
 
 
 def upstream_patch_exists(name: str, version: str, token: str | None, commit: str) -> tuple[bool, str]:
     normalize_patch_name(name)
     if not VERSION_RE.fullmatch(version):
-        return False, f"upstream check failed: unknown or invalid nginx version {version!r}"
+        return False, f"{UPSTREAM_CHECK_FAILED}: unknown or invalid nginx version {version!r}"
     names, url = upstream_patch_directory(version, token, commit)
     return f"nginx-{version}-{name}.patch" in names, url
+
+
+def parse_openresty_lock(dep_file: Path, source: str) -> OpenRestyInfo | None:
+    records = []
+    for line in dep_file.read_text(encoding="utf-8").splitlines():
+        fields = line.split("#", 1)[0].split()
+        if fields[:2] == ["git", "openresty"]:
+            records.append(fields)
+    if not records:
+        return None
+    info = OpenRestyInfo(source=source)
+    if len(records) != 1:
+        info.error = "duplicate openresty dependency in lock file"
+        return info
+    fields = records[0]
+    if len(fields) != 5 or fields[3] != "commit":
+        info.error = "invalid openresty lock record; expected a pinned commit SHA"
+        return info
+    info.repo, info.commit = fields[2], fields[4]
+    if info.repo != ALLOWED_OPENRESTY_REPO:
+        info.error = f"unsupported openresty repo URL: {info.repo}"
+    elif not FULL_SHA_RE.fullmatch(info.commit):
+        info.error = f"invalid openresty commit SHA: {info.commit}; expected 40 hexadecimal characters"
+    return info
 
 
 def parse_openresty_dep(root: Path, nginx_lock_source: str = "") -> OpenRestyInfo:
@@ -436,27 +461,9 @@ def parse_openresty_dep(root: Path, nginx_lock_source: str = "") -> OpenRestyInf
         dep_file = repository_path(root, name)
         if not dep_file.exists():
             continue
-        records = []
-        for line in dep_file.read_text(encoding="utf-8").splitlines():
-            fields = line.split("#", 1)[0].split()
-            if fields[:2] == ["git", "openresty"]:
-                records.append(fields)
-        if not records:
-            continue
-        info = OpenRestyInfo(source=name)
-        if len(records) != 1:
-            info.error = "duplicate openresty dependency in lock file"
+        info = parse_openresty_lock(dep_file, name)
+        if info is not None:
             return info
-        fields = records[0]
-        if len(fields) != 5 or fields[3] != "commit":
-            info.error = "invalid openresty lock record; expected a pinned commit SHA"
-            return info
-        info.repo, info.commit = fields[2], fields[4]
-        if info.repo != ALLOWED_OPENRESTY_REPO:
-            info.error = f"unsupported openresty repo URL: {info.repo}"
-        elif not FULL_SHA_RE.fullmatch(info.commit):
-            info.error = f"invalid openresty commit SHA: {info.commit}; expected 40 hexadecimal characters"
-        return info
     return OpenRestyInfo(error="openresty dependency not found in the selected lock file")
 
 
@@ -535,7 +542,7 @@ def parse_nginx_version(header_text: str) -> str:
     return "unknown"
 
 
-def detect_nginx_version(root: Path, info: NginxInfo) -> NginxInfo:
+def detect_nginx_version(info: NginxInfo) -> NginxInfo:
     # An arbitrary local checkout may be stale or use another commit. Derive
     # the directory version from the locked NGINX source instead.
     if info.error:
@@ -593,7 +600,7 @@ def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int],
     active = [entry for entry in rows if entry.state == "active"]
     optional = [entry for entry in rows if entry.state != "active"]
     missing = [entry for entry in rows if entry.status == "Missing"]
-    unknown = [entry for entry in rows if entry.state == "active" and entry.source.startswith("upstream check failed")]
+    unknown = [entry for entry in rows if entry.state == "active" and entry.source.startswith(UPSTREAM_CHECK_FAILED)]
     lines = [
         "# Nginx/OpenResty Patch Check Report", "",
         "Dieser Report wird automatisch erzeugt und dient nur zur Kontrolle.", "",
@@ -636,17 +643,17 @@ def build_report(entries: list[Entry], info: NginxInfo, summary: dict[str, int],
         lines.extend(table_for(unknown, include_source=True))
     return "\n".join(lines) + "\n"
 
-def resolve_entry_source(entry: Entry, root: Path, nginx_version: str, token: str | None, openresty: OpenRestyInfo) -> bool:
+def resolve_entry_source(entry: Entry, nginx_version: str, token: str | None, openresty: OpenRestyInfo) -> bool:
     if entry.state != "active":
         entry.source = f"disabled in config line {entry.line}"
         return False
     if openresty.error:
-        entry.source = f"upstream check failed: {openresty.error}"
+        entry.source = f"{UPSTREAM_CHECK_FAILED}: {openresty.error}"
         return False
     # Local files are not evidence of the locked upstream contents. In
     # particular, an old checkout must not hide a missing patch or an outage.
     exists, entry.source = upstream_patch_exists(entry.name, nginx_version, token, openresty.commit)
-    return not exists and not entry.source.startswith("upstream check failed")
+    return not exists and not entry.source.startswith(UPSTREAM_CHECK_FAILED)
 
 
 def entry_status(entry: Entry, duplicate: bool, upstream_missing: bool) -> str:
@@ -656,7 +663,7 @@ def entry_status(entry: Entry, duplicate: bool, upstream_missing: bool) -> str:
         return "Optional"
     if entry.state == "disabled":
         return "Disabled"
-    if entry.source.startswith("upstream check failed"):
+    if entry.source.startswith(UPSTREAM_CHECK_FAILED):
         return "Unknown"
     if upstream_missing:
         return "Missing"
@@ -669,7 +676,7 @@ def analysis_summary(entries: list[Entry], counts: dict[str, int], missing: int)
         "optional/disabled patches": sum(1 for entry in entries if entry.state != "active"),
         "CVE patches": sum(1 for entry in entries if entry.cves),
         "missing patches": missing,
-        "unverified active patches": sum(1 for entry in entries if entry.state == "active" and entry.source.startswith("upstream check failed")),
+        "unverified active patches": sum(1 for entry in entries if entry.state == "active" and entry.source.startswith(UPSTREAM_CHECK_FAILED)),
         "unknown categories": sum(1 for entry in entries if entry.category == "Unknown"),
         "duplicate entries": sum(1 for entry in entries if counts[entry.name] > 1),
     }
@@ -685,7 +692,7 @@ def analyze(entries: list[Entry], root: Path, nginx_version: str, token: str | N
     cve_unrecognized = 0
     for entry in entries:
         entry.category = categorize(entry)
-        upstream_missing = resolve_entry_source(entry, root, nginx_version, token, openresty)
+        upstream_missing = resolve_entry_source(entry, nginx_version, token, openresty)
         missing_active += int(upstream_missing)
         entry.status = entry_status(entry, counts[entry.name] > 1, upstream_missing)
         if entry.state == "active" and entry.category == CATEGORY_SECURITY and not entry.cves:
@@ -755,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ERROR: deps/nginx-patches.conf is not sorted. Run: python3 scripts/check-nginx-patches.py --write", flush=True)
         sort_fail = 1
 
-    info = detect_nginx_version(root, parse_nginx_dep(root))
+    info = detect_nginx_version(parse_nginx_dep(root))
     openresty = parse_openresty_dep(root, info.source)
     summary, validation_failures = analyze(parsed.entries, root, info.version, os.environ.get("GITHUB_TOKEN"), openresty)
     report = build_report(parsed.entries, info, summary, warnings, openresty)
