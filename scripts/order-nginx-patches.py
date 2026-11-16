@@ -72,6 +72,7 @@ def selected_keys(text):
         key = line.strip()
         if not key or key.startswith("#"):
             continue
+        key = re.split(r"\s+#", key, maxsplit=1)[0].rstrip()
         if not KEY.fullmatch(key):
             raise RecipeError(f"Selection line {number}: expected one literal patch key")
         if key in result:

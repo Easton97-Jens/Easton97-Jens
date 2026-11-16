@@ -257,8 +257,27 @@ check_build_profile() {
     existing="$(python3 - "$WORKDIR" <<'PY'
 import os
 from pathlib import Path
+import subprocess
 import sys
 magic = (b"\x7fELF", b"!<arch>\n", b"!<thin>\n", b"BC\xc0\xde", b"\xde\xc0\x17\x0b")
+
+def pristine_source_fixture(path):
+    # Pinned repositories can ship ELF test inputs (for example BoringSSL's
+    # ar tests). Only byte identity with HEAD, not mere index membership,
+    # distinguishes those from a stale or modified native build artifact.
+    try:
+        committed = subprocess.run(
+            ["git", "-C", str(path.parent), "rev-parse", "--verify", "HEAD:./" + path.name],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+        current = subprocess.run(
+            ["git", "-C", str(path.parent), "hash-object", "--no-filters", "--", str(path)],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+    except OSError:
+        return False
+    return committed.returncode == current.returncode == 0 and committed.stdout == current.stdout
+
 for directory, children, files in os.walk(sys.argv[1]):
     children[:] = [child for child in children if child != ".git"]
     for name in files:
@@ -269,6 +288,8 @@ for directory, children, files in os.walk(sys.argv[1]):
             continue
         with path.open("rb") as stream:
             if stream.read(8).startswith(magic):
+                if pristine_source_fixture(path):
+                    continue
                 print(path)
                 raise SystemExit(0)
 PY
@@ -289,7 +310,8 @@ PY
     sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh" \
       "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/build-openappsec-native.sh"
     if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
-      sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py"
+      sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py" \
+        "$REPO_ROOT/deps/nginx-patch-overrides.json"
     fi
   } > "$candidate"
   digest="$(sha256sum "$candidate")"; digest="${digest%% *}"
@@ -482,23 +504,74 @@ step_modsecurity() (
   make DESTDIR="$stage" install
   install_stage "$stage"
 )
-apply_required_patch() {
-  local file="$1" status=applied
+prepare_patch() {
+  local file="$1"
   [[ -f "$file" ]] || die "Requested patch is missing: $file"
-  if git -C "$WORKDIR/nginx" apply --reverse --check "$file" >/dev/null 2>&1; then
+  # Preserve pinned originals. A final LF makes upstream's truncated final
+  # context line parseable; --recount below handles inaccurate hunk counts.
+  # Neither operation relaxes context or ignores whitespace mismatches.
+  python3 - "$file" "$CI_DIR/normalized-patches" "$REPO_ROOT" "$DEPS_LOCK_FILE" <<'PY'
+from pathlib import Path
+import hashlib
+import json
+import sys
+source, directory = Path(sys.argv[1]), Path(sys.argv[2])
+root, lock = Path(sys.argv[3]), Path(sys.argv[4])
+data = source.read_bytes()
+if not data or b"\0" in data:
+    raise SystemExit("Expected a nonempty text patch: " + str(source))
+manifest = root / "deps/nginx-patch-overrides.json"
+if manifest.is_file():
+    overrides = json.loads(manifest.read_text())
+    entry = overrides["patches"].get(source.name)
+    if entry is not None:
+        pins = {}
+        for line in lock.read_text().splitlines():
+            if line.startswith("git\t"):
+                fields = line.split("\t")
+                pins[fields[1]] = fields[4]
+        if any(pins.get(name) != overrides[name + "_commit"] for name in ("nginx", "openresty")):
+            raise SystemExit("Patch override needs review for changed dependency pins: " + source.name)
+        if hashlib.sha256(data).hexdigest() != entry["upstream_sha256"]:
+            raise SystemExit("Patch override upstream digest mismatch: " + source.name)
+        relative = Path(entry["replacement"])
+        if relative.is_absolute() or ".." in relative.parts or relative.parts[:2] != ("patches", "nginx"):
+            raise SystemExit("Patch override must name a repository-local NGINX patch")
+        replacement = root / relative
+        if replacement.is_symlink() or not replacement.resolve().is_relative_to(root.resolve()):
+            raise SystemExit("Patch override escapes its repository: " + str(relative))
+        data = replacement.read_bytes()
+        if hashlib.sha256(data).hexdigest() != entry["replacement_sha256"]:
+            raise SystemExit("Patch override replacement digest mismatch: " + str(relative))
+        print("Geprüfte Patch-Kontextanpassung: " + str(relative), file=sys.stderr)
+directory.mkdir(parents=True, exist_ok=True)
+target = directory / source.name
+target.write_bytes(data if data.endswith(b"\n") else data + b"\n")
+print(target)
+PY
+}
+apply_required_patch() {
+  local file="$1" status=applied prepared
+  prepared="$(prepare_patch "$file")"
+  if git -C "$WORKDIR/nginx" apply --recount --reverse --check "$prepared" >/dev/null 2>&1; then
     status=already-in-source
     log "Patch changes already present; leaving source intact: $(basename "$file")"
   else
     log "Patch anwenden: $(basename "$file")"
-    git -C "$WORKDIR/nginx" apply --check "$file" ||
+    git -C "$WORKDIR/nginx" apply --recount --check "$prepared" ||
       die "Patch does not apply to this exact NGINX revision: $file"
-    git -C "$WORKDIR/nginx" apply "$file"
+    git -C "$WORKDIR/nginx" apply --recount "$prepared"
   fi
   printf '%s\t' "$status" >> "$CI_DIR/applied-patches.txt"
   sha256sum "$file" >> "$CI_DIR/applied-patches.txt"
+  if ! cmp -s "$file" "$prepared"; then
+    log "Vorbereitete Patchkopie protokolliert; gepinntes Original bleibt unverändert"
+    printf 'prepared-copy\t' >> "$CI_DIR/applied-patches.txt"
+    sha256sum "$prepared" >> "$CI_DIR/applied-patches.txt"
+  fi
 }
 step_patches() {
-  local version patch_dir key path pending ordered
+  local version patch_dir key path pending ordered prepared
   local -A selected=()
   version="$(awk '/^#define NGINX_VERSION/ {gsub(/"/,"",$3);print $3}' "$WORKDIR/nginx/src/core/nginx.h")"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine NGINX version"
@@ -512,12 +585,15 @@ step_patches() {
     : > "$pending"
     while IFS= read -r key || [[ -n "$key" ]]; do
       [[ "$key" =~ ^[[:space:]]*(#|$) ]] && continue
+      if [[ "$key" =~ ^([^#]*)[[:space:]]+# ]]; then key="${BASH_REMATCH[1]}"; fi
+      key="${key#"${key%%[![:space:]]*}"}"
+      key="${key%"${key##*[![:space:]]}"}"
       [[ "$key" =~ ^[A-Za-z0-9_.-]+$ ]] || die "Invalid patch key: $key"
       [[ ! -v "selected[$key]" ]] || die "Duplicate selected patch: $key"
       selected["$key"]=1
       path="$patch_dir/nginx-$version-$key.patch"
-      [[ -f "$path" ]] || die "Requested patch is missing: $path"
-      if git -C "$WORKDIR/nginx" apply --reverse --check "$path" >/dev/null 2>&1; then
+      prepared="$(prepare_patch "$path")"
+      if git -C "$WORKDIR/nginx" apply --recount --reverse --check "$prepared" >/dev/null 2>&1; then
         apply_required_patch "$path"
       else
         printf '%s\n' "$key" >> "$pending"

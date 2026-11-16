@@ -27,6 +27,21 @@ def apply(key, variable="$main_ver"):
 
 
 class PatchOrderTests(unittest.TestCase):
+    def test_inline_comments_do_not_change_patch_selection(self):
+        body = recipe(apply("first") + apply("second"))
+        with tempfile.TemporaryDirectory(prefix="patch-order-comments-") as directory:
+            marker = Path(directory) / "never-created"
+            for comment in ("Begründung für diesen Patch", f"$(touch {marker}); # still only text"):
+                selected = f"second\t# {comment}\nfirst # Andere Begründung\n"
+                with self.subTest(comment=comment):
+                    self.assertEqual(MODULE.selected_keys(selected), ["second", "first"])
+                    self.assertEqual(order_patches(selected, body, "1.31.8"), ["first", "second"])
+                    self.assertFalse(marker.exists())
+        with self.assertRaisesRegex(RecipeError, "literal patch key"):
+            MODULE.selected_keys("first#no-whitespace\n")
+        with self.assertRaisesRegex(RecipeError, "duplicate patch"):
+            MODULE.selected_keys("first # one\nfirst\t# another comment\n")
+
     def test_tls_dependencies_follow_recipe_not_selection_order(self):
         # The order and version predicates mirror the pinned OpenResty recipe
         # 1779c93a7eb5ab5b3c0fc45b9224107db9f3829e, lines 494-519 and 715-718.

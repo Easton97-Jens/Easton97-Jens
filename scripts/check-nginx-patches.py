@@ -16,6 +16,7 @@ ALLOWED_NGINX_REPO = "https://github.com/nginx/nginx.git"
 ALLOWED_OPENRESTY_REPO = "https://github.com/openresty/openresty.git"
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
 PATCH_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]*")
+INLINE_ENTRY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]*[ \t]+#")
 LOCK_RE = re.compile(
     r"^\s*git\s+nginx\s+(?P<url>\S+)\s+commit\s+(?P<commit>[0-9a-fA-F]{7,40})(?P<rest>.*)$"
 )
@@ -226,6 +227,12 @@ class PatchConfigParser:
             return
         is_comment = stripped.startswith("#")
         body = stripped[1:].strip() if is_comment else stripped
+        # A literal inline explanation belongs to this entry, even when it
+        # mentions a CVE or words used by the optional-section headings.
+        # Recognize disabled entries here too, including before any header.
+        if INLINE_ENTRY_RE.match(body):
+            self.consume_entry(raw, body, lineno, is_comment)
+            return
         if self.consume_context_header(body, is_comment):
             return
         if self.consume_comment(raw, body, is_comment):
@@ -291,6 +298,14 @@ def render_entry_cves(entry: Entry) -> list[str]:
     return [f"# {cve}" for cve in sorted(entry.cves) if cve != entry.name.upper()]
 
 
+def render_patch_entry(entry: Entry) -> str:
+    prefix = "" if entry.state == "active" else "#"
+    comment = entry.comment.strip()
+    if comment and not comment.startswith("#"):
+        comment = "# " + comment
+    return prefix + entry.name + (" " + comment if comment else "")
+
+
 def render_category(category: str, entries: list[Entry]) -> list[str]:
     lines = [f"# {category}"]
     current_subgroup: str | None = None
@@ -303,7 +318,7 @@ def render_category(category: str, entries: list[Entry]) -> list[str]:
                 lines.append(f"# {subgroup}")
             current_subgroup = subgroup
         lines.extend(render_entry_cves(entry))
-        lines.append(entry.name)
+        lines.append(render_patch_entry(entry))
     return lines
 
 
@@ -330,12 +345,12 @@ def render_sorted_config(parsed: ParsedConfig) -> str:
     if unknown_entries:
         append_section_break(lines)
         lines.append("# Unknown")
-        lines.extend(entry.name for entry in unknown_entries)
+        lines.extend(render_patch_entry(entry) for entry in unknown_entries)
     if disabled:
         append_section_break(lines)
         lines.append(OPTIONAL_HEADER)
         for entry in sorted(disabled, key=lambda e: e.name.lower()):
-            lines.append(f"#{entry.name}")
+            lines.append(render_patch_entry(entry))
     return "\n".join(lines).rstrip() + "\n"
 
 

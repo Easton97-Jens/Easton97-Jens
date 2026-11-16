@@ -66,7 +66,7 @@ The checker script is `scripts/check-nginx-patches.py`. By default it:
 - detects the pinned NGINX dependency from `deps.lock` or `.deps/deps.lock`, with `deps.conf` used only as a metadata fallback;
 - only fetches `src/core/nginx.h` from the allow-listed `https://github.com/nginx/nginx.git` dependency and a strictly validated hex commit SHA;
 - derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx commit;
-- verifies active patches locally first, then against OpenResty's upstream patch directory when no local patch file is present;
+- verifies every active patch against the exact NGINX version directory at the OpenResty commit from the same lockfile; local files do not replace upstream verification;
 - reports missing, duplicated, optional, disabled, unknown, and categorized patch entries;
 - writes a local Markdown report to ignored `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
 
@@ -82,7 +82,7 @@ To verify that the canonical patch list is already sorted exactly as CI expects:
 python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
 ```
 
-To sort the canonical patch list and sync the tracked `.deps` copy when present:
+To sort the canonical patch list and sync the tracked `.deps` copy and its SHA256 when present:
 
 ```sh
 python3 scripts/check-nginx-patches.py --write --report patch-report.md

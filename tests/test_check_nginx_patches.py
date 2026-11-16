@@ -275,6 +275,114 @@ class CheckNginxPatchesTests(unittest.TestCase):
             second = mod.render_sorted_config(mod.parse_patch_conf(conf))
         self.assertEqual(first, second)
 
+    def test_inline_explanations_are_entries_before_context_header_detection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "# Hinweise zu dieser Datei\n\n"
+                "#obsolete_patch # optional deaktiviert: CVE-2026-9256 bereits behoben\n"
+                "resolver_hosts # bleibt aktiv; andere Features sind optional\n"
+                "opaque_extension # keine weitere Auswahl nötig\n",
+                encoding="utf-8",
+            )
+            parsed = mod.parse_patch_conf(conf)
+        self.assertEqual(parsed.header, ["# Hinweise zu dieser Datei", ""])
+        self.assertEqual(
+            [(entry.name, entry.state) for entry in parsed.entries],
+            [("obsolete_patch", "disabled"), ("resolver_hosts", "active"), ("opaque_extension", "active")],
+        )
+        self.assertEqual(parsed.entries[0].cves, {"CVE-2026-9256"})
+        self.assertEqual(parsed.entries[1].cves, set())
+        self.assertEqual(parsed.entries[2].cves, set())
+        self.assertEqual(parsed.entries[0].comment,
+                         "# optional deaktiviert: CVE-2026-9256 bereits behoben")
+
+    def test_two_sorts_preserve_inline_comments_and_active_selection_in_all_categories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "opaque_extension # nur bei Bedarf; # bleibt wörtlich erhalten\n"
+                "resolver_hosts # berücksichtigt lokale Namen; optional ist nur die Auswahl\n"
+                "#legacy_fix # deaktiviert wegen CVE-2026-9256; bereits behoben\n",
+                encoding="utf-8",
+            )
+            before = mod.parse_patch_conf(conf)
+            expected = {entry.name: (entry.state == "active", entry.comment, entry.cves)
+                        for entry in before.entries}
+            first = mod.render_sorted_config(before)
+            conf.write_text(first, encoding="utf-8")
+            after = mod.parse_patch_conf(conf)
+            second = mod.render_sorted_config(after)
+        self.assertEqual(first, second)
+        self.assertEqual(
+            {entry.name: (entry.state == "active", entry.comment, entry.cves) for entry in after.entries},
+            expected,
+        )
+        self.assertIn("# Unknown\nopaque_extension # nur bei Bedarf; # bleibt wörtlich erhalten", first)
+        self.assertIn("resolver_hosts # berücksichtigt lokale Namen; optional ist nur die Auswahl", first)
+        self.assertIn("#legacy_fix # deaktiviert wegen CVE-2026-9256; bereits behoben", first)
+
+    def test_disabled_cve_name_with_inline_reason_is_not_a_cve_heading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "#CVE-2026-9256 # nicht mehr nötig; deaktiviert, da bereits behoben\n"
+                "CVE-2026-3256 # bleibt aktiv\n"
+                "resolver_hosts # unveränderte Auswahl\n",
+                encoding="utf-8",
+            )
+            first = mod.render_sorted_config(mod.parse_patch_conf(conf))
+            conf.write_text(first, encoding="utf-8")
+            parsed = mod.parse_patch_conf(conf)
+            second = mod.render_sorted_config(parsed)
+        self.assertEqual(first, second)
+        by_name = {entry.name: entry for entry in parsed.entries}
+        self.assertNotEqual(by_name["CVE-2026-9256"].state, "active")
+        self.assertEqual(by_name["CVE-2026-9256"].cves, {"CVE-2026-9256"})
+        self.assertEqual(by_name["CVE-2026-3256"].state, "active")
+        self.assertEqual(by_name["resolver_hosts"].state, "active")
+        self.assertEqual(by_name["resolver_hosts"].cves, set())
+        self.assertIn("#CVE-2026-9256 # nicht mehr nötig; deaktiviert, da bereits behoben", first)
+
+    def test_write_preserves_inline_comments_in_both_lists_and_checksum_on_repeated_sort(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "deps").mkdir()
+            (root / ".deps").mkdir()
+            canonical = root / "deps/nginx-patches.conf"
+            mirror = root / ".deps/nginx-patches.conf"
+            checksum = root / ".deps/nginx-patches.conf.sha256"
+            canonical.write_text(
+                "opaque_extension # eigene Auswahl\n"
+                "resolver_hosts # berücksichtigt lokale Namen\n"
+                "#CVE-2026-9256 # optional deaktiviert: bereits behoben\n",
+                encoding="utf-8",
+            )
+            mirror.write_text("stale mirror\n", encoding="utf-8")
+            info = mod.NginxInfo(version="1.31.8", commit="1" * 40)
+            openresty = mod.OpenRestyInfo(commit=OPENRESTY_SHA)
+            with (
+                patch.object(mod.Path, "cwd", return_value=root),
+                patch.object(mod, "resolve_step_summary", return_value=None),
+                patch.object(mod, "detect_nginx_version", return_value=info),
+                patch.object(mod, "parse_openresty_dep", return_value=openresty),
+                patch.object(mod, "upstream_patch_exists", return_value=(True, "pinned test directory")),
+                patch.object(mod, "fetch_url", side_effect=AssertionError("Network access is forbidden")),
+            ):
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+                first = canonical.read_bytes()
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+            self.assertEqual(canonical.read_bytes(), first)
+            self.assertEqual(mirror.read_bytes(), first)
+            self.assertEqual(checksum.read_text(encoding="utf-8"),
+                             hashlib.sha256(first).hexdigest() + "  .deps/nginx-patches.conf\n")
+            self.assertIn(b"#CVE-2026-9256 # optional deaktiviert: bereits behoben", first)
+            self.assertIn(b"opaque_extension # eigene Auswahl", first)
+            self.assertEqual(
+                {entry.name for entry in mod.parse_patch_conf(canonical).entries if entry.state == "active"},
+                {"opaque_extension", "resolver_hosts"},
+            )
+
     def test_category_headings_are_rendered_and_not_counted_as_patches(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"

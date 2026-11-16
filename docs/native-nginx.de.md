@@ -168,6 +168,14 @@ der Auswahl; Sicherheitsupdates erfordern trotzdem eine bewusste Aktualisierung,
 Kompatibilitätsprüfung und erneute Abnahme. Ein erfolgreicher Download oder Build
 belegt nicht die Fehlerfreiheit eines Drittmoduls.
 
+Vor dem ersten Build unterscheidet die Prüfung echte ELF-/Archivdateien von
+Textmanifesten. Einige gepinnte Quellen enthalten Binärdateien als Testeingaben,
+etwa BoringSSLs Archivtests. Solche Dateien werden nur dann als unveränderte
+Quelldaten anerkannt, wenn ihr Inhalt exakt dem Git-Blob in `HEAD` entspricht.
+Ein geänderter oder lediglich neu gestagter Binärinhalt bleibt ein Abbruchgrund;
+ein bestehendes Buildprofil verhindert zusätzlich die Wiederverwendung bei
+geänderten Flags oder Buildvorgaben.
+
 ### OpenResty-Patches und vorhandene CVE-Korrekturen
 
 `ENABLE_OPENRESTY_PATCHES=0` ist zunächst der Standard. Bei Aktivierung wird
@@ -192,6 +200,21 @@ Einordnungen aus [`deps/nginx-patch-order.tsv`](../deps/nginx-patch-order.tsv):
 `resolver_hosts` folgt auf `resolver_conf_parsing` und erhält damit die geprüfte
 Abfolge vor `safe_resolver_ipv6_option`. Fehlt für einen ausstehenden Patch eine
 verifizierte Einordnung für diese Version, bricht der Schritt ab.
+
+Der vollständige Abgleich hat außerdem alte Kontextzeilen in mehreren Dateien
+dieses Versionsordners gefunden. Die eng begrenzten Anpassungen liegen sichtbar
+unter `patches/nginx/1.31.8/`. Das Manifest
+[`deps/nginx-patch-overrides.json`](../deps/nginx-patch-overrides.json) bindet sie
+an beide Repository-Commits sowie an die SHA256-Prüfsummen des Originals und der
+angepassten Datei. Eine Änderung eines dieser Werte verlangt eine erneute
+Prüfung. Die hinzugefügten und entfernten Nutzcodezeilen bleiben gegenüber den
+OpenResty-Patches unverändert; angepasst werden Kontext und Patchformat.
+
+Die gepinnten Originaldateien bleiben erhalten. Arbeitskopien unter
+`CI_DIR/normalized-patches` erhalten nötigenfalls ein fehlendes abschließendes
+LF; `git apply --recount` zählt die tatsächlichen Hunkzeilen. Kontext- und
+Whitespace-Abgleich bleiben strikt. Original und abweichende Arbeitskopie werden
+mit ihren Prüfsummen protokolliert. Unpassender Kontext wird weiterhin abgelehnt.
 
 Die Produktionsliste enthält nun **35 aktive Einträge**. Drei ursprüngliche
 Einträge bleiben mit begründeter Deaktivierung dokumentiert:
@@ -226,6 +249,38 @@ und deren SHA256-Datei. Das Prüfsummenziel wird vor dem Schreiben auf unzuläss
 Symlinks und Dateialiase geprüft. Die Darstellung der Liste und die aus dem
 OpenResty-Rezept abgeleitete Ausführungsreihenfolge werden getrennt gepflegt.
 
+### Welche weiteren Patches einschalten?
+
+Der Name eines Patches ist kein Nachweis für einen zusätzlichen Sicherheitsgewinn.
+Für den aktuellen Ubuntu-/Proxy-Aufbau gilt folgende Einordnung der deaktivierten
+Einträge. Grundlage sind die Dateien des oben verlinkten, fest gepinnten
+OpenResty-Verzeichnisses und dessen Anwendungsrezept.
+
+| Eintrag | Entscheidung und Grund |
+| --- | --- |
+| `stream_proxy_protocol_v2` | Funktion nativ seit NGINX 1.31.4; auf unterstützten Backends mit `proxy_protocol v2;` einschalten. Für 1.31.8 existiert kein entsprechender OpenResty-Backport. |
+| `always_enable_cc_feature_tests` | Auf Ubuntu nicht zusätzlich nötig: Der Patch erweitert den Compiler-Featuretest-Pfad auf Windows; der Linux-Pfad läuft bereits. |
+| `no_Werror` | Deaktiviert lassen. Er entfernt den generellen Abbruch bei Compilerwarnungen und behebt damit keine Ursache eines Typ- oder API-Konflikts. |
+| `no_pool` | Debugoption, kein Produktions-Härtungsprofil. |
+| `hash_overflow`, `setting_args_invalidates_uri` | Historische Backports; die oben dokumentierten Versionsgrenzen sind überschritten. |
+| `privileged_agent_process` und seine beiden Erweiterungen | Nur für eine Anwendung, die OpenRestys gesonderten privilegierten Lua-Prozess ausdrücklich benötigt. Dieser läuft mit den Rechten des Master-Prozesses; die bisher geplante HTTP-Lua-/CrowdSec- und externe open-appsec-Einbindung verlangt diese Zusatzfunktion nicht. |
+| `builtin_error_page_footer` | Ändert die Produktaufschrift der eingebauten Fehlerseite von nginx zu openresty; keine Sicherheitskorrektur. |
+| `no_error_pages` | Fügt eine Direktive zum Abschalten geerbter Fehlerseiten-Zuordnungen hinzu; nur bei entsprechendem konkretem Konfigurationsbedarf nötig. |
+
+Die vorhandenen TLS-/QUIC-Yield-Patches unterstützen asynchrone Lua-TLS-Callbacks;
+die Stream-Balancer-Erweiterungen sind ebenfalls Funktionen, keine pauschalen
+Sicherheitsupdates für jeden TCP-Proxy. Resolver-, Session-Cleanup- und
+Dateideskriptor-Anpassungen bleiben in der geprüften Auswahl erhalten. Ein
+einfacher HTTP-/Stream-Proxy benötigt daher nicht automatisch sämtliche
+OpenResty-Erweiterungen; das Buildprofil bleibt ausdrücklich wählbar.
+
+Für CVEs ist zusätzlich die
+[offizielle NGINX-Advisoryliste](https://nginx.org/en/security_advisories.html)
+maßgeblich. Der geprüfte Pin 1.31.8 liegt beispielsweise bereits oberhalb der dort
+genannten Fixstände 1.31.7 für HTTP/3-Body-Injection, TLS-Session-Ticket-Forgery und
+die AIO-Use-after-free-Korrektur. Alte Backports hierfür erneut anzuwenden ersetzt
+keine Prüfung des tatsächlich verwendeten Quellstands.
+
 ### Nachweise aufbewahren
 
 Während des Builds erscheinen Beginn, Abschluss und Laufzeit jedes Schritts
@@ -252,6 +307,13 @@ dabei ein ABI-/Ladetest, keine Prüfung eines aktiven WAF-Agenten. Der Test stop
 seine eigene Instanz wieder und schreibt `CI_DIR/runtime-summary.txt` sowie
 Einzelprotokolle. Er gehört nicht zum `all`-Schritt und verändert keine
 Produktionskonfiguration. Er prüft auch keinen HTTP/3-Handshake.
+
+`scripts/test-nginx-proxy-protocol.py` prüft zusätzlich die native TCP-Ausgabe
+von PROXY Protocol v2 gegen einen eigenen Loopback-Testempfänger: binärer Kopf,
+ursprüngliche Client-Adresse und Ports sowie unveränderte Nutzdaten in beide
+Richtungen. Auch dieser Test startet ausschließlich seine eigene temporäre
+NGINX-Instanz und benötigt keinen externen Dienst. Er weist keine Unterstützung
+eines konkreten RustDesk- oder Gameserver-Backends nach.
 
 ## OpenSSL und FIPS: drei getrennte Aussagen
 
@@ -409,6 +471,43 @@ konfigurieren. Ohne Angabe des Spiels existiert keine sinnvolle allgemeine
 Portliste. TCP-/UDP-Weiterleitung fügt dem Anwendungsprotokoll auch keine
 automatische Verschlüsselung hinzu. Quelle:
 [NGINX-Stream-Proxy](https://nginx.org/en/docs/stream/ngx_stream_proxy_module.html).
+
+### PROXY Protocol v2 gezielt aktivieren
+
+Der gepinnte NGINX 1.31.8 unterstützt ausgehendes PROXY v2 bereits nativ. Die
+Direktive lautet `proxy_protocol v2;`; `proxy_protocol on;` sendet weiterhin v1,
+und der Standard ist `off`. Diese Ausgangsfunktion besteht seit 1.31.4. Das
+[konkrete Beispiel](../examples/nginx-stream-proxy-v2.conf) aktiviert sie nur in
+einem einzelnen Stream-Server. Es ist für ein Backend gedacht, das zuerst einen
+PROXY-v2-Kopf verarbeitet. RustDesk, Spiele und andere Dienste erhalten diese
+Einstellung nur, wenn ihre jeweilige Serverimplementierung sie unterstützt.
+Quelle: [Stream-Proxy-Direktive](https://nginx.org/en/docs/stream/ngx_stream_proxy_module.html#proxy_protocol).
+
+Eingehend hat `listen ... proxy_protocol;` eine andere Aufgabe: Es erwartet auf
+diesem Port von einem vorgeschalteten Proxy bereits einen PROXY-Kopf und erkennt
+v1/v2 automatisch. Für normale direkte Clients diesen Listen-Zusatz weglassen.
+Solche Empfangsports nur für den vertrauenswürdigen vorgeschalteten Proxy
+freigeben; `set_real_ip_from` eng auf dessen Adressen beschränken. Die Direktive
+regelt, wessen gemeldete Clientadresse übernommen wird; sie ist keine Firewall.
+Quellen: [Stream-Core](https://nginx.org/en/docs/stream/ngx_stream_core_module.html#listen)
+und [Stream-RealIP](https://nginx.org/en/docs/stream/ngx_stream_realip_module.html).
+
+Bei eigener TLS-Terminierung erzeugt der native Writer zusätzlich TLS-Metadaten,
+darunter SNI, ALPN, TLS-Version, Cipher und Angaben zu Clientzertifikaten. Bei
+TLS-Passthrough fehlen diese aus einer eigenen TLS-Verbindung abgeleiteten Werte.
+Beliebige empfangene TLVs werden nicht unverändert weitergereicht. Der aktuelle
+[Core-Writer](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/core/ngx_proxy_protocol.c)
+enthält außerdem die zu OpenSSL 4 passenden const-Typen für die X509-Abfragen;
+der untersuchte alte 1.31.3-Patch ist hierfür nicht erforderlich.
+
+PROXY v2 und seine CRC32c-Prüfsumme verschlüsseln oder authentifizieren keine
+Metadaten. Auch bei `proxy_ssl on` sendet NGINX den PROXY-Kopf vor dem TLS-Handshake
+zum Backend. Die Backend-Strecke muss deshalb bei entsprechendem Schutzbedarf
+gesondert geschützt sein. Außerdem lehnt der gepinnte NGINX eingehend
+`listen ... udp proxy_protocol` ausdrücklich ab; ausgehende UDP-Unterstützung
+des Writers bedeutet keine beidseitige Unterstützung für jeden UDP-Dienst.
+Belege: [Stream-Proxy-Sendepfad](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/stream/ngx_stream_proxy_module.c)
+und [Stream-Core-Prüfung](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/stream/ngx_stream_core_module.c).
 
 ### DynDNS und ACME
 

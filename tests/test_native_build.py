@@ -303,6 +303,305 @@ class OpenSSLPolicyBoundaryTests(NativeShellTest):
         self.assertEqual(outside.read_text(), original)
 
 
+@unittest.skipUnless(shutil.which("git"), "git required")
+class NativePatchTest(NativeShellTest):
+    NGINX_PIN = "1" * 40
+    OPENRESTY_PIN = "2" * 40
+    SOURCE = (
+        b"static void run_daemon(void)\n"
+        b"{\n"
+        b"    switch (fork()) {\n"
+        b"    case 0:\n"
+        b"        break;\n"
+        b"\n"
+        b"    default:\n"
+        b"        exit(0);\n"
+        b"    }\n"
+        b"}\n"
+    )
+    # Match the upstream daemon patch's defect: the body contains five old
+    # lines and seven new lines, while the header declares six and eight.
+    PATCH = (
+        b"diff --git a/src/os/unix/ngx_daemon.c b/src/os/unix/ngx_daemon.c\n"
+        b"--- a/src/os/unix/ngx_daemon.c\n"
+        b"+++ b/src/os/unix/ngx_daemon.c\n"
+        b"@@ -5,6 +5,8 @@ run_daemon(void)\n"
+        b"         break;\n"
+        b"\n"
+        b"     default:\n"
+        b"+        /* release inherited resources */\n"
+        b"+        ngx_destroy_pool(ngx_cycle->pool);\n"
+        b"         exit(0);\n"
+        b"     }\n"
+    )
+    EXPECTED = SOURCE.replace(
+        b"    default:\n",
+        b"    default:\n"
+        b"        /* release inherited resources */\n"
+        b"        ngx_destroy_pool(ngx_cycle->pool);\n",
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.nginx = self.work / "uncreated-work" / "nginx"
+        self.source = self.nginx / "src" / "os" / "unix" / "ngx_daemon.c"
+        self.source.parent.mkdir(parents=True)
+        self.source.write_bytes(self.SOURCE)
+        self.reports = self.work / "uncreated-ci"
+        self.reports.mkdir()
+        self.patch = self.work / "daemon_destroy_pool.patch"
+        self.patch.write_bytes(self.PATCH)
+        self.repo_root = self.work / "policy-repo"
+        self.lock = self.repo_root / "deps" / "deps.lock"
+        self.lock.parent.mkdir(parents=True)
+        self.write_pins()
+        subprocess.run(
+            ["git", "init", "--quiet", "--template=", str(self.nginx)],
+            check=True, capture_output=True, text=True, timeout=15,
+        )
+
+    def write_pins(self, **changed):
+        pins = {"nginx": self.NGINX_PIN, "openresty": self.OPENRESTY_PIN}
+        pins.update(changed)
+        self.lock.write_text("".join(
+            f"git\t{name}\thttps://example.invalid/{name}.git\t{name}\t{pin}\n"
+            for name, pin in pins.items()
+        ))
+
+    def apply_patch(self, *, allow_git=True):
+        # Permit only git apply in this isolated source fixture. Fetches,
+        # builds, installation and all other Git operations stay blocked.
+        local_git = r'''
+git() {
+    if [[ "${1-}" == -C && "${2-}" == "$WORKDIR/nginx" && "${3-}" == apply ]]; then
+        command git "$@"
+    else
+        native_test_blocked git
+    fi
+}
+''' if allow_git else ""
+        return self.run_shell(
+            'REPO_ROOT="$2"\nDEPS_LOCK_FILE="$3"\nsetup_defaults\n'
+            + local_git + '\napply_required_patch "$1"\n',
+            self.patch, self.repo_root, self.lock,
+        )
+
+    def report_rows(self):
+        return (self.reports / "applied-patches.txt").read_text().splitlines()
+
+
+class NativePatchBoundaryTests(NativePatchTest):
+    def test_inaccurate_hunk_counts_apply_without_changing_the_original_patch(self):
+        plain = subprocess.run(
+            ["git", "-C", str(self.nginx), "apply", "--check", str(self.patch)],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        self.assertNotEqual(plain.returncode, 0, "Fixture must expose the upstream parse defect")
+        self.assert_success(self.apply_patch())
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED)
+        self.assertEqual(self.patch.read_bytes(), self.PATCH)
+        self.assertEqual(self.report_rows(), [
+            "applied\t" + hashlib.sha256(self.PATCH).hexdigest() + "  " + str(self.patch)
+        ])
+
+    def test_second_application_reports_already_in_source(self):
+        self.assert_success(self.apply_patch())
+        self.assert_success(self.apply_patch())
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED)
+        self.assertEqual(
+            [row.split("\t", 1)[0] for row in self.report_rows()],
+            ["applied", "already-in-source"],
+        )
+
+    def test_missing_final_lf_is_normalized_and_both_hashes_are_recorded(self):
+        original = self.PATCH.rstrip(b"\n")
+        self.patch.write_bytes(original)
+        recount_only = subprocess.run(
+            ["git", "-C", str(self.nginx), "apply", "--recount", "--check", str(self.patch)],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        self.assertNotEqual(recount_only.returncode, 0, "Fixture must require the final LF")
+        self.assert_success(self.apply_patch())
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED)
+        self.assertEqual(self.patch.read_bytes(), original)
+        normalized = self.reports / "normalized-patches" / self.patch.name
+        self.assertEqual(normalized.read_bytes(), original + b"\n")
+        self.assertEqual(self.report_rows(), [
+            "applied\t" + hashlib.sha256(original).hexdigest() + "  " + str(self.patch),
+            "prepared-copy\t" + hashlib.sha256(original + b"\n").hexdigest()
+            + "  " + str(normalized),
+        ])
+        self.assert_success(self.apply_patch())
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED)
+        self.assertTrue(self.report_rows()[2].startswith("already-in-source\t"))
+
+    def test_wrong_context_is_fatal_without_changing_the_source(self):
+        changed_source = self.SOURCE.replace(b"exit(0)", b"exit(1)")
+        self.source.write_bytes(changed_source)
+        result = self.apply_patch()
+        self.assert_rejected(result)
+        self.assertIn("Patch does not apply to this exact NGINX revision", result.stderr)
+        self.assertEqual(self.source.read_bytes(), changed_source)
+        self.assertEqual(self.patch.read_bytes(), self.PATCH)
+        self.assertFalse((self.reports / "applied-patches.txt").exists())
+
+
+class NativePatchOverrideBoundaryTests(NativePatchTest):
+    def setUp(self):
+        super().setUp()
+        # Upstream context drift is represented by exit(1) instead of exit(0).
+        # The replacement changes only context; its added code stays identical.
+        self.source.write_bytes(self.SOURCE.replace(b"exit(0)", b"exit(1)"))
+        self.replacement = self.repo_root / "patches" / "nginx" / "1.31.8" / self.patch.name
+        self.replacement.parent.mkdir(parents=True)
+        self.replacement.write_bytes(self.PATCH.replace(b"         exit(0);", b"         exit(1);"))
+        self.manifest = self.repo_root / "deps" / "nginx-patch-overrides.json"
+        self.entry = {
+            "upstream_sha256": hashlib.sha256(self.PATCH).hexdigest(),
+            "replacement": str(self.replacement.relative_to(self.repo_root)),
+            "replacement_sha256": hashlib.sha256(self.replacement.read_bytes()).hexdigest(),
+        }
+        self.write_manifest()
+
+    def write_manifest(self):
+        self.manifest.write_text(json.dumps({
+            "nginx_commit": self.NGINX_PIN,
+            "openresty_commit": self.OPENRESTY_PIN,
+            "patches": {self.patch.name: self.entry},
+        }))
+
+    def assert_override_rejected(self, message):
+        source_before = self.source.read_bytes()
+        # Git remains completely blocked: a bad binding must fail before even
+        # a Git applicability check, and before writing any prepared patch.
+        result = self.apply_patch(allow_git=False)
+        self.assert_rejected(result)
+        self.assertIn(message, result.stderr)
+        self.assertEqual(self.source.read_bytes(), source_before)
+        self.assertEqual(self.patch.read_bytes(), self.PATCH)
+        self.assertFalse((self.reports / "normalized-patches").exists())
+        self.assertFalse((self.reports / "applied-patches.txt").exists())
+
+    def test_exactly_bound_context_override_applies_and_preserves_original(self):
+        original_check = subprocess.run(
+            ["git", "-C", str(self.nginx), "apply", "--recount", "--check", str(self.patch)],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        self.assertNotEqual(original_check.returncode, 0, "Original context must no longer match")
+        self.assert_success(self.apply_patch())
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED.replace(b"exit(0)", b"exit(1)"))
+        self.assertEqual(self.patch.read_bytes(), self.PATCH)
+        prepared = self.reports / "normalized-patches" / self.patch.name
+        self.assertEqual(prepared.read_bytes(), self.replacement.read_bytes())
+        self.assertEqual(self.report_rows(), [
+            "applied\t" + self.entry["upstream_sha256"] + "  " + str(self.patch),
+            "prepared-copy\t" + self.entry["replacement_sha256"] + "  " + str(prepared),
+        ])
+
+    def test_changed_nginx_or_openresty_pin_rejects_override_before_application(self):
+        for name in ("nginx", "openresty"):
+            with self.subTest(changed_pin=name):
+                self.write_pins(**{name: "3" * 40})
+                self.assert_override_rejected("Patch override needs review for changed dependency pins")
+
+    def test_wrong_upstream_digest_rejects_override_before_application(self):
+        self.entry["upstream_sha256"] = "0" * 64
+        self.write_manifest()
+        self.assert_override_rejected("Patch override upstream digest mismatch")
+
+    def test_wrong_replacement_digest_rejects_override_before_application(self):
+        self.entry["replacement_sha256"] = "0" * 64
+        self.write_manifest()
+        self.assert_override_rejected("Patch override replacement digest mismatch")
+
+    def test_repository_escape_rejects_override_before_application(self):
+        outside = self.work / "outside"
+        outside.mkdir()
+        outside_patch = outside / self.patch.name
+        outside_patch.write_bytes(self.replacement.read_bytes())
+        escape_link = self.repo_root / "patches" / "nginx" / "escape"
+        escape_link.symlink_to(outside, target_is_directory=True)
+        cases = (
+            ("patches/nginx/../../../outside/" + self.patch.name,
+             "Patch override must name a repository-local NGINX patch"),
+            (str(outside_patch), "Patch override must name a repository-local NGINX patch"),
+            ("patches/nginx/escape/" + self.patch.name, "Patch override escapes its repository"),
+        )
+        for replacement, message in cases:
+            with self.subTest(replacement=replacement):
+                self.entry["replacement"] = replacement
+                self.write_manifest()
+                self.assert_override_rejected(message)
+        self.assertEqual(outside_patch.read_bytes(), self.replacement.read_bytes())
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("gcc") and shutil.which("true"),
+                     "git/gcc and an existing ELF executable required")
+class NativeArtifactFixtureTests(NativeShellTest):
+    def setUp(self):
+        super().setUp()
+        self.workdir = self.work / "uncreated-work"
+        self.repo = (
+            self.workdir / "deps-src" / "openssl" / "cloudflare-quiche"
+            / "quiche" / "deps" / "boringssl"
+        )
+        self.fixture = self.repo / "src" / "util" / "ar" / "testdata" / "linux" / "foo.c.o"
+        self.fixture.parent.mkdir(parents=True)
+        (self.work / "uncreated-ci").mkdir()
+        # A real, existing ELF input exercises the artifact boundary without
+        # compiling a dependency or executing the fixture itself.
+        self.original = Path(shutil.which("true")).read_bytes()
+        if not self.original.startswith(b"\x7fELF"):
+            self.skipTest("The local true executable is not ELF")
+        self.fixture.write_bytes(self.original)
+        self.git("init", "--quiet", "--template=", ".")
+        self.git("add", "--", str(self.fixture.relative_to(self.repo)))
+        self.git(
+            "-c", "user.name=Native Build Test", "-c", "user.email=native-test@example.invalid",
+            "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+            "commit", "--quiet", "-m", "Track an upstream binary test fixture",
+        )
+
+    def git(self, *arguments):
+        return subprocess.run(
+            ["git", "-C", str(self.repo), *arguments],
+            check=True, capture_output=True, text=True, timeout=15,
+        )
+
+    def check_profile(self):
+        return self.run_shell(
+            "setup_defaults\n"
+            "HARDEN_CC_FLAGS='-O2 -fstack-protector-strong'\n"
+            "HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now,-z,noexecstack'\n"
+            "check_build_profile\n",
+            overrides={"CC": "gcc", "CXX": "gcc", "JOBS": "1"},
+        )
+
+    def test_first_profile_accepts_elf_fixture_identical_to_head(self):
+        self.assert_success(self.check_profile())
+        self.assertEqual(self.fixture.read_bytes(), self.original)
+        self.assertTrue((self.workdir / "build-profile.sha256").exists())
+
+    def test_first_profile_rejects_modified_tracked_elf_fixture(self):
+        changed = self.original + b"modified after checkout\n"
+        self.fixture.write_bytes(changed)
+        result = self.check_profile()
+        self.assert_rejected(result)
+        self.assertIn("Unstamped native artifacts exist", result.stderr)
+        self.assertEqual(self.fixture.read_bytes(), changed)
+        self.assertFalse((self.workdir / "build-profile.sha256").exists())
+
+    def test_staging_modified_elf_fixture_does_not_make_it_trusted(self):
+        changed = self.original + b"modified and staged after checkout\n"
+        self.fixture.write_bytes(changed)
+        self.git("add", "--", str(self.fixture.relative_to(self.repo)))
+        result = self.check_profile()
+        self.assert_rejected(result)
+        self.assertIn("Unstamped native artifacts exist", result.stderr)
+        self.assertEqual(self.fixture.read_bytes(), changed)
+        self.assertFalse((self.workdir / "build-profile.sha256").exists())
+
+
 @unittest.skipUnless(shutil.which("gcc") and shutil.which("make"), "gcc/make required")
 class NativeRebuildTests(NativeShellTest):
     def test_text_export_manifest_with_so_suffix_is_not_a_native_object(self):
