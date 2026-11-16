@@ -2,6 +2,9 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="$(basename "$0")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/build-flags.sh
+source "$SCRIPT_DIR/lib/build-flags.sh"
 
 log() {
   printf '[%s] [INFO] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -42,7 +45,7 @@ Options:
 USAGE
 }
 
-REPO_ROOT="$(pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEPS_LOCK=".deps/deps.lock"
 DEPS_LOCK_SHA256=".deps/deps.lock.sha256"
 WORKDIR=".work/custom-unbound"
@@ -485,22 +488,15 @@ build_openssl() {
   local prefix="$INSTALL_PREFIX/deps/openssl"
   mkdir -p "$prefix"
 
-  log "Building OpenSSL with user-provided Configure command"
+  local -a openssl_options=()
+  build_flags_words OPENSSL_UNBOUND_OPTIONS openssl_options
+  log "Building OpenSSL with shared Unbound Configure options: ${openssl_options[*]}"
   (
     cd "$src"
     ./Configure linux-x86_64 \
       --prefix="$prefix" \
       --openssldir="$prefix" \
-      enable-quic \
-      enable-ktls \
-      enable-tls1_3 \
-      enable-thread-pool \
-      enable-tfo \
-      no-ssl3 \
-      no-tls1 \
-      no-tls1_1 \
-      no-weak-ssl-ciphers \
-      shared
+      "${openssl_options[@]}"
     make -j"$(nproc)"
     make install_sw
   )
@@ -520,6 +516,10 @@ build_aws_lc() {
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DBUILD_SHARED_LIBS=ON \
     -DBUILD_TESTING=OFF \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -542,6 +542,10 @@ build_boringssl() {
     -DCMAKE_C_COMPILER=clang \
     -DCMAKE_CXX_COMPILER=clang++ \
     -DBUILD_SHARED_LIBS=ON \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -561,6 +565,10 @@ build_mbedtls() {
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DUSE_SHARED_MBEDTLS_LIBRARY=ON \
     -DENABLE_TESTING=OFF \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -616,6 +624,10 @@ build_dependency_if_needed() {
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$dep_prefix" \
             "-DCMAKE_INSTALL_RPATH=$dep_rpath" \
+            "-DCMAKE_C_FLAGS=$CFLAGS" \
+            "-DCMAKE_CXX_FLAGS=$CXXFLAGS" \
+            "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS" \
             "${CMAKE_TLS_ARGS[@]}"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
@@ -854,6 +866,11 @@ main() {
   require_cmd cmake
   require_cmd realpath
 
+  # Centralized flags, not evaluated as shell code. Override inherited build flags.
+  load_build_flags "$REPO_ROOT/.deps/build-flags.conf" ||
+    die "Cannot load the shared build flags"
+  export CFLAGS="$BUILD_CC_OPT" CXXFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"
+
   [[ "$DEPS_LOCK" = /* ]] || DEPS_LOCK="$REPO_ROOT/$DEPS_LOCK"
   [[ "$DEPS_LOCK_SHA256" = /* ]] || DEPS_LOCK_SHA256="$REPO_ROOT/$DEPS_LOCK_SHA256"
   [[ "$WORKDIR" = /* ]] || WORKDIR="$REPO_ROOT/$WORKDIR"
@@ -880,9 +897,13 @@ main() {
   log "deps.lock:      $DEPS_LOCK"
   log "deps.lock.sha:  $DEPS_LOCK_SHA256"
   log "TLS provider:   $TLS_PROVIDER"
+  log "Build flag source: $REPO_ROOT/.deps/build-flags.conf"
+  log "Compiler flags: $CFLAGS"
+  log "Linker flags:   $LDFLAGS"
 
   backup_file_or_dir "$DEPS_LOCK"
   backup_file_or_dir "$DEPS_LOCK_SHA256"
+  backup_file_or_dir "$REPO_ROOT/.deps/build-flags.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf.sha256"
   backup_file_or_dir "$CHECKOUT_DIR"

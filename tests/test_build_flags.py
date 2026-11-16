@@ -23,6 +23,22 @@ class BuildFlagsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("no-ktls", result.stdout)
 
+    def test_unbound_profile_has_original_options(self):
+        result = self.run_reader(CONFIG.read_text())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = CONFIG.read_text()
+        self.assertIn("OPENSSL_UNBOUND_OPTIONS=enable-quic enable-ktls", config)
+        self.assertIn("enable-thread-pool enable-tfo", config)
+
+    def test_custom_unbound_uses_shared_flags_for_every_provider(self):
+        script = (ROOT / "scripts/build-custom-unbound.sh").read_text()
+        self.assertIn('load_build_flags "$REPO_ROOT/.deps/build-flags.conf"', script)
+        self.assertIn('build_flags_words OPENSSL_UNBOUND_OPTIONS openssl_options', script)
+        self.assertIn('export CFLAGS="$BUILD_CC_OPT" CXXFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"', script)
+        self.assertGreaterEqual(script.count('-DCMAKE_C_FLAGS="$CFLAGS"'), 3)
+        self.assertGreaterEqual(script.count('-DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS"'), 3)
+        self.assertNotIn('      enable-quic \\\n', script)
+
     def test_reject_shell_commands(self):
         result = self.run_reader(CONFIG.read_text().replace(
             "BUILD_CC_OPT=-O2", "BUILD_CC_OPT=-O2; touch /tmp/sentinel"))

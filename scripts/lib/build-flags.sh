@@ -6,7 +6,7 @@ load_build_flags() {
   local file="$1" line key value number=0
   local -A seen=()
   local -a keys=(BUILD_CC_OPT BUILD_LD_OPT NGINX_CC_EXTRA OPENSSL_TEST_ENABLE_OPTIONS
-    OPENSSL_TEST_DISABLE_OPTIONS OPENSSL_NGINX_OPTIONS NGINX_BASE_OPTIONS)
+    OPENSSL_TEST_DISABLE_OPTIONS OPENSSL_UNBOUND_OPTIONS OPENSSL_NGINX_OPTIONS NGINX_BASE_OPTIONS)
   [[ -f "$file" && -r "$file" && ! -L "$file" ]] ||
     { build_flags_error "Missing or unsafe config: $file"; return 1; }
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -18,7 +18,7 @@ load_build_flags() {
     key="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
     case "$key" in
       BUILD_CC_OPT|BUILD_LD_OPT|NGINX_CC_EXTRA|OPENSSL_TEST_ENABLE_OPTIONS|\
-      OPENSSL_TEST_DISABLE_OPTIONS|OPENSSL_NGINX_OPTIONS|NGINX_BASE_OPTIONS) ;;
+      OPENSSL_TEST_DISABLE_OPTIONS|OPENSSL_UNBOUND_OPTIONS|OPENSSL_NGINX_OPTIONS|NGINX_BASE_OPTIONS) ;;
       *) build_flags_error "$file:$number: unknown flag group $key"; return 1 ;;
     esac
     [[ ! -v "seen[$key]" && -n "$value" ]] ||
