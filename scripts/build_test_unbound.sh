@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=lib/build-flags.sh
+source "$SCRIPT_DIR/lib/build-flags.sh"
+load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || exit 1
 
 # --------------------
 # Inputs
@@ -19,66 +24,11 @@ PORT="${PORT:-5353}"
 ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}"   # 0|1
 ROOTKEY_PATH="${ROOTKEY_PATH:-$PWD/.ci-cache/root.key}"
 
-# OpenSSL Configure options (space-separated)
-# You can override it via env: openssl_opt="..." ./build_test_unbound.sh
-# --- OpenSSL Options (clean & readable) ---
-openssl_enable="
-  enable-tls1_2
-  enable-tls1_3
-  enable-srtp
-  enable-fips
-  enable-ktls
-  enable-ec_nistp_64_gcc_128
-  enable-quic
-  enable-fips-securitychecks
-  enable-fips-post
-  enable-tfo
-  enable-zlib
-  enable-brotli
-  enable-fips-jitter
-  enable-zstd
-"
-openssl_disable="
-  no-deprecated
-  no-ssl3
-  no-ssl3-method
-  no-tls1
-  no-tls1-method
-  no-tls1_1
-  no-tls1_1-method
-  no-dtls1
-  no-dtls1-method
-  no-weak-ssl-ciphers
-  no-idea
-  no-md4
-  no-rc2
-  no-rc4
-  no-rmd160
-  no-md2
-  no-nextprotoneg
-  no-sctp
-  no-gost
-  no-legacy
-  no-srp
-  no-psk
-  no-sm2
-  no-sm2-precomp
-  no-sm3
-  no-sm4
-  no-cmp
-  no-cms
-  no-ts
-  no-rfc3779
-  no-whirlpool
-"
-
-# Build final config string (allow override from environment)
-openssl_opt="${openssl_opt:-$openssl_enable $openssl_disable}"
-
-
-# Hardening flags (override by env if you want)
-cc_opt="${cc_opt:- -O2 -fstack-protector-strong -fstack-clash-protection -fPIC -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt}"
-ld_opt="${ld_opt:- -fuse-ld=lld -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--sort-common}"
+# Shared central build flags: .deps/build-flags.conf
+# Preserve the original test profile, including advanced OpenSSL options.
+openssl_opt="${openssl_opt:-$OPENSSL_TEST_ENABLE_OPTIONS $OPENSSL_TEST_DISABLE_OPTIONS}"
+cc_opt="${cc_opt:-$BUILD_CC_OPT}"
+ld_opt="${ld_opt:-$BUILD_LD_OPT}"
 
 # AWS-LC knobs
 AWSLC_DISABLE_GO="${AWSLC_DISABLE_GO:-1}"            # 0|1

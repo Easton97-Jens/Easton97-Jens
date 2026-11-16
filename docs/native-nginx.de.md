@@ -667,3 +667,10 @@ Quell- und Konfigurationsprüfungen dieses Repositorys ersetzen keinen vollstän
 Build auf Ubuntu 26.04 und keine Abnahme mit den eigenen Zertifikaten, DNS-Namen,
 Agenten und Backends. Diese Trennung hält nachvollziehbar fest, welche Aussagen
 bereits am Build und welche erst im tatsächlichen Betrieb überprüft werden können.
+
+
+## Zentrale Compiler- und OpenSSL-Optionen
+
+Die lesbare, deklarative Datei `.deps/build-flags.conf` ist die gemeinsame Quelle für `build-nginx.sh` und `build_test_unbound.sh`. Dort stehen `BUILD_CC_OPT`, `BUILD_LD_OPT`, die NGINX-Configure-Basisoptionen und zwei getrennte OpenSSL-Profile. Das vollständige Profil `OPENSSL_TEST_ENABLE_OPTIONS`/`OPENSSL_TEST_DISABLE_OPTIONS` wurde aus dem bisherigen Unbound-Testskript übertragen. Das NGINX-Profil `OPENSSL_NGINX_OPTIONS` wählt davon nur geeignete Optionen plus private Build-Einstellungen, darunter `no-ktls` für die bewusste FIPS-Abgrenzung. `enable-fips` wird ausschließlich über `ENABLE_FIPS` ergänzt. Damit werden experimentelle oder eventuell nicht unterstützte Testoptionen nicht ungeprüft auf den produktiven NGINX-Build übertragen.
+
+Die Datei wird **nicht als Shellcode ausgeführt**: Der gemeinsame Leser erlaubt nur deklarierte Schlüssel und einfache Flag-Zeichen. Ungültige, fehlende oder doppelte Einstellungen führen zum Abbruch. OpenSSL selbst prüft beim `./Configure` die Unterstützung; ein unbekanntes Flag führt zu einem sichtbaren Fehler. Änderungen an der zentralen Flagdatei werden im NGINX-Buildprofil berücksichtigt und erzwingen einen frischen Build-Arbeitsbereich. Compiler- und Linkerflags bleiben im Terminal und in den Buildprotokollen sichtbar.

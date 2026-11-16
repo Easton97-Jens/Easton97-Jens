@@ -5,6 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib/native-config.sh
 source "$SCRIPT_DIR/lib/native-config.sh"
+# shellcheck source=lib/build-flags.sh
+source "$SCRIPT_DIR/lib/build-flags.sh"
 log() { printf '==> %s\n' "$*"; }
 die() {
   printf 'ERROR [%s]: %s\n' "${CURRENT_STEP:-startup}" "$*" >&2
@@ -236,7 +238,7 @@ probe_flag() {
 setup_hardening_flags() {
   command -v "$CC" >/dev/null && command -v "$CXX" >/dev/null || die "Install the selected compiler first (deps command)"
   local flag
-  HARDEN_CC_FLAGS="-O2 -g -march=x86-64 -mtune=generic -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -fno-plt -ffunction-sections -fdata-sections"
+  HARDEN_CC_FLAGS="$BUILD_CC_OPT $NGINX_CC_EXTRA"
   for flag in -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3; do
     probe_flag c "$flag" && probe_flag c++ "$flag" || die "Compiler rejects required flag $flag"
   done
@@ -249,7 +251,7 @@ setup_hardening_flags() {
       die "Compiler rejects requested CET flag"
     HARDEN_CC_FLAGS+=" -fcf-protection=full"
   fi
-  HARDEN_LD_FLAGS="-Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed"
+  HARDEN_LD_FLAGS="$BUILD_LD_OPT"
   if [[ "$ENABLE_LTO" == 1 ]]; then
     probe_flag c -flto && probe_flag c++ -flto || die "Requested LTO compiler/linker probe failed"
     HARDEN_CC_FLAGS+=" -flto"; HARDEN_LD_FLAGS+=" -flto"
@@ -316,7 +318,8 @@ PY
     "$CC" --version
     "$CXX" --version
     sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh" \
-      "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/build-openappsec-native.sh"
+      "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/lib/build-flags.sh" \
+      "$REPO_ROOT/.deps/build-flags.conf" "$SCRIPT_DIR/build-openappsec-native.sh"
     if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
       sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py" \
         "$REPO_ROOT/deps/nginx-patch-overrides.json"
@@ -439,9 +442,9 @@ step_openssl() (
   fi
   [[ ! -f Makefile ]] || make clean
   stage="$(new_stage openssl)"
-  local -a options=(linux-x86_64 shared threads enable-pie no-ktls no-comp
-    no-ssl3 no-tls1 no-tls1_1 no-weak-ssl-ciphers no-legacy no-engine
-    "--prefix=$OPENSSL_PREFIX" "--openssldir=$OPENSSL_PREFIX/ssl" --libdir=lib)
+  local -a options=(linux-x86_64)
+  build_flags_words OPENSSL_NGINX_OPTIONS options
+  options+=("--prefix=$OPENSSL_PREFIX" "--openssldir=$OPENSSL_PREFIX/ssl" --libdir=lib)
   [[ "$ENABLE_FIPS" == 0 ]] || options+=(enable-fips)
   # Feature options only on CLI; raw flags there can suppress environment flags.
   env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
@@ -640,14 +643,10 @@ step_configure() (
     "--http-proxy-temp-path=$PREFIX/temp/proxy" "--http-fastcgi-temp-path=$PREFIX/temp/fastcgi"
     "--http-uwsgi-temp-path=$PREFIX/temp/uwsgi" "--http-scgi-temp-path=$PREFIX/temp/scgi"
     "--user=$NGINX_USER" "--group=$NGINX_GROUP" "--with-cc=$CC"
-    --with-compat --with-threads --with-file-aio
-    --with-http_ssl_module --with-http_v2_module --with-http_realip_module
-    --with-http_auth_request_module --with-http_stub_status_module --with-http_gzip_static_module
-    --with-stream --with-stream_ssl_module --with-stream_ssl_preread_module --with-stream_realip_module
-    --without-http_ssi_module --without-http_autoindex_module --without-http_memcached_module
     --with-pcre=objs/lib/pcre --with-pcre-jit "--with-pcre-opt=$LIB_CC_FLAGS"
     --with-zlib=objs/lib/zlib "--with-zlib-opt=$LIB_CC_FLAGS"
     --add-module=objs/lib/headers-more-nginx-module)
+  build_flags_words NGINX_BASE_OPTIONS args
   [[ "$ENABLE_HTTP3" == 0 ]] || args+=(--with-http_v3_module)
   if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
     ld_flags+=" -L$LUAJIT_PREFIX/lib -Wl,-rpath,$LUAJIT_PREFIX/lib"
@@ -771,6 +770,7 @@ main() {
   setup_defaults
   if (( interactive )); then interactive_settings; setup_defaults; fi
   validate_settings
+  load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || die "Invalid shared build flags"
   trap 'build_error $? "$LINENO"' ERR
   command="${command:-all}"
   if [[ "$command" == deps ]]; then run_step Betriebssystempakete step_deps; return; fi
