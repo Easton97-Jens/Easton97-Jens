@@ -390,6 +390,64 @@ git() {
         return (self.reports / "applied-patches.txt").read_text().splitlines()
 
 
+class NativeTlsPatchSelectionTests(NativePatchTest):
+    PATCH_NAME = "nginx__dynamic_tls_records_1.29.2+.patch"
+
+    def setUp(self):
+        super().setUp()
+        header = self.nginx / "src" / "core" / "nginx.h"
+        header.parent.mkdir(parents=True)
+        header.write_text('#define NGINX_VERSION "1.31.8"\n')
+        patch_directory = self.nginx.parent / "ngx_http_tls_dyn_size"
+        patch_directory.mkdir()
+        self.patch = self.patch.rename(patch_directory / self.PATCH_NAME)
+
+    def run_patches(self, patch_name):
+        # Exercise selection and a real git apply, without fetching a source
+        # or asserting compatibility of the upstream TLS implementation.
+        return self.run_shell(
+            'REPO_ROOT="$1"\nDEPS_LOCK_FILE="$2"\nsetup_defaults\n'
+            'ENABLE_OPENRESTY_PATCHES=0\nENABLE_TLS_DYN_SIZE=1\n'
+            'TLS_DYN_PATCH="$3"\n'
+            r'''
+git() {
+    if [[ "${1-}" == -C && "${2-}" == "$WORKDIR/nginx" &&
+          ( "${3-}" == apply || "${3-}" == diff ) ]]; then
+        command git "$@"
+    else
+        native_test_blocked git
+    fi
+}
+step_patches
+''',
+            self.repo_root, self.lock, patch_name,
+        )
+
+    def test_plus_in_upstream_filename_selects_and_applies_patch(self):
+        self.assert_success(self.run_patches(self.PATCH_NAME))
+        self.assertEqual(self.source.read_bytes(), self.EXPECTED)
+        self.assertEqual(self.patch.read_bytes(), self.PATCH)
+        self.assertEqual(self.report_rows(), [
+            "applied\t" + hashlib.sha256(self.PATCH).hexdigest() + "  " + str(self.patch)
+        ])
+
+    def test_missing_selected_patch_fails_without_changing_source(self):
+        result = self.run_patches("missing-reviewed.patch")
+        self.assert_rejected(result)
+        self.assertIn("Requested patch is missing", result.stderr)
+        self.assertEqual(self.source.read_bytes(), self.SOURCE)
+
+    def test_path_traversal_and_nonliteral_names_are_rejected(self):
+        for name in ("", "../" + self.PATCH_NAME, "subdir/" + self.PATCH_NAME,
+                     "patch name.patch", "$(touch injected).patch", "bad\nname.patch"):
+            with self.subTest(name=name):
+                result = self.run_patches(name)
+                self.assert_rejected(result)
+                self.assertIn("Specify the exact reviewed TLS_DYN_PATCH filename", result.stderr)
+                self.assertEqual(self.source.read_bytes(), self.SOURCE)
+                self.assertFalse((self.work / "injected").exists())
+
+
 class NativePatchBoundaryTests(NativePatchTest):
     def test_inaccurate_hunk_counts_apply_without_changing_the_original_patch(self):
         plain = subprocess.run(

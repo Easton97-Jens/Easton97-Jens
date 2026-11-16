@@ -295,6 +295,50 @@ genannten Fixstände 1.31.7 für HTTP/3-Body-Injection, TLS-Session-Ticket-Forge
 die AIO-Use-after-free-Korrektur. Alte Backports hierfür erneut anzuwenden ersetzt
 keine Prüfung des tatsächlich verwendeten Quellstands.
 
+### Dynamische TLS-Record-Größen (optional)
+
+`ngx_http_tls_dyn_size` bleibt in der Lockdatei und im Buildskript enthalten.
+Es liefert Patches für den NGINX-Quellcode, kein nachladbares NGINX-Modul.
+Der Standard ist `ENABLE_TLS_DYN_SIZE=0`; die bisherigen vollständigen CI-Builds
+verwenden diese deaktivierte Einstellung.
+
+Im gepinnten Repository-Stand
+`afb50796c16a2a8cdebfdd86ebb8806b05db3a35` existiert die Datei
+[`nginx__dynamic_tls_records_1.29.2+.patch`](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/afb50796c16a2a8cdebfdd86ebb8806b05db3a35/nginx__dynamic_tls_records_1.29.2%2B.patch).
+Der zuvor im Beispiel genannte Name `nginx__dynamic_tls_records_1.31.8.patch`
+existiert dort nicht. Die Auswahlprüfung akzeptiert jetzt das literale `+` im
+tatsächlichen Upstream-Dateinamen; Verzeichnispfade und Shellausdrücke bleiben
+abgewiesen. Es gibt keine automatische Auswahl nach dem vermeintlich neuesten
+Dateinamen.
+
+Die unveränderte Upstream-Datei lässt sich mit `git apply --check --recount` auf
+den gepinnten NGINX 1.31.8 anwenden, sowohl ohne als auch nach allen 34 ausgewählten
+OpenResty-Patches. Alle elf Hunks passen ohne gelockerten Kontext. Das ist ein
+Nachweis der Anwendbarkeit auf den Quelltext, noch kein Build-, Laufzeit-,
+Leistungs- oder zusätzlicher FIPS-Nachweis für diese Variante.
+
+Die Auswahl für einen gesondert abzunehmenden Build lautet:
+
+```ini
+ENABLE_TLS_DYN_SIZE=1
+TLS_DYN_PATCH=nginx__dynamic_tls_records_1.29.2+.patch
+```
+
+Die dynamischen TLS-Records werden nach einem erfolgreichen Build zusätzlich
+in einem passenden `http`- oder HTTP-`server`-Block mit
+`ssl_dyn_rec_enable on;` aktiviert. Der Patch beginnt mit kleinen TLS-Records,
+vergrößert sie bei längerem Datentransfer und setzt sie nach Leerlauf zurück.
+Dies ist eine Optimierung für HTTPS über TCP, keine zusätzliche Verschlüsselung
+und keine QUIC-Record-Optimierung. Ob sie bei den tatsächlichen Verbindungen
+hilft, muss gemessen werden. Quelle:
+[Upstream-Beschreibung und Direktiven](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/afb50796c16a2a8cdebfdd86ebb8806b05db3a35/README.md).
+
+Die Datei enthält außerdem eine gesonderte Änderung:
+`NGX_SSL_MAX_SESSION_SIZE` wird von 8192 auf 16384 erhöht. Diese Änderung stammt
+ebenfalls aus dem unveränderten Upstream-Patch. Es wurde keine angepasste
+TLS-Dyn-Patchdatei unter `patches/nginx/1.31.8/` abgelegt; die dortigen 15 Dateien
+sind ausschließlich die zuvor beschriebenen OpenResty-Kontextanpassungen.
+
 ### Nachweise aufbewahren
 
 Während des Builds erscheinen Beginn, Abschluss und Laufzeit jedes Schritts

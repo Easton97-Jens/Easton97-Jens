@@ -612,7 +612,7 @@ step_patches() {
     done < "$ordered"
   fi
   if [[ "$ENABLE_TLS_DYN_SIZE" == 1 ]]; then
-    [[ -n "$TLS_DYN_PATCH" && "$TLS_DYN_PATCH" =~ ^[A-Za-z0-9_.-]+\.patch$ ]] ||
+    [[ -n "$TLS_DYN_PATCH" && "$TLS_DYN_PATCH" =~ ^[A-Za-z0-9_.+-]+\.patch$ ]] ||
       die "Specify the exact reviewed TLS_DYN_PATCH filename"
     apply_required_patch "$WORKDIR/ngx_http_tls_dyn_size/$TLS_DYN_PATCH"
   fi
