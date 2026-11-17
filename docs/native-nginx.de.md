@@ -689,3 +689,8 @@ In `.deps/build-flags.conf` stehen die Optionen nun **jeweils untereinander**: D
 ### Kurze Kommentare hinter den Build-Flags
 
 Jedes aktive Flag in `.deps/build-flags.conf` hat nun rechts einen kurzen Kommentar mit seiner Wirkung. Der gemeinsame Parser verwirft nur diese Inline-Kommentare und reicht weiterhin ausschließlich die geprüften Flags an die Buildprogramme weiter. Im Testprofil wird `no-deprecated` bewusst nicht mehr aktiviert, weil der verwendete Unbound-Quellstand noch veraltete OpenSSL-ECDSA-APIs prüft. Die veralteten TLS-Protokolle, schwachen Chiffren und der Legacy-Provider bleiben weiterhin deaktiviert. ECDSA für DNSSEC bleibt aktiviert. Sonar-/CI-Prüfungen müssen nach dieser Änderung erneut laufen.
+
+
+### Unbound-Matrix: OpenSSL 4 privat und dynamisch verlinken
+
+Im isolierten `build_test_unbound.sh`-Matrixlauf hatten die OpenSSL-4-Funktionsprüfungen von Unbound mit `no-shared` mehrere falsch-negative Ergebnisse (`EVP_PKEY_fromdata`, `ECDSA_sign`, `OPENSSL_init_ssl`). Der erfolgreiche `build-custom-unbound.sh`-OpenSSL-Lauf verwendet dagegen dynamische OpenSSL-Bibliotheken. Daher nutzt auch die Matrix nun `shared no-tests --libdir=lib`, weiterhin aus demselben gepinnten OpenSSL-Quellstand und mit denselben Compiler-/Linkerflags und dem TEST-Featureprofil. Ein expliziter C-API-Linktest prüft vor Unbounds `configure`, dass `EVP_PKEY_fromdata`, `ECDSA_sign` und `OPENSSL_init_ssl` vorhanden sind und tatsächlich aus den privaten `libcrypto`-/`libssl`-Bibliotheken geladen werden. Auf fehlende Funktionen oder Systembibliotheks-Fallback wird mit Fehler abgebrochen; es wird weder ECDSA noch DNSSEC abgeschaltet. Bei einem Fehler stellt die CI `config.log` als Diagnoseartefakt bereit.

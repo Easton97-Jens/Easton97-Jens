@@ -147,6 +147,50 @@ clone_checkout_pinned() {
   popd >/dev/null
 }
 
+# Prove the private, shared OpenSSL exports the APIs used by Unbound.
+# Do not accept a system OpenSSL or disable DNSSEC/ECDSA on a broken link.
+verify_private_openssl_api() {
+  local prefix="$1" tmp="$BUILD_DIR/openssl-api-check" cc_bin="${CC:-gcc}" linkage
+  local -a cflags=() ldflags=()
+  [[ -f "$prefix/lib/libssl.so" && -f "$prefix/lib/libcrypto.so" ]] || {
+    echo "ERROR: Private shared OpenSSL libraries missing in $prefix/lib" >&2
+    return 1
+  }
+  mkdir -p "$tmp"
+  cat > "$tmp/api.c" <<'EOF'
+#include <openssl/ssl.h>
+#include <openssl/evp.h>
+#include <openssl/ecdsa.h>
+static int (*volatile evp_fromdata)(EVP_PKEY_CTX *, EVP_PKEY **, int, OSSL_PARAM *) = &EVP_PKEY_fromdata;
+static int (*volatile ecdsa_sign)(int, const unsigned char *, int, unsigned char *, unsigned int *, EC_KEY *) = &ECDSA_sign;
+static int (*volatile ssl_init)(uint64_t, const OPENSSL_INIT_SETTINGS *) = &OPENSSL_init_ssl;
+int main(void) { return !evp_fromdata || !ecdsa_sign || !ssl_init; }
+EOF
+  read -r -a cflags <<< "$cc_opt"
+  read -r -a ldflags <<< "$ld_opt"
+  "$cc_bin" "${cflags[@]}" -I"$prefix/include" "$tmp/api.c" \
+    "${ldflags[@]}" -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" \
+    -lssl -lcrypto -o "$tmp/api" || {
+    echo "ERROR: Private OpenSSL missing EVP_PKEY_fromdata, ECDSA_sign or OPENSSL_init_ssl" >&2
+    return 1
+  }
+  "$tmp/api" || {
+    echo "ERROR: Private OpenSSL API smoke test failed" >&2
+    return 1
+  }
+  linkage="$(ldd "$tmp/api")"
+  printf '%s\n' "$linkage" | tee "$tmp/linkage.txt"
+  grep -F "libcrypto.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+    echo "ERROR: libcrypto does not resolve to the private prefix" >&2
+    return 1
+  }
+  grep -F "libssl.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+    echo "ERROR: libssl does not resolve to the private prefix" >&2
+    return 1
+  }
+  log "Private OpenSSL API symbols and runtime linkage: OK"
+}
+
 # --------------------
 # Start
 # --------------------
@@ -190,6 +234,8 @@ case "$SSL_IMPL" in
       read -r -a openssl_opt_arr <<< "${openssl_opt}"
     fi
 
+    # Link Unbound against shared private libraries: static archives gave
+    # misleading 'function not found' Autoconf checks for current OpenSSL.
     # Only for OpenSSL (NOT global)
     CFLAGS="$cc_opt" \
     CXXFLAGS="$cc_opt" \
@@ -197,7 +243,7 @@ case "$SSL_IMPL" in
     ./Configure linux-x86_64 \
       --prefix="$PREFIX_OPENSSL" \
       --openssldir="$PREFIX_OPENSSL/ssl" \
-      no-shared no-tests \
+      --libdir=lib shared no-tests \
       "${openssl_opt_arr[@]}"
 
     CFLAGS="$cc_opt" \
@@ -209,6 +255,7 @@ case "$SSL_IMPL" in
     popd >/dev/null
 
     SSL_PREFIX="$PREFIX_OPENSSL"
+    verify_private_openssl_api "$SSL_PREFIX"
     ;;
 
   aws-lc)

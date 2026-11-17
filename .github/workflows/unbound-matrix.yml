@@ -92,3 +92,15 @@ jobs:
         run: |
           mkdir -p .ci-cache
           bash scripts/build_test_unbound.sh
+
+      - name: Upload configure diagnostics if Unbound fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unbound-diagnostics-${{ matrix.ssl_impl }}
+          path: |
+            _build_unbound/unbound-src/config.log
+            _build_unbound/openssl-api-check/api.c
+            _build_unbound/openssl-api-check/linkage.txt
+          if-no-files-found: warn
+          retention-days: 1

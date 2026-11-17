@@ -33,6 +33,15 @@ class BuildFlagsTests(unittest.TestCase):
         self.assertIn("  enable-thread-pool", config)
         self.assertIn("  enable-tfo", config)
 
+    def test_matrix_openssl_uses_verified_private_shared_libraries(self):
+        script = (ROOT / "scripts/build_test_unbound.sh").read_text()
+        self.assertIn("--libdir=lib shared no-tests", script)
+        self.assertNotIn("no-shared no-tests", script)
+        self.assertIn('verify_private_openssl_api "$SSL_PREFIX"', script)
+        for symbol in ("EVP_PKEY_fromdata", "ECDSA_sign", "OPENSSL_init_ssl"):
+            self.assertIn(symbol, script)
+        self.assertIn("does not resolve to the private prefix", script)
+
     def test_custom_unbound_uses_shared_flags_for_every_provider(self):
         script = (ROOT / "scripts/build-custom-unbound.sh").read_text()
         self.assertIn('load_build_flags "$REPO_ROOT/.deps/build-flags.conf"', script)
