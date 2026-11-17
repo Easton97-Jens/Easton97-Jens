@@ -7,6 +7,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/lib/native-config.sh"
 # shellcheck source=lib/build-flags.sh
 source "$SCRIPT_DIR/lib/build-flags.sh"
+# shellcheck source=lib/build-toolchains.sh
+source "$SCRIPT_DIR/lib/build-toolchains.sh"
 log() { printf '==> %s\n' "$*"; }
 die() {
   printf 'ERROR [%s]: %s\n' "${CURRENT_STEP:-startup}" "$*" >&2
@@ -379,6 +381,7 @@ PY
     "$CXX" --version
     sha256sum "$DEPS_LOCK_FILE" "$SCRIPT_DIR/build-nginx.sh" \
       "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/lib/build-flags.sh" \
+      "$SCRIPT_DIR/lib/build-toolchains.sh" \
       "$REPO_ROOT/.deps/build-flags.conf" "$SCRIPT_DIR/build-openappsec-native.sh"
     if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
       sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py" \
@@ -846,6 +849,7 @@ main() {
     assert_root_owned_path "$path"
   done
   ensure_deps_lock
+  toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
   log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX"
   log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
   case "$command" in

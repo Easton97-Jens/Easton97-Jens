@@ -4,6 +4,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib/build-flags.sh
 source "$SCRIPT_DIR/lib/build-flags.sh"
+# shellcheck source=lib/build-toolchains.sh
+source "$SCRIPT_DIR/lib/build-toolchains.sh"
 load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || exit 1
 
 # --------------------
@@ -58,6 +60,7 @@ DEPS_LOCK_PATH="$(to_abs "$DEPS_LOCK_PATH")"
 DEPS_LOCK_SHA256_PATH="$(to_abs "$DEPS_LOCK_SHA256_PATH")"
 ROOTKEY_PATH="$(to_abs "$ROOTKEY_PATH")"
 BUILD_DIR="$(to_abs "$BUILD_DIR")"
+toolchain_prepare "$BUILD_DIR" || exit 1
 
 # --------------------
 # Helpers

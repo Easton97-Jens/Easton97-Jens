@@ -64,6 +64,9 @@ class BuildFlagsTests(unittest.TestCase):
             if line.endswith("=") and not line[0].isspace():
                 headers += 1
                 continue
+            if "=" in line and not line[0].isspace():
+                self.assertTrue(line.split("=", 1)[1].strip(), line)
+                continue
             self.assertTrue(line.startswith("  "), line)
             flag, marker, comment = line.partition("#")
             self.assertEqual(marker, "#", line)

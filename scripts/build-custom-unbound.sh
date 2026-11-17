@@ -5,6 +5,8 @@ SCRIPT_NAME="$(basename "$0")"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/build-flags.sh
 source "$SCRIPT_DIR/lib/build-flags.sh"
+# shellcheck source=lib/build-toolchains.sh
+source "$SCRIPT_DIR/lib/build-toolchains.sh"
 
 log() {
   printf '[%s] [INFO] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -894,6 +896,7 @@ main() {
   mkdir -p "$WORKDIR/tmp" "$WORKDIR/build" "$CHECKOUT_DIR" "$INSTALL_PREFIX" "$BACKUP_DIR"
   exec > >(tee -a "$BUILD_LOG") 2>&1
 
+  toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
   log "Starting custom-unbound build"
   log "Repo root:      $REPO_ROOT"
   log "deps.lock:      $DEPS_LOCK"
