@@ -24,6 +24,36 @@ toolchain_clone_pinned() {
     { toolchain_error "$name checkout contains unreviewed changes"; return 1; }
 }
 
+# Cached source binaries must still match the pinned source, selected config and digest.
+toolchain_verify_cache() {
+  local evidence="$1" component="$2" sha="$3" binary="$4" conf="$5"
+  python3 - "$evidence" "$component" "$sha" "$binary" "$conf" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+evidence, component, sha, binary, config = sys.argv[1:]
+sources = {"go": "https://go.googlesource.com/go",
+           "python": "https://github.com/python/cpython.git"}
+data = json.loads(Path(evidence).read_text(encoding="utf-8"))
+artifact = Path(binary)
+if (not artifact.is_file() or artifact.is_symlink() or
+    not artifact.resolve().is_relative_to(Path(evidence).resolve().parent)):
+    raise SystemExit("Toolchain cache: missing, symlinked or external binary")
+digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+config_digest = hashlib.sha256(Path(config).read_bytes()).hexdigest()
+if (data.get("component") != component or
+    data.get("source_url") != sources[component] or
+    data.get("source_commit") != sha or
+    data.get("config_sha256") != config_digest or
+    data.get("binary_sha256") != digest or
+    data.get("result") != "passed" or
+    data.get("smoke_test") != "passed"):
+    raise SystemExit("Toolchain cache: source/flag/binary proof mismatch")
+PY
+}
+
 toolchain_prepare() {
   local workdir="$1" shim="$workdir/toolchains/bin" name go_bin="" python_bin=""
   local helper_dir repo_root base go_work py_work config_hash
@@ -48,10 +78,15 @@ toolchain_prepare() {
         { toolchain_error "GO_CUSTOM_BIN must be an absolute executable"; return 1; }
       go_bin="$GO_CUSTOM_BIN" ;;
     source)
-      if [[ ! -x "$go_work/source/bin/go" || ! -f "$go_work/build-evidence.json" ]]; then
+      if [[ -e "$go_work/source/bin/go" || -e "$go_work/build-evidence.json" ]]; then
+        toolchain_verify_cache "$go_work/build-evidence.json" go "$GO_SOURCE_COMMIT" \
+          "$go_work/source/bin/go" "$repo_root/.deps/build-flags.conf" || return 1
+      else
         bash "$repo_root/scripts/build-go-official.sh" \
           --commit "$GO_SOURCE_COMMIT" --workdir "$go_work" \
           --bootstrap-root "$GO_BOOTSTRAP_ROOT" || return 1
+        toolchain_verify_cache "$go_work/build-evidence.json" go "$GO_SOURCE_COMMIT" \
+          "$go_work/source/bin/go" "$repo_root/.deps/build-flags.conf" || return 1
       fi
       toolchain_clone_pinned go https://go.googlesource.com/go \
         "$GO_SOURCE_COMMIT" "$go_work/source" || return 1
@@ -68,9 +103,14 @@ toolchain_prepare() {
         { toolchain_error "PYTHON_CUSTOM_BIN must be an absolute executable"; return 1; }
       python_bin="$PYTHON_CUSTOM_BIN" ;;
     source)
-      if [[ ! -x "$py_work/install/bin/python3" || ! -f "$py_work/build-evidence.json" ]]; then
+      if [[ -e "$py_work/install/bin/python3" || -e "$py_work/build-evidence.json" ]]; then
+        toolchain_verify_cache "$py_work/build-evidence.json" python "$PYTHON_SOURCE_COMMIT" \
+          "$py_work/install/bin/python3" "$repo_root/.deps/build-flags.conf" || return 1
+      else
         bash "$repo_root/scripts/build-python-official.sh" \
           --commit "$PYTHON_SOURCE_COMMIT" --workdir "$py_work" || return 1
+        toolchain_verify_cache "$py_work/build-evidence.json" python "$PYTHON_SOURCE_COMMIT" \
+          "$py_work/install/bin/python3" "$repo_root/.deps/build-flags.conf" || return 1
       fi
       toolchain_clone_pinned python https://github.com/python/cpython.git \
         "$PYTHON_SOURCE_COMMIT" "$py_work/source" || return 1

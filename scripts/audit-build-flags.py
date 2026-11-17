@@ -199,6 +199,8 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
     binary = Path(data.get("binary_path", ""))
     require(binary.is_file() and not binary.is_symlink(),
             "Built toolchain binary missing or is a symlink")
+    require(binary.resolve().is_relative_to(path.resolve().parent),
+            "Built toolchain binary is outside its source-build evidence directory")
     digest = hashlib.sha256(binary.read_bytes()).hexdigest()
     require(data.get("binary_sha256") == digest,
             "Toolchain binary changed since successful source build")

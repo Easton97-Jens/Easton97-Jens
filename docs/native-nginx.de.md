@@ -758,3 +758,8 @@ Der native OpenSSL-Builder legt `openssl-configure-options.txt`, `openssl-tests.
 ### Provenienzprüfung der Go-/Python-Quellbuildnachweise
 
 Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Test zusätzlich **SHA256 des ausführbaren Ergebnisses und der aktiven `.deps/build-flags.conf`** in `build-evidence.json`. `scripts/audit-build-flags.py` akzeptiert diesen Nachweis nur, wenn die offizielle Quelladresse, der festgelegte Commit, die Konfigurations-Prüfsumme und der tatsächlich vorhandene Binärinhalt übereinstimmen. Bei Änderungen oder abweichender Version wird kein Build-Erfolg ausgewiesen. Der vollständige Upstream-Testsatz wird nur dann als bestanden ausgewiesen, wenn er tatsächlich ausgeführt wurde.
+
+
+### Cache-Nachweise und Source-Build-Isolation
+
+Auch beim erneuten Aufruf mit `GO_MODE=source` oder `PYTHON_MODE=source` darf ein vorhandenes Binärfile nur wiederverwendet werden, wenn die offizielle Quelladresse, der festgelegte Commit und die SHA256-Summen der aktiven Flagdatei und des tatsächlich gefundenen Programms zum gespeicherten `build-evidence.json` passen. Die Prüfungen werden **vor** der Aktivierung einer gecachten Toolchain durchgeführt; manipulierte oder unvollständige Caches werden mit einem Fehler abgewiesen. Das reine Vorhandensein einer JSON-Datei ist kein Erfolgsnachweis.

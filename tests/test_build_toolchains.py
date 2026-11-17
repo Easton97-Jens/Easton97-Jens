@@ -48,6 +48,32 @@ class ToolchainConfigTests(unittest.TestCase):
         self.assertIn("make altinstall", script)
         self.assertNotIn("sudo make install", script)
 
+    def test_cached_build_proof_rejects_bad_sha_without_network(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            exe = root / "bin" / "go"
+            exe.parent.mkdir()
+            exe.write_bytes(b"test-binary")
+            exe.chmod(0o755)
+            evidence = root / "build-evidence.json"
+            evidence.write_text(json.dumps({
+                "component": "go",
+                "source_url": "https://go.googlesource.com/go",
+                "source_commit": "a" * 40,
+                "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+                "binary_sha256": "0" * 64,
+                "result": "passed", "smoke_test": "passed",
+            }))
+            result = subprocess.run([
+                "bash", "-c", 'set -eu; source "$1"; '
+                'toolchain_verify_cache "$2" go "$3" "$4" "$5"',
+                "_", str(HELPER), str(evidence), "a" * 40, str(exe), str(CONFIG)
+            ], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("proof mismatch", result.stderr)
+
     def test_system_python(self):
         result = self.run_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
