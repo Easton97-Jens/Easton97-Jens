@@ -317,6 +317,13 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                     if evidence[1] and nginx_binary_proof is None:
                         compatibility = "nginx_v_report_without_elf_evidence"
                     elif evidence[1] and nginx_binary_proof is not None:
+                        recorded_argv = nginx_binary_proof["configure_argv"]
+                        observed = (option in recorded_argv
+                                    if group != "NGINX_PATH_OPTIONS" else
+                                    any(arg.split("=", 1)[0] == key
+                                        for arg in recorded_argv))
+                        require(observed,
+                                f"NGINX status row cannot invent an absent ELF argument: {option}")
                         proof = {"type": "verified_nginx_ELF_and_V", "result": "passed",
                                  "path": str(nginx_binary_evidence),
                                  "binary_sha256": nginx_binary_proof["binary_sha256"],

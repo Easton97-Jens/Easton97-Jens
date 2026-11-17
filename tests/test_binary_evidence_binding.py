@@ -66,6 +66,17 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
             self.assertEqual(match["compatibility"], "selected_present_in_verified_nginx_elf")
             self.assertEqual(match["successful_build_evidence"]["result"], "passed")
 
+    def test_status_cannot_claim_option_absent_from_actual_elf(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, proof, status, completed = self.make_evidence(directory)
+            status.write_text(
+                "Gruppe\\tAngefordert\\tTatsaechlich-im-nginx-V\\tOption\\n"
+                "NGINX_BASE_OPTIONS\\t1\\t1\\t--with-http_v3_module\\n")
+            with patch.object(audit.subprocess, "run", return_value=completed):
+                with self.assertRaises(ValueError):
+                    audit.build_report(
+                        CONFIG, LOCK, nginx_status=status, nginx_binary_evidence=proof)
+
     def test_modified_nginx_binary_invalidates_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             binary, proof, state, completed = self.make_evidence(directory)
