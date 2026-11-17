@@ -20,6 +20,7 @@ on:
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
       - 'tests/test_build_audit.py'
+      - 'tests/test_binary_evidence_binding.py'
       - 'tests/test_openssl_build_evidence.py'
       - 'scripts/verify-nginx-configure-args.py'
       - 'tests/test_build_flags.py'
@@ -49,6 +50,7 @@ on:
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
       - 'tests/test_build_audit.py'
+      - 'tests/test_binary_evidence_binding.py'
       - 'tests/test_openssl_build_evidence.py'
       - 'scripts/verify-nginx-configure-args.py'
       - 'tests/test_build_flags.py'
@@ -96,6 +98,7 @@ jobs:
           python3 scripts/audit-build-flags.py --output "$RUNNER_TEMP/build-flags-audit.json"
           python3 -B -m unittest discover -s tests -p 'test_openssl_build_evidence.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_audit.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_binary_evidence_binding.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_flags.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
           python3 -B -m unittest discover -s tests -p 'test_official_build_flags.py' -v
