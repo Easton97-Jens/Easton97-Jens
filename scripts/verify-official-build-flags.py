@@ -61,7 +61,11 @@ def verify_config(groups, valid, deps, root=None):
             if key in seen:
                 fail(f"duplicate NGINX option: {key}")
             seen.add(key)
-            if on and key in ("--with-cpp_test_module", "--with-openssl", "--with-openssl-opt"):
+            if on and (key in ("--with-cpp_test_module", "--with-openssl", "--with-openssl-opt",
+                                 "--with-mail", "--with-mail_ssl_module", "--with-imap",
+                                 "--with-imap_ssl_module", "--without-pcre", "--without-pcre2",
+                                 "--without-http_upstream_sticky", "--with-md5-asm",
+                                 "--with-sha1-asm") or key.startswith("--without-mail_")):
                 fail(f"not supported by private hardened build: {key}")
             remainder = option
             for allowed in ("@PREFIX@", "@NGINX_USER@", "@NGINX_GROUP@", "@CC@",

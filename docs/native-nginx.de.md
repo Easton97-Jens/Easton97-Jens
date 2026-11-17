@@ -724,3 +724,8 @@ Der geprüfte Quelldateiname `nginx__dynamic_tls_records_1.29.2+.patch` ist der 
 ### Native und OpenResty als getrennte Testprofile
 
 Die CI-Matrix prüft weiterhin zwei getrennte NGINX-Buildprofile: `NGINX_BUILD_PROFILE=native` ohne OpenResty-Patches und `NGINX_BUILD_PROFILE=openresty` mit der gepinnten Patchkette. Diese ausdrückliche CI-Ausnahme überschreibt nur die Patchauswahl; gewöhnliche Builds folgen ausschließlich der zentralen Statusdatei. Der Workflow enthält nun auch die neuen Parser-, Toolchain- und offiziellen Options-Regressionstests.
+
+
+### Erweiterter vollständiger Schalterkatalog
+
+Aus den Schalterfällen in `auto/options` des **gepinnten offiziellen NGINX 1.31.8** sind zusätzlich 66 bislang fehlende, wertlose `--with-*`-/`--without-*`-Schalter in den zentralen 0/1-Katalog übernommen worden. Sie stehen standardmäßig auf `0` und haben kurze Inline-Kommentare; dadurch verändert das reine Auflisten keinen bestehenden Build. Module, für die weitere Buildabhängigkeiten fehlen, dürfen nicht stillschweigend als erfolgreich gebaut bezeichnet werden. Mail-, `cpp_test`- und inkompatible PCRE-/OpenSSL-Varianten bleiben ausdrücklich gesperrt, auch wenn NGINX die betreffende Schreibweise kennt. Varianten, die zusätzliche Parameter oder `=dynamic` benötigen, werden nicht ohne belastbare Kompatibilitätsprüfung automatisch aktiviert.
