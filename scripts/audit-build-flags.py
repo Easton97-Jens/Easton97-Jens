@@ -31,6 +31,30 @@ BLOCKED = {
     "--without-http_upstream_sticky", "--with-md5-asm", "--with-sha1-asm",
 }
 
+REQUIREMENTS = {
+    "--with-http_ssl_module": ["OpenSSL (private pinned build)"],
+    "--with-http_v3_module": ["QUIC-capable OpenSSL", "UDP support"],
+    "--with-http_xslt_module": ["libxml2-dev", "libxslt1-dev"],
+    "--with-http_image_filter_module": ["libgd-dev"],
+    "--with-http_geoip_module": ["MaxMindDB or GeoIP Legacy"],
+    "--with-stream_geoip_module": ["MaxMindDB or GeoIP Legacy"],
+    "--with-http_perl_module": ["Perl", "libperl-dev"],
+    "--with-libatomic": ["libatomic-ops-dev"],
+    "--with-pcre": ["pinned PCRE2 source"],
+    "--with-zlib": ["pinned zlib sources"],
+    "--add-module=objs/lib/lua-nginx-module": ["LuaJIT", "ngx_devel_kit"],
+    "--add-module=objs/lib/ModSecurity-nginx": ["ModSecurity"],
+    "--add-module=objs/lib/nginx-acme": ["Rust compiler"],
+    "--add-module=objs/lib/ngx_http_geoip2_module": ["libmaxminddb-dev"],
+    "--add-module=objs/lib/njs/nginx": ["pinned njs source"],
+}
+
+def policy_status(flag):
+    key = flag.split("=", 1)[0]
+    if key in BLOCKED or key.startswith("--without-mail_"):
+        return "blocked"
+    return "conditional" if key in REQUIREMENTS or flag in REQUIREMENTS else "allowed"
+
 
 def require(condition, explanation):
     if not condition:
@@ -200,7 +224,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                 category = "pinned_third_party_not_official_nginx"
                 status = "revision_pinned_not_compatibility_proof"
                 if has_nginx and enabled:
-                    local_path = nginx_source / "objs/lib" / option[len(prefix):]
+                    suffix = option[len(prefix):]
+                    local_path = nginx_source / "objs/lib" / (
+                        "njs" if suffix == "njs/nginx" else suffix)
                     source_checked(local_path, pins[name])
                     status = "module_checkout_revision_verified"
             elif group in OPENSSL_GROUPS:
@@ -209,8 +235,12 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                 category = "official_openssl"
                 status = "source_revision_verified" if has_openssl else "source_referenced"
             elif group in COMPILER_GROUPS:
-                if group == "BUILD_LD_OPT":
-                    src = "https://gcc.gnu.org/onlinedocs/gcc/Option-Summary.html"
+                if option.startswith("-D_FORTIFY_SOURCE"):
+                    src = "https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"
+                    docs = "https://clang.llvm.org/docs/ClangCommandLineReference.html"
+                    category = "official_glibc_and_compiler_docs"
+                elif group == "BUILD_LD_OPT":
+                    src = "https://sourceware.org/binutils/docs/ld/Options.html"
                     docs = "https://lld.llvm.org/"
                     category = "official_compiler_and_linker_docs"
                 else:
@@ -226,6 +256,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
             else:
                 raise ValueError(f"Unmapped option group: {group}")
 
+            policy = policy_status(option)
+            if enabled and policy == "blocked":
+                raise ValueError(f"Blocked option selected: {option}")
             proof = None
             compatibility = "not_verified_by_build"
             if not enabled:
@@ -260,6 +293,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                 "description": note, "source_type": category,
                 "source_url": src, "official_documentation": docs,
                 "source_validation": status, "compatibility": compatibility,
+                "policy_status": policy,
+                "requirements": REQUIREMENTS.get(option,
+                              REQUIREMENTS.get(key, [])),
                 "successful_build_evidence": proof
             })
 
