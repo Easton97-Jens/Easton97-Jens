@@ -86,12 +86,19 @@ if [[ -e "$install/bin/python3" && ! -L "$install/bin/python3" ]]; then
 fi
 if [[ -L "$install/bin/python3" ]]; then rm -f "$install/bin/python3"; fi
 ln -s "python$version" "$install/bin/python3"
+config_sha="$(sha256sum "$REPO_ROOT/.deps/build-flags.conf")"
+config_sha="${config_sha%% *}"
+binary_sha="$(sha256sum "$binary")"
+binary_sha="${binary_sha%% *}"
 cat > "$workdir/build-evidence.json" <<EOF
 {
   "component": "python",
   "source_url": "https://github.com/python/cpython.git",
   "documentation": "https://docs.python.org/3/using/unix.html",
   "source_commit": "$commit",
+  "config_sha256": "$config_sha",
+  "binary_path": "$binary",
+  "binary_sha256": "$binary_sha",
   "python_version": "$version",
   "build": "configure; make; make altinstall",
   "smoke_test": "passed",

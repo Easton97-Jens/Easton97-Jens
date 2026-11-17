@@ -753,3 +753,8 @@ Der NGINX-Nachweis wird jetzt nur dann als Erfolg markiert, wenn **ein tatsächl
 ### OpenSSL-Buildnachweis pro Configure-Option
 
 Der native OpenSSL-Builder legt `openssl-configure-options.txt`, `openssl-tests.log` und `openssl-version.txt` ab. Erst **nach erfolgreichem `./Configure`, `make`, `make test`, Installation und `openssl version -a`** erzeugt `scripts/record-openssl-build-evidence.py` die `openssl-build-evidence.json`, gebunden an den genauen OpenSSL-SHA und den Konfigurations-SHA256. Der Quellen-/Flag-Audit kann daraufhin für die tatsächlich verwendeten `OPENSSL_NGINX_OPTIONS` einen Build-/Testnachweis vergeben. Die abweichenden Unbound-Testprofile erhalten dadurch **keinen** automatischen Erfolgsstatus. Auch die OpenSSL-Tests sind **keine FIPS-CMVP-Zertifizierung**.
+
+
+### Provenienzprüfung der Go-/Python-Quellbuildnachweise
+
+Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Test zusätzlich **SHA256 des ausführbaren Ergebnisses und der aktiven `.deps/build-flags.conf`** in `build-evidence.json`. `scripts/audit-build-flags.py` akzeptiert diesen Nachweis nur, wenn die offizielle Quelladresse, der festgelegte Commit, die Konfigurations-Prüfsumme und der tatsächlich vorhandene Binärinhalt übereinstimmen. Bei Änderungen oder abweichender Version wird kein Build-Erfolg ausgewiesen. Der vollständige Upstream-Testsatz wird nur dann als bestanden ausgewiesen, wenn er tatsächlich ausgeführt wurde.

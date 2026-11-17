@@ -68,6 +68,9 @@ def write_evidence(path, config, binary, lock, arguments):
         raise SystemExit("NGINX source is not pinned in deps.lock")
     if not binary.is_file() or binary.is_symlink():
         raise SystemExit("NGINX binary must be a real file for evidence")
+    with binary.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            raise SystemExit("NGINX build evidence requires an ELF binary")
     evidence = {
         "component": "nginx",
         "result": "passed",

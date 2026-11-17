@@ -144,6 +144,8 @@ def read_nginx_binary_evidence(path, config, pin):
             "NGINX evidence config hash mismatch")
     binary = Path(data.get("binary_path", ""))
     require(binary.is_file() and not binary.is_symlink(), "Missing NGINX ELF for evidence")
+    with binary.open("rb") as stream:
+        require(stream.read(4) == b"\x7fELF", "NGINX proof requires an ELF executable")
     require(hashlib.sha256(binary.read_bytes()).hexdigest() == data.get("binary_sha256"),
             "NGINX binary digest changed since evidence capture")
     actual = subprocess.run([str(binary), "-V"], check=True, text=True,
@@ -175,7 +177,7 @@ def probe_flag(flag, compiler, cpp, linker):
     return True, "Compiler- und Linker-Probekompilierung bestanden"
 
 
-def toolchain_proof(component, scalar, evidence_dir):
+def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
     if evidence_dir is None:
         return None
     candidates = [evidence_dir / f"{component.lower()}-build-evidence.json"]
@@ -189,10 +191,22 @@ def toolchain_proof(component, scalar, evidence_dir):
     data = json.loads(path.read_text(encoding="utf-8"))
     require(data.get("component") == component.lower(), "Wrong toolchain evidence")
     require(data.get("source_commit") == scalar, "Outdated toolchain evidence SHA")
+    require(data.get("source_url") == TOOLCHAINS[component][0],
+            "Toolchain proof source URL is not official")
+    if config_sha256 is not None:
+        require(data.get("config_sha256") == config_sha256,
+                "Toolchain proof belongs to a different flag configuration")
+    binary = Path(data.get("binary_path", ""))
+    require(binary.is_file() and not binary.is_symlink(),
+            "Built toolchain binary missing or is a symlink")
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    require(data.get("binary_sha256") == digest,
+            "Toolchain binary changed since successful source build")
     require(data.get("result") == "passed" and data.get("smoke_test") == "passed",
             "Toolchain proof lacks a successful smoke test")
     return {"type": "source_build_and_smoke", "result": "passed",
-            "path": str(path), "full_tests": data.get("full_test", "not_run")}
+            "path": str(path), "binary_sha256": digest,
+            "full_tests": data.get("full_test", "not_run")}
 
 
 def build_report(config, lock, nginx_source=None, openssl_source=None,
@@ -344,7 +358,7 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                              else "requires_source_build" if mode == "source"
                              else "requires_custom_binary",
             "successful_build_evidence": (
-                toolchain_proof(component, sha, toolchain_evidence)
+                toolchain_proof(component, sha, toolchain_evidence, config_digest)
                 if mode == "source" else None)
         })
     summary = Counter(row["compatibility"] for row in options)

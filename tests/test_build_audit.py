@@ -87,19 +87,31 @@ class BuildAuditTests(unittest.TestCase):
         _, scalars = audit.groups_and_scalars(CONF)
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
+            binary = folder / "go"
+            binary.write_bytes(b"fixture for source-build proof validation")
             evidence = {
                 "component": "go",
+                "source_url": "https://go.googlesource.com/go",
                 "source_commit": scalars["GO_SOURCE_COMMIT"],
+                "config_sha256": __import__("hashlib").sha256(CONF.read_bytes()).hexdigest(),
+                "binary_path": str(binary),
+                "binary_sha256": __import__("hashlib").sha256(binary.read_bytes()).hexdigest(),
                 "result": "passed",
                 "smoke_test": "passed",
                 "full_test": "not_run",
             }
             (folder / "go-build-evidence.json").write_text(json.dumps(evidence))
             proof = audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
-                                          folder)
+                                          folder, evidence["config_sha256"])
             self.assertEqual(proof["result"], "passed")
             with self.assertRaises(ValueError):
                 audit.toolchain_proof("GO", "0" * 40, folder)
+            with self.assertRaises(ValueError):
+                audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
+                                      folder, "f" * 64)
+            binary.write_bytes(b"changed-after-build")
+            with self.assertRaises(ValueError):
+                audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"], folder)
 
 
 if __name__ == "__main__":

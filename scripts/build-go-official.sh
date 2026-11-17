@@ -100,12 +100,19 @@ if ((full_tests)); then
       GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off bash ./all.bash) ||
     die "Official Go full tests failed"
 fi
+config_sha="$(sha256sum "$REPO_ROOT/.deps/build-flags.conf")"
+config_sha="${config_sha%% *}"
+binary_sha="$(sha256sum "$binary")"
+binary_sha="${binary_sha%% *}"
 cat > "$workdir/build-evidence.json" <<EOF
 {
   "component": "go",
   "source_url": "https://go.googlesource.com/go",
   "documentation": "https://go.dev/doc/install/source",
   "source_commit": "$commit",
+  "config_sha256": "$config_sha",
+  "binary_path": "$binary",
+  "binary_sha256": "$binary_sha",
   "release": "$target_version",
   "build": "src/make.bash",
   "smoke_test": "passed",
