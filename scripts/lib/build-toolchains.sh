@@ -66,7 +66,7 @@ toolchain_prepare() {
         return 1
       if [[ ! -x "$install/bin/python3" ]]; then
         (cd "$sources/cpython" &&
-          env CFLAGS="${CFLAGS:-$BUILD_CC_OPT}" LDFLAGS="${LDFLAGS:-$BUILD_LD_OPT}" \
+          env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT" \
           ./configure "--prefix=$install" --with-ensurepip=no &&
           make -j"$(nproc)" && make install) || return 1
       fi

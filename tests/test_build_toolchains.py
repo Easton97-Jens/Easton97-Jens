@@ -25,6 +25,10 @@ class ToolchainConfigTests(unittest.TestCase):
                 "_", str(FLAGS), str(HELPER), str(conf), str(pathlib.Path(tmp) / "work"),
             ], capture_output=True, text=True)
 
+    def test_source_python_inherits_central_flags(self):
+        source = HELPER.read_text()
+        self.assertIn('env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"', source)
+
     def test_system_python(self):
         result = self.run_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
