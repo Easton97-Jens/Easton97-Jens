@@ -63,9 +63,6 @@ toolchain_clone_pinned go https://go.googlesource.com/go "$commit" "$source" ||
 # Source release requirements: version 1.N needs 1.(N-2 rounded to even) bootstrap.
 target_version="$(head -n1 "$source/VERSION")"
 bootstrap_version="$(env GOTOOLCHAIN=local "$bootstrap/bin/go" version)"
-[[ "$target_version" =~ ^go1\.([0-9]+) && "$bootstrap_version" =~ go1\.([0-9]+) ]] ||
-  die "Unrecognized Go target or bootstrap version"
-target_minor="${BASH_REMATCH[1]}"
 [[ "$target_version" =~ ^go1\.([0-9]+) ]] || die "Invalid target version"
 target_minor="${BASH_REMATCH[1]}"
 [[ "$bootstrap_version" =~ go1\.([0-9]+) ]] || die "Invalid bootstrap version"

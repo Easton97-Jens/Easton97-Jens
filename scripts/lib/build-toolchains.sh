@@ -25,14 +25,19 @@ toolchain_clone_pinned() {
 }
 
 toolchain_prepare() {
-  local workdir="$1" shim="$workdir/toolchains/bin" go_bin="" python_bin="" name
-  # Keep compiler objects outside the NGINX build-profile scan directory.
-  local sources="$workdir/../toolchain-sources" install="$workdir/../python-toolchain-install"
+  local workdir="$1" shim="$workdir/toolchains/bin" name go_bin="" python_bin=""
+  local helper_dir repo_root base go_work py_work config_hash
+  helper_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  repo_root="$(cd "$helper_dir/../.." && pwd)"
+  config_hash="$(sha256sum "$repo_root/.deps/build-flags.conf")"
+  config_hash="${config_hash%% *}"
+  base="$workdir/../toolchain-sources"
+  go_work="$base/go-$GO_SOURCE_COMMIT-${config_hash:0:12}"
+  py_work="$base/python-$PYTHON_SOURCE_COMMIT-${config_hash:0:12}"
   mkdir -p "$shim"
   for name in go python3; do
     if [[ -e "$shim/$name" && ! -L "$shim/$name" ]]; then
-      toolchain_error "Refusing to replace unmanaged $shim/$name"
-      return 1
+      toolchain_error "Refusing to replace unmanaged $shim/$name"; return 1
     fi
     if [[ -L "$shim/$name" ]]; then rm -f -- "$shim/$name"; fi
   done
@@ -43,45 +48,49 @@ toolchain_prepare() {
         { toolchain_error "GO_CUSTOM_BIN must be an absolute executable"; return 1; }
       go_bin="$GO_CUSTOM_BIN" ;;
     source)
-      [[ "$GO_BOOTSTRAP_ROOT" == /* && -x "$GO_BOOTSTRAP_ROOT/bin/go" ]] ||
-        { toolchain_error "Go source mode requires GO_BOOTSTRAP_ROOT"; return 1; }
-      toolchain_clone_pinned go https://github.com/golang/go.git "$GO_SOURCE_COMMIT" "$sources/go" ||
-        return 1
-      if [[ ! -x "$sources/go/bin/go" ]]; then
-        (cd "$sources/go/src" &&
-          env GOROOT_BOOTSTRAP="$GO_BOOTSTRAP_ROOT" GOTOOLCHAIN=local bash ./make.bash) || return 1
+      if [[ ! -x "$go_work/source/bin/go" || ! -f "$go_work/build-evidence.json" ]]; then
+        bash "$repo_root/scripts/build-go-official.sh" \
+          --commit "$GO_SOURCE_COMMIT" --workdir "$go_work" \
+          --bootstrap-root "$GO_BOOTSTRAP_ROOT" || return 1
       fi
-      go_bin="$sources/go/bin/go"
-      export GOROOT="$sources/go" ;;
+      toolchain_clone_pinned go https://go.googlesource.com/go \
+        "$GO_SOURCE_COMMIT" "$go_work/source" || return 1
+      go_bin="$go_work/source/bin/go"
+      export GOROOT="$go_work/source" ;;
+    *) toolchain_error "Invalid GO_MODE=$GO_MODE"; return 1 ;;
   esac
   case "$PYTHON_MODE" in
-    system) command -v python3 >/dev/null ||
-      { toolchain_error "python3 missing"; return 1; } ;;
+    system)
+      command -v python3 >/dev/null ||
+        { toolchain_error "python3 missing"; return 1; } ;;
     custom)
       [[ "$PYTHON_CUSTOM_BIN" == /* && -x "$PYTHON_CUSTOM_BIN" ]] ||
         { toolchain_error "PYTHON_CUSTOM_BIN must be an absolute executable"; return 1; }
       python_bin="$PYTHON_CUSTOM_BIN" ;;
     source)
-      toolchain_clone_pinned python https://github.com/python/cpython.git "$PYTHON_SOURCE_COMMIT" "$sources/cpython" ||
-        return 1
-      if [[ ! -x "$install/bin/python3" ]]; then
-        (cd "$sources/cpython" &&
-          env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT" \
-          ./configure "--prefix=$install" --with-ensurepip=no &&
-          make -j"$(nproc)" && make install) || return 1
+      if [[ ! -x "$py_work/install/bin/python3" || ! -f "$py_work/build-evidence.json" ]]; then
+        bash "$repo_root/scripts/build-python-official.sh" \
+          --commit "$PYTHON_SOURCE_COMMIT" --workdir "$py_work" || return 1
       fi
-      python_bin="$install/bin/python3" ;;
+      toolchain_clone_pinned python https://github.com/python/cpython.git \
+        "$PYTHON_SOURCE_COMMIT" "$py_work/source" || return 1
+      python_bin="$py_work/install/bin/python3" ;;
+    *) toolchain_error "Invalid PYTHON_MODE=$PYTHON_MODE"; return 1 ;;
   esac
   if [[ -n "$go_bin" ]]; then
-    "$go_bin" version || { toolchain_error "Selected Go does not run"; return 1; }
+    [[ -x "$go_bin" ]] || { toolchain_error "Selected Go is not executable"; return 1; }
+    "$go_bin" version || { toolchain_error "Selected Go failed version check"; return 1; }
     ln -s -- "$go_bin" "$shim/go" || return 1
   fi
   if [[ -n "$python_bin" ]]; then
+    [[ -x "$python_bin" ]] ||
+      { toolchain_error "Selected Python is not executable"; return 1; }
     "$python_bin" -c 'import sys; assert sys.version_info >= (3, 10)' ||
-      { toolchain_error "Selected Python does not run or is too old"; return 1; }
+      { toolchain_error "Selected Python failed version check"; return 1; }
     ln -s -- "$python_bin" "$shim/python3" || return 1
   fi
   export PATH="$shim:$PATH"
+  hash -r
   printf 'Go mode: %s; Python mode: %s\n' "$GO_MODE" "$PYTHON_MODE"
   command -v python3
   python3 --version

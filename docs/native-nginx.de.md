@@ -729,3 +729,11 @@ Die CI-Matrix prüft weiterhin zwei getrennte NGINX-Buildprofile: `NGINX_BUILD_P
 ### Erweiterter vollständiger Schalterkatalog
 
 Aus den Schalterfällen in `auto/options` des **gepinnten offiziellen NGINX 1.31.8** sind zusätzlich 66 bislang fehlende, wertlose `--with-*`-/`--without-*`-Schalter in den zentralen 0/1-Katalog übernommen worden. Sie stehen standardmäßig auf `0` und haben kurze Inline-Kommentare; dadurch verändert das reine Auflisten keinen bestehenden Build. Module, für die weitere Buildabhängigkeiten fehlen, dürfen nicht stillschweigend als erfolgreich gebaut bezeichnet werden. Mail-, `cpp_test`- und inkompatible PCRE-/OpenSSL-Varianten bleiben ausdrücklich gesperrt, auch wenn NGINX die betreffende Schreibweise kennt. Varianten, die zusätzliche Parameter oder `=dynamic` benötigen, werden nicht ohne belastbare Kompatibilitätsprüfung automatisch aktiviert.
+
+
+### Go und Python nach offizieller Anleitung selbst bauen
+
+- Go (gepinnte Standardquelle `go1.27.4`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Optional `--full-tests` für `all.bash`. Installation verbleibt im eigenen Quellverzeichnis.
+- Python (gepinnte Standardquelle `v3.15.2`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Standardbibliotheks-Smoke-Test mit `ssl`, `sqlite3`, `bz2` und `lzma`; optional vollständige Tests. Private Installation unter `.build/toolchains/python/install`.
+
+Beide Skripte erzeugen **erst nach bestandenem Build und Smoke-Test** ein `build-evidence.json`, das Quell-URL, SHA und Prüfergebnis enthält. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
