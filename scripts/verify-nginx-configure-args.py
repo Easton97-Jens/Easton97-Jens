@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import shlex
 import subprocess
-from importlib.machinery import SourceFileLoader
+import importlib.util
 
 
 def actual_argv(binary):
@@ -22,8 +22,12 @@ def main():
     p.add_argument("--nginx", type=Path, required=True)
     p.add_argument("--config", type=Path, required=True)
     a = p.parse_args()
-    lib = SourceFileLoader("official_options", str(Path(__file__).with_name(
-        "verify-official-build-flags.py"))).load_module()
+    source = Path(__file__).with_name("verify-official-build-flags.py")
+    spec = importlib.util.spec_from_file_location("official_options", source)
+    if spec is None or spec.loader is None:
+        raise SystemExit("Cannot load official build-option checker")
+    lib = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lib)
     groups = lib.read_groups(a.config)
     actual = set(actual_argv(a.nginx))
     print("Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption")

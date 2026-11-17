@@ -709,3 +709,8 @@ Die zentrale `.deps/build-flags.conf` ist für diesen nativen Builder die einzig
 ### Tatsächliche Buildoptionen nachweisen
 
 Die Prüfung `scripts/verify-nginx-configure-args.py` liest das erzeugte `nginx -V` und vergleicht die NGINX-Core- und Moduloptionen mit der zentralen 0/1-Auswahl. Der Report `$CI_DIR/nginx-feature-status.tsv` enthält **angefordert** und **in nginx -V nachgewiesen**. Fehlt ein angefordertes Modul oder wird eine abgewählte Option trotzdem übergeben, bricht die Prüfung ab. Diese Prüfung weist die Konfigurationsargumente nach, nicht die Laufzeitfunktion jedes optionalen Drittanbietermoduls.
+
+
+### Quellvalidierung und Grenzen
+
+Die NGINX-Flags werden bei jeder nativen NGINX-Konfiguration mit den Optionen aus dem exakt durch `.deps/deps.lock` gebundenen offiziellen NGINX-`auto/options` verglichen. Alle ausgewählten Compiler-/Linkerflags werden durch die tatsächlich eingestellten C- und C++-Compiler probiert. Bei OpenSSL bleibt die native `./Configure`-Prüfung aus dem festgelegten offiziellen OpenSSL-Quellstand maßgeblich; eine unbekannte Option darf den Build nicht passieren. Die optionale Go-/Python-Quellkompilierung verwendet feste GitHub-Ursprünge mit zwingendem Commit-SHA. Externe Module sind ebenfalls gepinnt, aber die optionalen, bisher standardmäßig abgeschalteten Erweiterungen sind nicht sämtlich mit aktivierter Einstellung CI-getestet.

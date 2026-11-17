@@ -28,10 +28,10 @@ class BuildFlagsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         config = CONFIG.read_text()
         self.assertIn("OPENSSL_UNBOUND_OPTIONS=\n", config)
-        self.assertIn("  enable-quic", config)
-        self.assertIn("  enable-ktls", config)
-        self.assertIn("  enable-thread-pool", config)
-        self.assertIn("  enable-tfo", config)
+        self.assertIn("  1 enable-quic", config)
+        self.assertIn("  1 enable-ktls", config)
+        self.assertIn("  1 enable-thread-pool", config)
+        self.assertIn("  1 enable-tfo", config)
 
     def test_matrix_openssl_uses_verified_private_shared_libraries(self):
         script = (ROOT / "scripts/build_test_unbound.sh").read_text()
@@ -53,7 +53,7 @@ class BuildFlagsTests(unittest.TestCase):
 
     def test_reject_shell_commands(self):
         result = self.run_reader(CONFIG.read_text().replace(
-            "  1 -O2 ", "  -O2; touch /tmp/sentinel ", 1))
+            "  1 -O2 ", "  1 -O2; touch /tmp/sentinel ", 1))
         self.assertNotEqual(result.returncode, 0)
 
     def test_one_flag_per_line(self):
