@@ -70,10 +70,10 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             _, proof, status, completed = self.make_evidence(directory)
             status.write_text(
-                "Gruppe\\tAngefordert\\tTatsaechlich-im-nginx-V\\tOption\\n"
-                "NGINX_BASE_OPTIONS\\t1\\t1\\t--with-http_v3_module\\n")
+                "Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption\n"
+                "NGINX_BASE_OPTIONS\t1\t1\t--with-http_v3_module\n")
             with patch.object(audit.subprocess, "run", return_value=completed):
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, "NGINX status row"):
                     audit.build_report(
                         CONFIG, LOCK, nginx_status=status, nginx_binary_evidence=proof)
 
