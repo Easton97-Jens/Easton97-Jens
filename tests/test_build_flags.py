@@ -53,7 +53,7 @@ class BuildFlagsTests(unittest.TestCase):
 
     def test_reject_shell_commands(self):
         result = self.run_reader(CONFIG.read_text().replace(
-            "  -O2 ", "  -O2; touch /tmp/sentinel ", 1))
+            "  1 -O2 ", "  -O2; touch /tmp/sentinel ", 1))
         self.assertNotEqual(result.returncode, 0)
 
     def test_one_flag_per_line(self):
@@ -68,22 +68,23 @@ class BuildFlagsTests(unittest.TestCase):
             flag, marker, comment = line.partition("#")
             self.assertEqual(marker, "#", line)
             self.assertTrue(comment.strip(), line)
-            self.assertEqual(len(flag.split()), 1, line)
-        self.assertEqual(headers, 8)
+            self.assertEqual(len(flag.split()), 2, line)
+            self.assertIn(flag.split()[0], ("0","1"), line)
+        self.assertEqual(headers, 11)
 
     def test_reject_unindented_flag(self):
-        data = CONFIG.read_text().replace("  -O2 ", "-O2 ", 1)
+        data = CONFIG.read_text().replace("  1 -O2 ", "-O2 ", 1)
         self.assertNotEqual(self.run_reader(data).returncode, 0)
 
     def test_reject_two_indented_flags(self):
-        data = CONFIG.read_text().replace("  -O2 ", "  -O2 -g ", 1)
+        data = CONFIG.read_text().replace("  1 -O2 ", "  1 -O2 -g ", 1)
         self.assertNotEqual(self.run_reader(data).returncode, 0)
 
     def test_legacy_inline_format(self):
         lines = CONFIG.read_text().splitlines()
         index = lines.index("BUILD_CC_OPT=")
-        self.assertTrue(lines[index + 1].strip().startswith("-O2 "))
-        self.assertTrue(lines[index + 2].strip().startswith("-fstack-protector-strong "))
+        self.assertTrue(lines[index + 1].strip().startswith("1 -O2 "))
+        self.assertTrue(lines[index + 2].strip().startswith("1 -fstack-protector-strong "))
         lines[index:index + 3] = ["BUILD_CC_OPT=-O2 -fstack-protector-strong # Altformat"]
         self.assertEqual(self.run_reader("\n".join(lines)).returncode, 0)
 
@@ -101,12 +102,12 @@ class BuildFlagsTests(unittest.TestCase):
         self.assertNotIn("  no-deprecated ", text)
 
     def test_comment_requires_separator(self):
-        altered = CONFIG.read_text().replace("  -O2 ", "  -O2#", 1)
+        altered = CONFIG.read_text().replace("  1 -O2 ", "  -O2#", 1)
         self.assertNotEqual(self.run_reader(altered).returncode, 0)
 
     def test_reject_flag_after_comment(self):
         # A misleading second option in a comment must never be interpreted as a flag.
-        altered = CONFIG.read_text().replace("  -O2 ", "  -O2 # -fomit-frame-pointer ", 1)
+        altered = CONFIG.read_text().replace("  1 -O2 ", "  1 -O2 # -fomit-frame-pointer ", 1)
         result = self.run_reader(altered)
         self.assertEqual(result.returncode, 0, result.stderr)
 
