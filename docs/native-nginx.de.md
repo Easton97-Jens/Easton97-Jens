@@ -714,3 +714,8 @@ Die Prüfung `scripts/verify-nginx-configure-args.py` liest das erzeugte `nginx 
 ### Quellvalidierung und Grenzen
 
 Die NGINX-Flags werden bei jeder nativen NGINX-Konfiguration mit den Optionen aus dem exakt durch `.deps/deps.lock` gebundenen offiziellen NGINX-`auto/options` verglichen. Alle ausgewählten Compiler-/Linkerflags werden durch die tatsächlich eingestellten C- und C++-Compiler probiert. Bei OpenSSL bleibt die native `./Configure`-Prüfung aus dem festgelegten offiziellen OpenSSL-Quellstand maßgeblich; eine unbekannte Option darf den Build nicht passieren. Die optionale Go-/Python-Quellkompilierung verwendet feste GitHub-Ursprünge mit zwingendem Commit-SHA. Externe Module sind ebenfalls gepinnt, aber die optionalen, bisher standardmäßig abgeschalteten Erweiterungen sind nicht sämtlich mit aktivierter Einstellung CI-getestet.
+
+
+### TLS-Dyn mit einer Einstellung aktivieren
+
+Der geprüfte Quelldateiname `nginx__dynamic_tls_records_1.29.2+.patch` ist der Standard für `TLS_DYN_PATCH`. Deshalb genügt im 0/1-Katalog die Umstellung von `ENABLE_TLS_DYN_SIZE` auf `1`, ohne den Upstream-Dateinamen zusätzlich festzulegen. Das Patchprofil ist weiterhin optional und hat noch keinen vollständigen mit TLS-Dyn aktivierten Laufzeit-/FIPS-Test.

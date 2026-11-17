@@ -55,7 +55,7 @@ setup_defaults() {
   for key in VTS STS LTO OPENRESTY_PATCHES TLS_DYN_SIZE; do
     key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-0}"
   done
-  TLS_DYN_PATCH="${TLS_DYN_PATCH:-}"
+  TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.29.2+.patch}"
   NGINX_BIN="$PREFIX/sbin/nginx"
   export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX LUAJIT_PREFIX
   export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
