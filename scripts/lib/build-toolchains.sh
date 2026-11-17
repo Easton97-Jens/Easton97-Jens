@@ -38,10 +38,16 @@ sources = {"go": "https://go.googlesource.com/go",
            "python": "https://github.com/python/cpython.git"}
 data = json.loads(Path(evidence).read_text(encoding="utf-8"))
 artifact = Path(binary)
-if (not artifact.is_file() or artifact.is_symlink() or
-    not artifact.resolve().is_relative_to(Path(evidence).resolve().parent)):
-    raise SystemExit("Toolchain cache: missing, symlinked or external binary")
-digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+try:
+    resolved = artifact.resolve(strict=True)
+    expected = Path(data["binary_path"]).resolve(strict=True)
+except (OSError, KeyError):
+    raise SystemExit("Toolchain cache: binary path missing")
+if (not resolved.is_file() or
+    not resolved.is_relative_to(Path(evidence).resolve().parent) or
+    resolved != expected):
+    raise SystemExit("Toolchain cache: external or unexpected binary target")
+digest = hashlib.sha256(resolved.read_bytes()).hexdigest()
 config_digest = hashlib.sha256(Path(config).read_bytes()).hexdigest()
 if (data.get("component") != component or
     data.get("source_url") != sources[component] or

@@ -74,6 +74,39 @@ class ToolchainConfigTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("proof mismatch", result.stderr)
 
+    def test_cached_python_altinstall_symlink_is_verified(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            install = root / "install" / "bin"
+            install.mkdir(parents=True)
+            executable = install / "python3.15"
+            executable.write_bytes(b"versioned-python-executable")
+            executable.chmod(0o755)
+            shortcut = install / "python3"
+            shortcut.symlink_to("python3.15")
+            evidence = root / "build-evidence.json"
+            evidence.write_text(json.dumps({
+                "component": "python",
+                "source_url": "https://github.com/python/cpython.git",
+                "source_commit": "a" * 40,
+                "binary_path": str(executable),
+                "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+                "binary_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+                "result": "passed", "smoke_test": "passed",
+            }))
+            command = ["bash", "-c",
+                       'set -eu; source "$1"; '
+                       'toolchain_verify_cache "$2" python "$3" "$4" "$5"',
+                       "_", str(HELPER), str(evidence), "a" * 40, str(shortcut), str(CONFIG)]
+            ok = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            shortcut.unlink()
+            shortcut.symlink_to("/usr/bin/python3")
+            bad = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
+
     def test_system_python(self):
         result = self.run_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
