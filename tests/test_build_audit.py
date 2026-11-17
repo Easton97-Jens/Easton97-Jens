@@ -1,0 +1,106 @@
+"""Check source/evidence inventory without fetching, building, or linking."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/audit-build-flags.py"
+spec = importlib.util.spec_from_file_location("audit_build_flags", SCRIPT)
+assert spec is not None and spec.loader is not None
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+CONF = ROOT / ".deps/build-flags.conf"
+LOCK = ROOT / ".deps/deps.lock"
+
+
+class BuildAuditTests(unittest.TestCase):
+    def test_every_active_and_disabled_flag_has_a_reference(self):
+        report = audit.build_report(CONF, LOCK)
+        groups, scalars = audit.groups_and_scalars(CONF)
+        expected = sum(len(items) for items in groups.values())
+        self.assertEqual(len(report["options"]), expected)
+        self.assertGreater(expected, 200)
+        self.assertTrue(all(row["source_url"].startswith("https://")
+                            for row in report["options"]))
+        self.assertTrue(all(row["official_documentation"].startswith("https://")
+                            for row in report["options"]))
+        self.assertEqual({x["component"] for x in report["toolchains"]},
+                         {"go", "python"})
+        self.assertRegex(scalars["GO_SOURCE_COMMIT"], r"^[0-9a-f]{40}$")
+        self.assertRegex(scalars["PYTHON_SOURCE_COMMIT"], r"^[0-9a-f]{40}$")
+
+    def test_no_false_positive_build_evidence(self):
+        report = audit.build_report(CONF, LOCK)
+        selected = [x for x in report["options"] if x["selected"]]
+        self.assertTrue(selected)
+        self.assertTrue(all(x["successful_build_evidence"] is None
+                            for x in selected))
+        self.assertTrue(all(x["compatibility"] == "not_requested"
+                            for x in report["options"] if not x["selected"]))
+        self.assertEqual(report["summary"]["with_successful_evidence"], 0)
+
+    def test_third_party_pin_is_not_misrepresented_as_official_nginx(self):
+        report = audit.build_report(CONF, LOCK)
+        row = next(x for x in report["options"] if
+                   x["flag"] == "--add-module=objs/lib/ngx_brotli")
+        self.assertEqual(row["source_type"],
+                         "pinned_third_party_not_official_nginx")
+        self.assertIn("Easton97-Jens/ngx_brotli/tree/", row["source_url"])
+
+    def test_nix_cpp_test_option_is_not_claimed_buildable(self):
+        report = audit.build_report(CONF, LOCK)
+        row = next(x for x in report["options"] if
+                   x["flag"] == "--with-cpp_test_module")
+        self.assertFalse(row["selected"])
+        self.assertIsNone(row["successful_build_evidence"])
+
+    def test_nginx_evidence_must_match_selected_flag(self):
+        with tempfile.TemporaryDirectory() as temp:
+            status = Path(temp) / "nginx.tsv"
+            status.write_text(
+                "Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption\n"
+                "NGINX_BASE_OPTIONS\t1\t1\t--with-compat\n")
+            report = audit.build_report(CONF, LOCK, nginx_status=status)
+            row = next(x for x in report["options"] if
+                       x["flag"] == "--with-compat")
+            self.assertEqual(row["compatibility"],
+                             "selected_present_in_built_nginx")
+            self.assertEqual(row["successful_build_evidence"]["result"], "passed")
+            status.write_text(
+                "Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption\n"
+                "NGINX_BASE_OPTIONS\t0\t1\t--with-compat\n")
+            with self.assertRaises(ValueError):
+                audit.build_report(CONF, LOCK, nginx_status=status)
+
+    def test_report_writes_json_and_tsv_with_source_urls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "audit.json"
+            report = audit.build_report(CONF, LOCK)
+            tsv = audit.write_outputs(report, path)
+            self.assertTrue(tsv.is_file())
+            self.assertEqual(json.loads(path.read_text())["format_version"], 1)
+            self.assertIn("https://", tsv.read_text())
+
+    def test_toolchain_proof_requires_matching_pinned_commit(self):
+        _, scalars = audit.groups_and_scalars(CONF)
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            evidence = {
+                "component": "go",
+                "source_commit": scalars["GO_SOURCE_COMMIT"],
+                "result": "passed",
+                "smoke_test": "passed",
+                "full_test": "not_run",
+            }
+            (folder / "go-build-evidence.json").write_text(json.dumps(evidence))
+            proof = audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
+                                          folder)
+            self.assertEqual(proof["result"], "passed")
+            with self.assertRaises(ValueError):
+                audit.toolchain_proof("GO", "0" * 40, folder)
+
+
+if __name__ == "__main__":
+    unittest.main()
