@@ -26,7 +26,8 @@ toolchain_clone_pinned() {
 
 toolchain_prepare() {
   local workdir="$1" shim="$workdir/toolchains/bin" go_bin="" python_bin="" name
-  local sources="$workdir/toolchains/sources" install="$workdir/toolchains/python-install"
+  # Keep compiler objects outside the NGINX build-profile scan directory.
+  local sources="$workdir/../toolchain-sources" install="$workdir/../python-toolchain-install"
   mkdir -p "$shim"
   for name in go python3; do
     if [[ -e "$shim/$name" && ! -L "$shim/$name" ]]; then

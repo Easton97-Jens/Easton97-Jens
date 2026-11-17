@@ -704,3 +704,8 @@ Die zentrale `.deps/build-flags.conf` ist für diesen nativen Builder die einzig
 ### Selbsterstellte Go-/Python-Toolchains
 
 `.deps/build-flags.conf` enthält `GO_MODE`/`PYTHON_MODE` mit `system`, `custom` oder `source`. Bei `custom` verweist `GO_CUSTOM_BIN` bzw. `PYTHON_CUSTOM_BIN` auf ein bereits selbst kompiliertes Programm mit absolutem Pfad. Der Builder prüft die Binärdatei und stellt sie nur im Build-Werkzeugpfad bereit. Bei `source` wird die jeweilige **offizielle Quelle** `golang/go` oder `python/cpython` anhand eines verpflichtenden vollständigen Commits aus derselben Konfigurationsdatei geholt und lokal gebaut. Für Go ist `GO_BOOTSTRAP_ROOT` verpflichtend. Kein stiller Rückfall auf Systemprogramme und keine Veränderung von `/usr/bin`. Source-Modi sind optional und bisher nicht durch die Standard-CI abgedeckt; Go/Python-FIPS-Validierung wird damit nicht zugesichert.
+
+
+### Tatsächliche Buildoptionen nachweisen
+
+Die Prüfung `scripts/verify-nginx-configure-args.py` liest das erzeugte `nginx -V` und vergleicht die NGINX-Core- und Moduloptionen mit der zentralen 0/1-Auswahl. Der Report `$CI_DIR/nginx-feature-status.tsv` enthält **angefordert** und **in nginx -V nachgewiesen**. Fehlt ein angefordertes Modul oder wird eine abgewählte Option trotzdem übergeben, bricht die Prüfung ab. Diese Prüfung weist die Konfigurationsargumente nach, nicht die Laufzeitfunktion jedes optionalen Drittanbietermoduls.

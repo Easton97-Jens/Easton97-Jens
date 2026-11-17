@@ -809,6 +809,10 @@ step_verify() {
     ENABLE_FIPS="$ENABLE_FIPS" ENABLE_HTTP_LUA="$ENABLE_HTTP_LUA" \
     ENABLE_MODSECURITY="$ENABLE_MODSECURITY" ENABLE_OPENAPPSEC="$ENABLE_OPENAPPSEC" CI_DIR="$CI_DIR" \
     bash "$SCRIPT_DIR/verify-nginx-build.sh"
+  python3 "$SCRIPT_DIR/verify-nginx-configure-args.py" \
+    --config "$REPO_ROOT/.deps/build-flags.conf" \
+    --nginx "$NGINX_BIN" > "$CI_DIR/nginx-feature-status.tsv" ||
+    die "Actual NGINX build differs from requested .deps feature selection"
 }
 usage() {
   cat <<'EOF'
