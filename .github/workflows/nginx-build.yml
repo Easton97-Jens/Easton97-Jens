@@ -12,6 +12,13 @@ on:
       - 'scripts/build-openappsec-native.sh'
       - 'scripts/configure-otelcol-native.sh'
       - 'scripts/lib/native-config.sh'
+      - 'scripts/lib/build-flags.sh'
+      - 'scripts/lib/build-toolchains.sh'
+      - 'scripts/verify-official-build-flags.py'
+      - 'scripts/verify-nginx-configure-args.py'
+      - 'tests/test_build_flags.py'
+      - 'tests/test_build_toolchains.py'
+      - 'tests/test_official_build_flags.py'
       - 'tests/test_native_build.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
@@ -28,6 +35,13 @@ on:
       - 'scripts/build-openappsec-native.sh'
       - 'scripts/configure-otelcol-native.sh'
       - 'scripts/lib/native-config.sh'
+      - 'scripts/lib/build-flags.sh'
+      - 'scripts/lib/build-toolchains.sh'
+      - 'scripts/verify-official-build-flags.py'
+      - 'scripts/verify-nginx-configure-args.py'
+      - 'tests/test_build_flags.py'
+      - 'tests/test_build_toolchains.py'
+      - 'tests/test_official_build_flags.py'
       - 'tests/test_native_build.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
@@ -63,6 +77,11 @@ jobs:
           bash -n scripts/verify-nginx-build.sh
           bash -n scripts/configure-otelcol-native.sh
           bash -n scripts/lib/native-config.sh
+          bash -n scripts/lib/build-flags.sh
+          bash -n scripts/lib/build-toolchains.sh
+          python3 -B -m unittest discover -s tests -p 'test_build_flags.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_official_build_flags.py' -v
           python3 -B -m unittest discover -s tests -p 'test_native_build.py' -v
           python3 -B -m unittest discover -s tests -p 'test_verify_nginx_build.py' -v
           python3 -B -m unittest discover -s tests -p 'test_otel_config.py' -v
@@ -80,8 +99,7 @@ jobs:
       WORKDIR: ${{ github.workspace }}/.build/nginx
       PREFIX: /opt/nginx
       ENABLE_FIPS: "1"
-      ENABLE_OPENRESTY_PATCHES: ${{ matrix.profile == 'openresty' && '1' || '0' }}
-      ENABLE_TLS_DYN_SIZE: "0"
+      NGINX_BUILD_PROFILE: ${{ matrix.profile }}
       RUST_TOOLCHAIN: system
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

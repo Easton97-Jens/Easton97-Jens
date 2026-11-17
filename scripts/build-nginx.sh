@@ -92,6 +92,13 @@ apply_central_nginx_flags() {
      build_flags_selected NGINX_MODULE_OPTIONS --add-module=objs/lib/nginx-module-stream-sts; then
     ENABLE_STS=1
   fi
+  # Only CI may force both pinned patch profiles for matrix coverage.
+  case "${NGINX_BUILD_PROFILE:-}" in
+    "") ;;
+    native) ENABLE_OPENRESTY_PATCHES=0 ;;
+    openresty) ENABLE_OPENRESTY_PATCHES=1 ;;
+    *) die "NGINX_BUILD_PROFILE must be native or openresty" ;;
+  esac
   export ENABLE_FIPS ENABLE_HTTP3 ENABLE_BROTLI ENABLE_ZSTD ENABLE_GEOIP2
   export ENABLE_ACME ENABLE_HTTP_LUA ENABLE_MODSECURITY ENABLE_OPENAPPSEC
   export ENABLE_CET ENABLE_LTO ENABLE_OPENRESTY_PATCHES ENABLE_TLS_DYN_SIZE

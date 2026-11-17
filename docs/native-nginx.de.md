@@ -719,3 +719,8 @@ Die NGINX-Flags werden bei jeder nativen NGINX-Konfiguration mit den Optionen au
 ### TLS-Dyn mit einer Einstellung aktivieren
 
 Der geprüfte Quelldateiname `nginx__dynamic_tls_records_1.29.2+.patch` ist der Standard für `TLS_DYN_PATCH`. Deshalb genügt im 0/1-Katalog die Umstellung von `ENABLE_TLS_DYN_SIZE` auf `1`, ohne den Upstream-Dateinamen zusätzlich festzulegen. Das Patchprofil ist weiterhin optional und hat noch keinen vollständigen mit TLS-Dyn aktivierten Laufzeit-/FIPS-Test.
+
+
+### Native und OpenResty als getrennte Testprofile
+
+Die CI-Matrix prüft weiterhin zwei getrennte NGINX-Buildprofile: `NGINX_BUILD_PROFILE=native` ohne OpenResty-Patches und `NGINX_BUILD_PROFILE=openresty` mit der gepinnten Patchkette. Diese ausdrückliche CI-Ausnahme überschreibt nur die Patchauswahl; gewöhnliche Builds folgen ausschließlich der zentralen Statusdatei. Der Workflow enthält nun auch die neuen Parser-, Toolchain- und offiziellen Options-Regressionstests.
