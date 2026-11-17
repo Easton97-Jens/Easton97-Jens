@@ -16,6 +16,7 @@ on:
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/verify-official-build-flags.py'
       - 'scripts/audit-build-flags.py'
+      - 'scripts/record-openssl-build-evidence.py'
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
       - 'tests/test_build_audit.py'
@@ -43,6 +44,7 @@ on:
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/verify-official-build-flags.py'
       - 'scripts/audit-build-flags.py'
+      - 'scripts/record-openssl-build-evidence.py'
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
       - 'tests/test_build_audit.py'
@@ -90,6 +92,7 @@ jobs:
           bash -n scripts/build-go-official.sh
           bash -n scripts/build-python-official.sh
           python3 scripts/audit-build-flags.py --output "$RUNNER_TEMP/build-flags-audit.json"
+          python3 -B -m unittest discover -s tests -p 'test_openssl_build_evidence.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_audit.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_flags.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v

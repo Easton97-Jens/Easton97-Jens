@@ -11,9 +11,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shlex
+import os
 import subprocess
-import sys
 import tempfile
 
 NGINX_GROUPS = {"NGINX_BASE_OPTIONS", "NGINX_PATH_OPTIONS"}
@@ -149,7 +148,7 @@ def toolchain_proof(component, scalar, evidence_dir):
 
 def build_report(config, lock, nginx_source=None, openssl_source=None,
                  nginx_status=None, compiler_probe=False, cc="clang",
-                 cxx="clang++", toolchain_evidence=None):
+                 cxx="clang++", toolchain_evidence=None, openssl_evidence=None):
     groups, scalars = groups_and_scalars(config)
     required_groups = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
                        {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
@@ -167,6 +166,17 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
         available = set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", text))
     nginx_evidence = read_nginx_evidence(nginx_status)
     config_digest = hashlib.sha256(config.read_bytes()).hexdigest()
+    openssl_proof = None
+    if openssl_evidence is not None:
+        require(openssl_evidence.is_file(), "Missing OpenSSL build evidence")
+        openssl_proof = json.loads(openssl_evidence.read_text())
+        require(openssl_proof.get("source_commit") == openssl_pin[1],
+                "OpenSSL evidence revision does not match pinned source")
+        require(openssl_proof.get("config_sha256") == config_digest,
+                "OpenSSL evidence does not match current flag configuration")
+        require(openssl_proof.get("result") == "passed" and
+                openssl_proof.get("make_test") == "passed",
+                "OpenSSL Configure/make-test evidence incomplete")
     options = []
     for group, items in groups.items():
         for enabled, option, note in items:
@@ -209,7 +219,7 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                     category = "official_compiler_docs"
                 status = "documentation_reference"
             elif group == "NGINX_FEATURE_SWITCHES":
-                src = "https://github.com/Easton97-Jens/Easton97-Jens/blob/main/scripts/build-nginx.sh"
+                src = "https://github.com/Easton97-Jens/Easton97-Jens/blob/codex/native-nginx-fips-otel-20261116/scripts/build-nginx.sh"
                 docs = "https://nginx.org/en/docs/configure.html"
                 category = "project_local_switch_not_nginx_official_flag"
                 status = "project_implementation"
@@ -229,7 +239,17 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                     if evidence[1]:
                         proof = {"type": "compiled_nginx_V", "result": "passed",
                                  "path": str(nginx_status)}
+                        if os.environ.get("GITHUB_RUN_ID") and os.environ.get("GITHUB_REPOSITORY"):
+                            proof["ci_url"] = (
+                                "https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
+                                "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
                         compatibility = "selected_present_in_built_nginx"
+            elif group == "OPENSSL_NGINX_OPTIONS" and openssl_proof is not None:
+                if option in openssl_proof.get("configure_options", []):
+                    proof = {"type": "openssl_Configure_and_make_test",
+                             "result": "passed", "path": str(openssl_evidence),
+                             "scope": "compiled plus tests; not FIPS validation"}
+                    compatibility = "openssl_compiled_and_make_test_passed"
             elif group in COMPILER_GROUPS and compiler_probe:
                 ok, message = probe_flag(option, cc, cxx, group == "BUILD_LD_OPT")
                 compatibility = "compiler_probe_passed" if ok else "compiler_probe_failed"
@@ -302,6 +322,7 @@ def main():
     p.add_argument("--openssl-source", type=Path)
     p.add_argument("--nginx-status", type=Path)
     p.add_argument("--toolchain-evidence", type=Path)
+    p.add_argument("--openssl-evidence", type=Path)
     p.add_argument("--probe-compiler", action="store_true")
     p.add_argument("--cc", default="clang")
     p.add_argument("--cxx", default="clang++")
@@ -311,7 +332,7 @@ def main():
         data = build_report(args.config, args.lock, args.nginx_source,
                             args.openssl_source, args.nginx_status,
                             args.probe_compiler, args.cc, args.cxx,
-                            args.toolchain_evidence)
+                            args.toolchain_evidence, args.openssl_evidence)
         tsv = write_outputs(data, args.output)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))

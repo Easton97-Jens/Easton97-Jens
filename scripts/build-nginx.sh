@@ -390,7 +390,7 @@ PY
       "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/lib/build-flags.sh" \
       "$SCRIPT_DIR/lib/build-toolchains.sh" \
       "$SCRIPT_DIR/build-go-official.sh" "$SCRIPT_DIR/build-python-official.sh" \
-      "$SCRIPT_DIR/audit-build-flags.py" \
+      "$SCRIPT_DIR/audit-build-flags.py" "$SCRIPT_DIR/record-openssl-build-evidence.py" \
       "$REPO_ROOT/.deps/build-flags.conf" "$SCRIPT_DIR/build-openappsec-native.sh"
     if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
       sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py" \
@@ -531,6 +531,7 @@ step_openssl() (
   build_flags_words OPENSSL_NGINX_OPTIONS options
   options+=("--prefix=$OPENSSL_PREFIX" "--openssldir=$OPENSSL_PREFIX/ssl" --libdir=lib)
   [[ "$ENABLE_FIPS" == 0 ]] || options+=(enable-fips)
+  printf '%s\n' "${options[@]}" > "$CI_DIR/openssl-configure-options.txt"
   # Feature options only on CLI; raw flags there can suppress environment flags.
   env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
     LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$OPENSSL_PREFIX/lib" \
@@ -583,6 +584,12 @@ EOF
   fi
   as_root install -m 0644 -o root -g root "$stage/openssl.cnf" "$OPENSSL_PREFIX/ssl/openssl.cnf"
   "$OPENSSL_PREFIX/bin/openssl" version -a > "$CI_DIR/openssl-version.txt"
+  python3 "$SCRIPT_DIR/record-openssl-build-evidence.py" \
+    --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
+    --options "$CI_DIR/openssl-configure-options.txt" \
+    --version "$CI_DIR/openssl-version.txt" --tests-log "$CI_DIR/openssl-tests.log" \
+    --output "$CI_DIR/openssl-build-evidence.json" ||
+    die "OpenSSL build evidence recording failed"
 )
 step_modsecurity() (
   [[ "$ENABLE_MODSECURITY" == 1 ]] || exit 0
@@ -745,6 +752,7 @@ step_configure() (
   python3 "$SCRIPT_DIR/audit-build-flags.py" \
     --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
     --nginx-source "$WORKDIR/nginx" --openssl-source "$WORKDIR/deps-src/openssl" \
+    --openssl-evidence "$CI_DIR/openssl-build-evidence.json" \
     --cc "$CC" --cxx "$CXX" --probe-compiler \
     --output "$CI_DIR/build-flags-audit.json" ||
     die "Official per-flag source/compatibility audit failed"
@@ -831,6 +839,7 @@ step_verify() {
   python3 "$SCRIPT_DIR/audit-build-flags.py" \
     --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
     --nginx-source "$WORKDIR/nginx" --openssl-source "$WORKDIR/deps-src/openssl" \
+    --openssl-evidence "$CI_DIR/openssl-build-evidence.json" \
     --nginx-status "$CI_DIR/nginx-feature-status.tsv" \
     --toolchain-evidence "$WORKDIR/../toolchain-sources" \
     --cc "$CC" --cxx "$CXX" --probe-compiler \
