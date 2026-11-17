@@ -390,6 +390,7 @@ PY
       "$SCRIPT_DIR/lib/native-config.sh" "$SCRIPT_DIR/lib/build-flags.sh" \
       "$SCRIPT_DIR/lib/build-toolchains.sh" \
       "$SCRIPT_DIR/build-go-official.sh" "$SCRIPT_DIR/build-python-official.sh" \
+      "$SCRIPT_DIR/audit-build-flags.py" \
       "$REPO_ROOT/.deps/build-flags.conf" "$SCRIPT_DIR/build-openappsec-native.sh"
     if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
       sha256sum "$PATCHES_CONF_FILE" "$PATCH_ORDER_FILE" "$SCRIPT_DIR/order-nginx-patches.py" \
@@ -741,6 +742,12 @@ step_configure() (
     args+=("$(render_nginx_option "$option" "$cc_flags" "$ld_flags")")
   done
   build_flags_print_status > "$CI_DIR/build-flags-selection.tsv"
+  python3 "$SCRIPT_DIR/audit-build-flags.py" \
+    --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
+    --nginx-source "$WORKDIR/nginx" --openssl-source "$WORKDIR/deps-src/openssl" \
+    --cc "$CC" --cxx "$CXX" --probe-compiler \
+    --output "$CI_DIR/build-flags-audit.json" ||
+    die "Official per-flag source/compatibility audit failed"
   printf '%s\n' "${args[@]}" > "$CI_DIR/nginx-configure-options.txt"
   ./auto/configure "${args[@]}" 2>&1 | tee "$CI_DIR/nginx-configure.log"
   python3 - <<'PY'
@@ -821,6 +828,14 @@ step_verify() {
     --config "$REPO_ROOT/.deps/build-flags.conf" \
     --nginx "$NGINX_BIN" > "$CI_DIR/nginx-feature-status.tsv" ||
     die "Actual NGINX build differs from requested .deps feature selection"
+  python3 "$SCRIPT_DIR/audit-build-flags.py" \
+    --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
+    --nginx-source "$WORKDIR/nginx" --openssl-source "$WORKDIR/deps-src/openssl" \
+    --nginx-status "$CI_DIR/nginx-feature-status.tsv" \
+    --toolchain-evidence "$WORKDIR/../toolchain-sources" \
+    --cc "$CC" --cxx "$CXX" --probe-compiler \
+    --output "$CI_DIR/build-flags-audit.json" ||
+    die "Build evidence report incomplete"
 }
 usage() {
   cat <<'EOF'

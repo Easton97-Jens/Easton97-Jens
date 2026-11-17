@@ -15,6 +15,10 @@ on:
       - 'scripts/lib/build-flags.sh'
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/verify-official-build-flags.py'
+      - 'scripts/audit-build-flags.py'
+      - 'scripts/build-go-official.sh'
+      - 'scripts/build-python-official.sh'
+      - 'tests/test_build_audit.py'
       - 'scripts/verify-nginx-configure-args.py'
       - 'tests/test_build_flags.py'
       - 'tests/test_build_toolchains.py'
@@ -38,6 +42,10 @@ on:
       - 'scripts/lib/build-flags.sh'
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/verify-official-build-flags.py'
+      - 'scripts/audit-build-flags.py'
+      - 'scripts/build-go-official.sh'
+      - 'scripts/build-python-official.sh'
+      - 'tests/test_build_audit.py'
       - 'scripts/verify-nginx-configure-args.py'
       - 'tests/test_build_flags.py'
       - 'tests/test_build_toolchains.py'
@@ -79,6 +87,10 @@ jobs:
           bash -n scripts/lib/native-config.sh
           bash -n scripts/lib/build-flags.sh
           bash -n scripts/lib/build-toolchains.sh
+          bash -n scripts/build-go-official.sh
+          bash -n scripts/build-python-official.sh
+          python3 scripts/audit-build-flags.py --output "$RUNNER_TEMP/build-flags-audit.json"
+          python3 -B -m unittest discover -s tests -p 'test_build_audit.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_flags.py' -v
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
           python3 -B -m unittest discover -s tests -p 'test_official_build_flags.py' -v

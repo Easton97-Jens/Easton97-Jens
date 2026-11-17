@@ -130,9 +130,14 @@ def probe_flag(flag, compiler, cpp, linker):
 def toolchain_proof(component, scalar, evidence_dir):
     if evidence_dir is None:
         return None
-    path = evidence_dir / f"{component.lower()}-build-evidence.json"
-    if not path.is_file():
+    candidates = [evidence_dir / f"{component.lower()}-build-evidence.json"]
+    candidates.extend(sorted(evidence_dir.glob(
+        f"{component.lower()}-{scalar}-*/build-evidence.json")))
+    found = [path for path in candidates if path.is_file()]
+    if not found:
         return None
+    require(len(found) == 1, "Ambiguous toolchain evidence revisions")
+    path = found[0]
     data = json.loads(path.read_text(encoding="utf-8"))
     require(data.get("component") == component.lower(), "Wrong toolchain evidence")
     require(data.get("source_commit") == scalar, "Outdated toolchain evidence SHA")
@@ -146,6 +151,12 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                  nginx_status=None, compiler_probe=False, cc="clang",
                  cxx="clang++", toolchain_evidence=None):
     groups, scalars = groups_and_scalars(config)
+    required_groups = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
+                       {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
+    require(required_groups.issubset(groups), "Missing option groups")
+    require(all(f"{component}_MODE" in scalars and
+                f"{component}_SOURCE_COMMIT" in scalars for component in TOOLCHAINS),
+            "Missing Go/Python source configuration")
     pins = read_pins(lock)
     nginx_pin, openssl_pin = pins["nginx"], pins["openssl"]
     has_nginx = source_checked(nginx_source, nginx_pin)
@@ -178,6 +189,10 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                 docs = src
                 category = "pinned_third_party_not_official_nginx"
                 status = "revision_pinned_not_compatibility_proof"
+                if has_nginx and enabled:
+                    local_path = nginx_source / "objs/lib" / option[len(prefix):]
+                    source_checked(local_path, pins[name])
+                    status = "module_checkout_revision_verified"
             elif group in OPENSSL_GROUPS:
                 src = f"{openssl_pin[0].removesuffix('.git')}/blob/{openssl_pin[1]}/Configure"
                 docs = f"{openssl_pin[0].removesuffix('.git')}/blob/{openssl_pin[1]}/INSTALL.md"
