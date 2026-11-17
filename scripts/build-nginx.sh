@@ -59,6 +59,61 @@ setup_defaults() {
   export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
 }
 
+
+# All native-build feature decisions are derived from .deps/build-flags.conf.
+apply_central_nginx_flags() {
+  local feature mapping module
+  for feature in FIPS CET LTO OPENAPPSEC OPENRESTY_PATCHES TLS_DYN_SIZE; do
+    if build_flags_selected NGINX_FEATURE_SWITCHES "ENABLE_$feature"; then
+      printf -v "ENABLE_$feature" '%s' 1
+    else
+      printf -v "ENABLE_$feature" '%s' 0
+    fi
+  done
+  if build_flags_selected NGINX_BASE_OPTIONS --with-http_v3_module; then
+    ENABLE_HTTP3=1
+  else
+    ENABLE_HTTP3=0
+  fi
+  for mapping in ngx_brotli:BROTLI zstd-nginx-module:ZSTD \
+    ngx_http_geoip2_module:GEOIP2 nginx-acme:ACME lua-nginx-module:HTTP_LUA \
+    ModSecurity-nginx:MODSECURITY nginx-module-vts:VTS; do
+    IFS=: read -r module feature <<< "$mapping"
+    if build_flags_selected NGINX_MODULE_OPTIONS "--add-module=objs/lib/$module"; then
+      printf -v "ENABLE_$feature" '%s' 1
+    else
+      printf -v "ENABLE_$feature" '%s' 0
+    fi
+  done
+  ENABLE_STS=0
+  if build_flags_selected NGINX_MODULE_OPTIONS --add-module=objs/lib/nginx-module-sts ||
+     build_flags_selected NGINX_MODULE_OPTIONS --add-module=objs/lib/nginx-module-stream-sts; then
+    ENABLE_STS=1
+  fi
+  export ENABLE_FIPS ENABLE_HTTP3 ENABLE_BROTLI ENABLE_ZSTD ENABLE_GEOIP2
+  export ENABLE_ACME ENABLE_HTTP_LUA ENABLE_MODSECURITY ENABLE_OPENAPPSEC
+  export ENABLE_CET ENABLE_LTO ENABLE_OPENRESTY_PATCHES ENABLE_TLS_DYN_SIZE
+  export ENABLE_VTS ENABLE_STS
+}
+
+nginx_requested_module() {
+  build_flags_selected NGINX_MODULE_OPTIONS "--add-module=objs/lib/$1"
+}
+
+# Replace only registered literal placeholders (never eval user settings).
+render_nginx_option() {
+  local option="$1" cc_flags="$2" ld_flags="$3"
+  option="${option//@PREFIX@/$PREFIX}"
+  option="${option//@NGINX_USER@/$NGINX_USER}"
+  option="${option//@NGINX_GROUP@/$NGINX_GROUP}"
+  option="${option//@CC@/$CC}"
+  option="${option//@LIB_CC_FLAGS@/$LIB_CC_FLAGS}"
+  option="${option//@NGINX_CC_FLAGS@/$cc_flags}"
+  option="${option//@NGINX_LD_FLAGS@/$ld_flags}"
+  [[ "$option" != *"@"* ]] || die "Unknown NGINX placeholder in $option"
+  printf '%s\n' "$option"
+}
+
 validate_settings() {
   local key value other
   for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX WORKDIR CI_DIR; do
@@ -114,11 +169,7 @@ interactive_settings() {
   [[ "$CI_DIR" != "$old_workdir/ci" ]] || CI_DIR="$WORKDIR/ci"
   native_ask CC "C-Compiler"; native_ask CXX "C++-Compiler"; native_ask JOBS "Parallele Build-Prozesse"
   printf 'FIPS aktiviert Provider-Prüfungen; ein eigener OpenSSL-4.1-Build ist damit nicht zertifiziert.\n' >&2
-  local feature
-  for feature in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC VTS STS CET; do
-    native_ask_bool "ENABLE_$feature" "$feature aktivieren"
-  done
-  native_ask_bool ENABLE_OPENRESTY_PATCHES "Festgelegte OpenResty-Patches anwenden (Abbruch bei Fehlern)"
+  printf '%s\n' 'Build-Flags und Module werden in .deps/build-flags.conf ausgewählt.' >&2
 }
 
 verify_checksum() {
@@ -242,9 +293,12 @@ setup_hardening_flags() {
   for flag in -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3; do
     probe_flag c "$flag" && probe_flag c++ "$flag" || die "Compiler rejects required flag $flag"
   done
-  for flag in -ftrivial-auto-var-init=zero -fstrict-flex-arrays=3; do
-    if probe_flag c "$flag" && probe_flag c++ "$flag"; then HARDEN_CC_FLAGS+=" $flag"
-    else log "Optional compiler flag unavailable: $flag"; fi
+  # Validate every selected compiler flag against the actual C/C++ compiler.
+  local -a cc_flags=()
+  read -r -a cc_flags <<< "$HARDEN_CC_FLAGS"
+  for flag in "${cc_flags[@]}"; do
+    probe_flag c "$flag" && probe_flag c++ "$flag" ||
+      die "Unsupported selected compiler flag: $flag"
   done
   if [[ "$ENABLE_CET" == 1 ]]; then
     probe_flag c -fcf-protection=full && probe_flag c++ -fcf-protection=full ||
@@ -252,6 +306,12 @@ setup_hardening_flags() {
     HARDEN_CC_FLAGS+=" -fcf-protection=full"
   fi
   HARDEN_LD_FLAGS="$BUILD_LD_OPT"
+  local -a selected_ld=()
+  read -r -a selected_ld <<< "$HARDEN_LD_FLAGS"
+  for flag in "${selected_ld[@]}"; do
+    probe_flag c "$flag" && probe_flag c++ "$flag" ||
+      die "Unsupported selected linker flag: $flag"
+  done
   if [[ "$ENABLE_LTO" == 1 ]]; then
     probe_flag c -flto && probe_flag c++ -flto || die "Requested LTO compiler/linker probe failed"
     HARDEN_CC_FLAGS+=" -flto"; HARDEN_LD_FLAGS+=" -flto"
@@ -360,7 +420,8 @@ step_deps() {
     build-essential clang lld libclang-dev cmake ninja-build git ca-certificates \
     curl python3 perl pkgconf autoconf automake libtool libtool-bin patch \
     binutils file rustc cargo zlib1g-dev libpcre2-dev libbrotli-dev libzstd-dev \
-    libmaxminddb-dev libyajl-dev libxml2-dev libcurl4-openssl-dev liblmdb-dev
+    libmaxminddb-dev libyajl-dev libxml2-dev libcurl4-openssl-dev liblmdb-dev \
+    libgd-dev libxslt1-dev libldap2-dev libsasl2-dev libatomic-ops-dev
 }
 step_rust() {
   [[ "$ENABLE_ACME" == 1 ]] || return 0
@@ -384,12 +445,17 @@ step_clone() {
   local lib="$WORKDIR/nginx/objs/lib" module
   clone_pinned openssl "$WORKDIR/deps-src/openssl"
   clone_pinned pcre2 "$lib/pcre"
-  clone_pinned headers-more-nginx-module "$lib/headers-more-nginx-module"
+  if nginx_requested_module headers-more-nginx-module; then
+    clone_pinned headers-more-nginx-module "$lib/headers-more-nginx-module"
+  fi
   if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
     clone_pinned luajit2 "$WORKDIR/deps-src/luajit2"
-    for module in ngx_devel_kit lua-nginx-module lua-resty-core lua-resty-lrucache lua-cjson lua-resty-string; do
+    for module in lua-nginx-module lua-resty-core lua-resty-lrucache lua-cjson lua-resty-string; do
       clone_pinned "$module" "$lib/$module"
     done
+  fi
+  if nginx_requested_module ngx_devel_kit; then
+    clone_pinned ngx_devel_kit "$lib/ngx_devel_kit"
   fi
   if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
     clone_pinned ModSecurity "$WORKDIR/deps-src/ModSecurity"
@@ -404,6 +470,13 @@ step_clone() {
     clone_pinned nginx-module-sts "$lib/nginx-module-sts"
     clone_pinned nginx-module-stream-sts "$lib/nginx-module-stream-sts"
   fi
+  for module in ngx-fancyindex nginx-rtmp-module ngx_unbrotli nginx-auth-ldap \
+      xss-nginx-module nginx-ntlm-module ngx_http_unzstd_filter_module; do
+    if nginx_requested_module "$module"; then
+      clone_pinned "$module" "$lib/$module"
+    fi
+  done
+  if nginx_requested_module njs/nginx; then clone_pinned njs "$lib/njs"; fi
   [[ "$ENABLE_OPENAPPSEC" == 0 ]] || clone_pinned openappsec-attachment "$WORKDIR/openappsec-attachment"
   [[ "$ENABLE_OPENRESTY_PATCHES" == 0 ]] || clone_pinned openresty "$WORKDIR/deps-src/openresty"
   [[ "$ENABLE_TLS_DYN_SIZE" == 0 ]] || clone_pinned ngx_http_tls_dyn_size "$WORKDIR/ngx_http_tls_dyn_size"
@@ -635,45 +708,36 @@ step_configure() (
   step_rust; build_environment
   local cc_flags="$LIB_CC_FLAGS -Wno-deprecated-declarations -I$OPENSSL_PREFIX/include"
   local ld_flags="$HARDEN_LD_FLAGS -L$OPENSSL_PREFIX/lib -Wl,-rpath,$OPENSSL_PREFIX/lib"
-  local -a args=(
-    "--prefix=$PREFIX" "--sbin-path=$NGINX_BIN" "--modules-path=$PREFIX/modules"
-    "--conf-path=$PREFIX/conf/nginx.conf" "--pid-path=$PREFIX/run/nginx.pid"
-    "--error-log-path=$PREFIX/logs/error.log" "--http-log-path=$PREFIX/logs/access.log"
-    "--http-client-body-temp-path=$PREFIX/temp/client_body"
-    "--http-proxy-temp-path=$PREFIX/temp/proxy" "--http-fastcgi-temp-path=$PREFIX/temp/fastcgi"
-    "--http-uwsgi-temp-path=$PREFIX/temp/uwsgi" "--http-scgi-temp-path=$PREFIX/temp/scgi"
-    "--user=$NGINX_USER" "--group=$NGINX_GROUP" "--with-cc=$CC"
-    --with-pcre=objs/lib/pcre --with-pcre-jit "--with-pcre-opt=$LIB_CC_FLAGS"
-    --with-zlib=objs/lib/zlib "--with-zlib-opt=$LIB_CC_FLAGS"
-    --add-module=objs/lib/headers-more-nginx-module)
-  build_flags_words NGINX_BASE_OPTIONS args
-  [[ "$ENABLE_HTTP3" == 0 ]] || args+=(--with-http_v3_module)
+  local -a args=() path_options=()
   if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
     ld_flags+=" -L$LUAJIT_PREFIX/lib -Wl,-rpath,$LUAJIT_PREFIX/lib"
-    args+=(--add-module=objs/lib/ngx_devel_kit --add-module=objs/lib/lua-nginx-module)
   fi
   if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
     ld_flags+=" -L$MODSECURITY_PREFIX/lib -Wl,-rpath,$MODSECURITY_PREFIX/lib"
-    args+=(--add-module=objs/lib/ModSecurity-nginx)
   fi
-  [[ "$ENABLE_BROTLI" == 0 ]] || args+=(--add-module=objs/lib/ngx_brotli)
-  [[ "$ENABLE_ZSTD" == 0 ]] || args+=(--add-module=objs/lib/zstd-nginx-module)
-  [[ "$ENABLE_GEOIP2" == 0 ]] || args+=(--add-module=objs/lib/ngx_http_geoip2_module)
-  [[ "$ENABLE_ACME" == 0 ]] || args+=(--add-module=objs/lib/nginx-acme)
-  [[ "$ENABLE_VTS" == 0 ]] || args+=(--add-module=objs/lib/nginx-module-vts)
-  if [[ "$ENABLE_STS" == 1 ]]; then
-    args+=(--add-module=objs/lib/nginx-module-stream-sts --add-module=objs/lib/nginx-module-sts)
-  fi
-  # cpp_test unconditionally includes mail headers. Neither module belongs here.
-  # PIE is executable-only; no global -z defs for host-loaded modules.
-  args+=("--with-cc-opt=$cc_flags" "--with-ld-opt=$ld_flags")
+  # Validate every NGINX flag and enabled module against the pinned upstream.
+  python3 "$SCRIPT_DIR/verify-official-build-flags.py" \
+    --config "$REPO_ROOT/.deps/build-flags.conf" \
+    --nginx-source "$WORKDIR/nginx" --lock "$DEPS_LOCK_FILE" \
+    > "$CI_DIR/official-flags.tsv" ||
+    die "NGINX option/module not validated by pinned official sources"
+
+  build_flags_words NGINX_BASE_OPTIONS args
+  build_flags_words NGINX_MODULE_OPTIONS args
+  build_flags_words NGINX_PATH_OPTIONS path_options
+  local option
+  for option in "${path_options[@]}"; do
+    args+=("$(render_nginx_option "$option" "$cc_flags" "$ld_flags")")
+  done
+  build_flags_print_status > "$CI_DIR/build-flags-selection.tsv"
+  printf '%s\n' "${args[@]}" > "$CI_DIR/nginx-configure-options.txt"
   ./auto/configure "${args[@]}" 2>&1 | tee "$CI_DIR/nginx-configure.log"
   python3 - <<'PY'
 from pathlib import Path
 import re
 p = Path("objs/Makefile")
 text = p.read_text()
-pattern = r"(?m)^(\t\$\(LINK\) )(?=[^\n]*\bobjs/nginx(?:\s|$))"
+pattern = r"(?m)^(\t\$\((?:LINK)\) )(?=[^\n]*\bobjs/nginx(?:\s|$))"
 text, count = re.subn(pattern, r"\1-pie ", text)
 if count != 1:
     raise SystemExit("Cannot identify NGINX executable link rule; refuse unverified PIE build")
@@ -769,8 +833,9 @@ main() {
   [[ -z "$config" ]] || load_native_config "$config" || die "Invalid configuration"
   setup_defaults
   if (( interactive )); then interactive_settings; setup_defaults; fi
-  validate_settings
   load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || die "Invalid shared build flags"
+  apply_central_nginx_flags
+  validate_settings
   trap 'build_error $? "$LINENO"' ERR
   command="${command:-all}"
   if [[ "$command" == deps ]]; then run_step Betriebssystempakete step_deps; return; fi
