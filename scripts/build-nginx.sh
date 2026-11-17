@@ -834,13 +834,17 @@ step_verify() {
     bash "$SCRIPT_DIR/verify-nginx-build.sh"
   python3 "$SCRIPT_DIR/verify-nginx-configure-args.py" \
     --config "$REPO_ROOT/.deps/build-flags.conf" \
-    --nginx "$NGINX_BIN" > "$CI_DIR/nginx-feature-status.tsv" ||
+    --nginx "$NGINX_BIN" --lock "$DEPS_LOCK_FILE" \
+    --expected-args "$CI_DIR/nginx-configure-options.txt" \
+    --evidence-output "$CI_DIR/nginx-binary-evidence.json" \
+    > "$CI_DIR/nginx-feature-status.tsv" ||
     die "Actual NGINX build differs from requested .deps feature selection"
   python3 "$SCRIPT_DIR/audit-build-flags.py" \
     --config "$REPO_ROOT/.deps/build-flags.conf" --lock "$DEPS_LOCK_FILE" \
     --nginx-source "$WORKDIR/nginx" --openssl-source "$WORKDIR/deps-src/openssl" \
     --openssl-evidence "$CI_DIR/openssl-build-evidence.json" \
     --nginx-status "$CI_DIR/nginx-feature-status.tsv" \
+    --nginx-binary-evidence "$CI_DIR/nginx-binary-evidence.json" \
     --toolchain-evidence "$WORKDIR/../toolchain-sources" \
     --cc "$CC" --cxx "$CXX" --probe-compiler \
     --output "$CI_DIR/build-flags-audit.json" ||

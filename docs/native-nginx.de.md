@@ -746,6 +746,10 @@ Beide Skripte erzeugen **erst nach bestandenem Build und Smoke-Test** ein `build
 Externe Module wie der projektgepinnten `ngx_brotli`-Fork sind **nicht NGINX-Upstream-Core**. Das Quellenfeld verlinkt genau den in `.deps/deps.lock` festgelegten Drittanbieter-Commit und behauptet keine offizielle NGINX-Freigabe. OpenSSL-`Configure` stellt nur die zulässige Konfigurationssyntax fest; nicht jede Kombination ist mit allen Modulen oder im FIPS-Betrieb nachgewiesen. Kompiler-Proben belegen die Flag-Akzeptanz, nicht automatisch die komplette Laufzeit oder Sicherheitszertifizierung.
 
 
+### Integritätsgebundener NGINX-Buildnachweis
+
+Der NGINX-Nachweis wird jetzt nur dann als Erfolg markiert, wenn **ein tatsächlich vorhandenes Binärfile** über seinen SHA256-Digest gebunden ist, die aktive `.deps/build-flags.conf` zum aufgezeichneten SHA256 passt, der festgelegte NGINX-Ursprung und Commit übereinstimmen und `nginx -V` exakt die beim Configure gespeicherte vollständige Argumentliste meldet. Die Datei `nginx-binary-evidence.json` wird erst nach erfolgreicher `nginx -V`-Prüfung erzeugt. Der Quellen-/Flag-Audit verlangt diese unabhängige Datei zusätzlich zum Status-TSV, bevor er NGINX-Buildnachweise vergibt. Ein isoliertes TSV ohne ELF-Nachweis zeigt lediglich die gemeldete Auswahl, **keinen erfolgreichen Build**. Die erfolgreiche Modulfunktion im laufenden NGINX erfordert weiterhin den gesonderten Runtime-Test.
+
 ### OpenSSL-Buildnachweis pro Configure-Option
 
 Der native OpenSSL-Builder legt `openssl-configure-options.txt`, `openssl-tests.log` und `openssl-version.txt` ab. Erst **nach erfolgreichem `./Configure`, `make`, `make test`, Installation und `openssl version -a`** erzeugt `scripts/record-openssl-build-evidence.py` die `openssl-build-evidence.json`, gebunden an den genauen OpenSSL-SHA und den Konfigurations-SHA256. Der Quellen-/Flag-Audit kann daraufhin für die tatsächlich verwendeten `OPENSSL_NGINX_OPTIONS` einen Build-/Testnachweis vergeben. Die abweichenden Unbound-Testprofile erhalten dadurch **keinen** automatischen Erfolgsstatus. Auch die OpenSSL-Tests sind **keine FIPS-CMVP-Zertifizierung**.

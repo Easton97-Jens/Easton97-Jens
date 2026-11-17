@@ -66,8 +66,8 @@ class BuildAuditTests(unittest.TestCase):
             row = next(x for x in report["options"] if
                        x["flag"] == "--with-compat")
             self.assertEqual(row["compatibility"],
-                             "selected_present_in_built_nginx")
-            self.assertEqual(row["successful_build_evidence"]["result"], "passed")
+                             "nginx_v_report_without_elf_evidence")
+            self.assertIsNone(row["successful_build_evidence"])
             status.write_text(
                 "Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption\n"
                 "NGINX_BASE_OPTIONS\t0\t1\t--with-compat\n")

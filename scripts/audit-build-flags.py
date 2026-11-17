@@ -130,6 +130,31 @@ def read_nginx_evidence(path):
     return rows
 
 
+def read_nginx_binary_evidence(path, config, pin):
+    """Validate a built ELF's digest and exact configure argv before granting proof."""
+    if path is None:
+        return None
+    require(path.is_file(), f"Missing NGINX binary evidence: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    require(data.get("component") == "nginx" and data.get("result") == "passed",
+            "Invalid NGINX evidence result")
+    require(data.get("source_url") == pin[0] and data.get("source_commit") == pin[1],
+            "NGINX evidence was built from a different pinned source")
+    require(data.get("config_sha256") == hashlib.sha256(config.read_bytes()).hexdigest(),
+            "NGINX evidence config hash mismatch")
+    binary = Path(data.get("binary_path", ""))
+    require(binary.is_file() and not binary.is_symlink(), "Missing NGINX ELF for evidence")
+    require(hashlib.sha256(binary.read_bytes()).hexdigest() == data.get("binary_sha256"),
+            "NGINX binary digest changed since evidence capture")
+    actual = subprocess.run([str(binary), "-V"], check=True, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    require("configure arguments:" in actual.stdout, "NGINX -V missing from evidence")
+    import shlex
+    args = shlex.split(actual.stdout.split("configure arguments:", 1)[1].splitlines()[0])
+    require(args == data.get("configure_argv"), "NGINX ELF configure argv mismatch")
+    return data
+
+
 def probe_flag(flag, compiler, cpp, linker):
     source = "int main(void) {return 0;}\n"
     with tempfile.TemporaryDirectory() as temp:
@@ -172,7 +197,8 @@ def toolchain_proof(component, scalar, evidence_dir):
 
 def build_report(config, lock, nginx_source=None, openssl_source=None,
                  nginx_status=None, compiler_probe=False, cc="clang",
-                 cxx="clang++", toolchain_evidence=None, openssl_evidence=None):
+                 cxx="clang++", toolchain_evidence=None, openssl_evidence=None,
+                 nginx_binary_evidence=None):
     groups, scalars = groups_and_scalars(config)
     required_groups = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
                        {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
@@ -189,6 +215,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
         text = (nginx_source / "auto/options").read_text(encoding="utf-8")
         available = set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", text))
     nginx_evidence = read_nginx_evidence(nginx_status)
+    nginx_binary_proof = read_nginx_binary_evidence(nginx_binary_evidence, config, nginx_pin)
+    require(nginx_binary_proof is None or nginx_status is not None,
+            "NGINX ELF evidence requires matching option-status TSV")
     config_digest = hashlib.sha256(config.read_bytes()).hexdigest()
     openssl_proof = None
     if openssl_evidence is not None:
@@ -269,14 +298,18 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
                 evidence = nginx_evidence.get((group, option))
                 if evidence is not None:
                     require(evidence[0] == enabled, "Evidence configuration does not match")
-                    if evidence[1]:
-                        proof = {"type": "compiled_nginx_V", "result": "passed",
-                                 "path": str(nginx_status)}
+                    if evidence[1] and nginx_binary_proof is None:
+                        compatibility = "nginx_v_report_without_elf_evidence"
+                    elif evidence[1] and nginx_binary_proof is not None:
+                        proof = {"type": "verified_nginx_ELF_and_V", "result": "passed",
+                                 "path": str(nginx_binary_evidence),
+                                 "binary_sha256": nginx_binary_proof["binary_sha256"],
+                                 "scope": "actual ELF and configure argv, not runtime module smoke test"}
                         if os.environ.get("GITHUB_RUN_ID") and os.environ.get("GITHUB_REPOSITORY"):
                             proof["ci_url"] = (
                                 "https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
                                 "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
-                        compatibility = "selected_present_in_built_nginx"
+                        compatibility = "selected_present_in_verified_nginx_elf"
             elif group == "OPENSSL_NGINX_OPTIONS" and openssl_proof is not None:
                 if option in openssl_proof.get("configure_options", []):
                     proof = {"type": "openssl_Configure_and_make_test",
@@ -357,6 +390,7 @@ def main():
     p.add_argument("--nginx-source", type=Path)
     p.add_argument("--openssl-source", type=Path)
     p.add_argument("--nginx-status", type=Path)
+    p.add_argument("--nginx-binary-evidence", type=Path)
     p.add_argument("--toolchain-evidence", type=Path)
     p.add_argument("--openssl-evidence", type=Path)
     p.add_argument("--probe-compiler", action="store_true")
@@ -368,7 +402,8 @@ def main():
         data = build_report(args.config, args.lock, args.nginx_source,
                             args.openssl_source, args.nginx_status,
                             args.probe_compiler, args.cc, args.cxx,
-                            args.toolchain_evidence, args.openssl_evidence)
+                            args.toolchain_evidence, args.openssl_evidence,
+                            args.nginx_binary_evidence)
         tsv = write_outputs(data, args.output)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))
