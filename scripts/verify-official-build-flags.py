@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Check configured NGINX switches against the exact official pinned source."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+
+
+def fail(message):
+    raise SystemExit("Official option check: " + message)
+
+
+def read_groups(path):
+    groups = {}
+    current = None
+    for n, raw in enumerate(path.read_text().splitlines(), 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        head = re.fullmatch(r"([A-Z][A-Z0-9_]*)=", line)
+        if head:
+            current = head.group(1)
+            groups[current] = []
+            continue
+        item = re.fullmatch(r"([01])\s+([-A-Za-z0-9_+./=,:@]+)", line)
+        if item:
+            if current is None:
+                fail(f"{path}:{n}: option without group")
+            groups[current].append((int(item.group(1)), item.group(2)))
+        elif re.fullmatch(r"[A-Z][A-Z0-9_]*=[A-Za-z0-9_./-]+", line):
+            current = None
+        else:
+            fail(f"{path}:{n}: bad line")
+    return groups
+
+
+def pinned_dependencies(path):
+    results = {}
+    for line in path.read_text().splitlines():
+        values = line.split("\t")
+        if len(values) >= 5 and values[0] == "git":
+            results[values[1]] = (values[2], values[4])
+    return results
+
+
+def official_flags(options):
+    # The case arms are authoritative for the pinned NGINX source checkout.
+    return set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", options))
+
+
+def verify_config(groups, valid, deps, root=None):
+    for group in ("NGINX_BASE_OPTIONS", "NGINX_PATH_OPTIONS", "NGINX_MODULE_OPTIONS"):
+        if group not in groups:
+            fail(f"missing {group}")
+    seen = set()
+    for group in ("NGINX_BASE_OPTIONS", "NGINX_PATH_OPTIONS"):
+        for on, option in groups[group]:
+            key = option.split("=", 1)[0]
+            if key not in valid:
+                fail(f"not in official NGINX auto/options: {option}")
+            if key in seen:
+                fail(f"duplicate NGINX option: {key}")
+            seen.add(key)
+            if on and key in ("--with-cpp_test_module", "--with-openssl", "--with-openssl-opt"):
+                fail(f"not supported by private hardened build: {key}")
+            remainder = option
+            for allowed in ("@PREFIX@", "@NGINX_USER@", "@NGINX_GROUP@", "@CC@",
+                            "@LIB_CC_FLAGS@", "@NGINX_CC_FLAGS@", "@NGINX_LD_FLAGS@"):
+                remainder = remainder.replace(allowed, "")
+            if "@" in remainder:
+                fail(f"unrecognized placeholder: {option}")
+    requested = set()
+    for on, flag in groups["NGINX_MODULE_OPTIONS"]:
+        prefix = "--add-module=objs/lib/"
+        if not flag.startswith(prefix):
+            fail(f"invalid module selection: {flag}")
+        path = flag[len(prefix):]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/nginx)?", path):
+            fail(f"unsafe module path: {path}")
+        name = "njs" if path == "njs/nginx" else path
+        if name not in deps:
+            fail(f"module not pinned in deps.lock: {name}")
+        if on:
+            requested.add(path)
+            if root is not None and not (root / "objs/lib" / path).is_dir():
+                fail(f"required pinned module source missing: {path}")
+    if "lua-nginx-module" in requested and "ngx_devel_kit" not in requested:
+        fail("Lua requires ngx_devel_kit")
+    return len(seen), len(requested)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--config", type=Path, required=True)
+    p.add_argument("--nginx-source", type=Path, required=True)
+    p.add_argument("--lock", type=Path, required=True)
+    args = p.parse_args()
+    groups = read_groups(args.config)
+    deps = pinned_dependencies(args.lock)
+    if "nginx" not in deps:
+        fail("nginx pin missing")
+    origin, sha = deps["nginx"]
+    actual_sha = subprocess.check_output(
+        ["git", "-C", str(args.nginx_source), "rev-parse", "HEAD"], text=True).strip()
+    actual_origin = subprocess.check_output(
+        ["git", "-C", str(args.nginx_source), "remote", "get-url", "origin"],
+        text=True).strip()
+    if actual_sha != sha or actual_origin != origin:
+        fail("source checkout differs from pinned official NGINX")
+    valid = official_flags((args.nginx_source / "auto/options").read_text())
+    n, m = verify_config(groups, valid, deps, args.nginx_source)
+    print("Quelle\tCommit\tCore/Pfade\tGewählte Module")
+    print(f"{origin}\t{sha}\t{n}\t{m}")
+
+
+if __name__ == "__main__":
+    main()
