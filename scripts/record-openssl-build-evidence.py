@@ -12,41 +12,50 @@ from pathlib import Path
 import re
 
 
-def write_record(config, lock, options_file, version_file, tests_log, output):
-    # The configure command has already run with pipefail and "make test" succeeded.
-    pins = {}
+def _openssl_pin(lock):
     for line in lock.read_text().splitlines():
         fields = line.split("\t")
-        if len(fields) >= 5 and fields[0] == "git" and fields[1] == "openssl":
-            pins["openssl"] = (fields[2], fields[4])
-    if "openssl" not in pins:
-        raise ValueError("OpenSSL not pinned")
-    options = options_file.read_text().splitlines()
+        if len(fields) >= 5 and fields[:2] == ["git", "openssl"]:
+            return fields[2], fields[4]
+    raise ValueError("OpenSSL not pinned")
+
+
+def _selected_nginx_openssl_options(config):
+    selected = []
+    group = False
+    for line in config.read_text().splitlines():
+        value = line.split("#", 1)[0].strip()
+        if value == "OPENSSL_NGINX_OPTIONS=":
+            group = True
+            continue
+        if group and re.fullmatch(r"[A-Z][A-Z0-9_]*=", value):
+            break
+        if group:
+            found = re.fullmatch(r"1\s+([-A-Za-z0-9_+./=,:@]+)", value)
+            if found:
+                selected.append(found.group(1))
+    return selected
+
+
+def _check_recorded_openssl_build(version_file, tests_log):
     version = version_file.read_text().splitlines()
     if not version or not re.search(r"OpenSSL 4\.", version[0]):
         raise ValueError("The private OpenSSL version check did not complete")
     if not tests_log.is_file() or tests_log.stat().st_size == 0:
         raise ValueError("Missing OpenSSL make test log")
-    # Exact selected flags are present among the actual executed Configure args.
-    selected = []
-    group = False
-    for line in config.read_text().splitlines():
-        val = line.split("#", 1)[0].strip()
-        if val == "OPENSSL_NGINX_OPTIONS=":
-            group = True
-            continue
-        if group and re.fullmatch(r"[A-Z][A-Z0-9_]*=", val):
-            break
-        if group:
-            found = re.fullmatch(r"1\s+([-A-Za-z0-9_+./=,:@]+)", val)
-            if found:
-                selected.append(found.group(1))
-    missing = set(selected) - set(options)
+
+
+def write_record(config, lock, options_file, version_file, tests_log, output):
+    # Caller already ran Configure and make test with pipefail.
+    pin = _openssl_pin(lock)
+    options = options_file.read_text().splitlines()
+    _check_recorded_openssl_build(version_file, tests_log)
+    missing = set(_selected_nginx_openssl_options(config)) - set(options)
     if missing:
         raise ValueError(f"Selected OpenSSL Configure flags absent: {sorted(missing)}")
     record = {
-        "component": "openssl", "source_url": pins["openssl"][0],
-        "source_commit": pins["openssl"][1],
+        "component": "openssl", "source_url": pin[0],
+        "source_commit": pin[1],
         "config_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
         "configure_options": options,
         "result": "passed", "make_test": "passed",
@@ -58,7 +67,6 @@ def write_record(config, lock, options_file, version_file, tests_log, output):
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
-
 
 def main():
     p = argparse.ArgumentParser()

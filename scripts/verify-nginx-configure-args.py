@@ -37,29 +37,37 @@ def actual_argv(binary):
     return shlex.split(args)
 
 
-def verify(config, binary, expected_args=None):
+def _load_official_groups(config):
     source = Path(__file__).with_name("verify-official-build-flags.py")
     spec = importlib.util.spec_from_file_location("official_options", source)
     if spec is None or spec.loader is None:
         raise SystemExit("Cannot load official build-option checker")
     lib = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lib)
-    groups = lib.read_groups(config)
-    arguments = actual_argv(binary)
+    return lib.read_groups(config)
+
+
+def _check_expected_args(arguments, expected_args):
+    if expected_args is None:
+        return
+    expected = expected_args.read_text(encoding="utf-8").splitlines()
+    if arguments != expected:
+        raise SystemExit(
+            "nginx -V differs from the complete recorded configure argv; "
+            "refusing stale or incorrect build evidence")
+
+
+def _check_selected_args(groups, arguments):
     observed = set(arguments)
-    if expected_args is not None:
-        expected = expected_args.read_text(encoding="utf-8").splitlines()
-        if arguments != expected:
-            raise SystemExit(
-                "nginx -V differs from the complete recorded configure argv; "
-                "refusing stale or incorrect build evidence")
-    print("Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption")
     mismatches = []
+    print("Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption")
     for name in ("NGINX_BASE_OPTIONS", "NGINX_MODULE_OPTIONS", "NGINX_PATH_OPTIONS"):
         for enabled, option in groups[name]:
             key = option.split("=", 1)[0]
-            found = option in observed if name != "NGINX_PATH_OPTIONS" else any(
-                arg.split("=", 1)[0] == key for arg in arguments)
+            if name == "NGINX_PATH_OPTIONS":
+                found = any(arg.split("=", 1)[0] == key for arg in arguments)
+            else:
+                found = option in observed
             if enabled and not found:
                 mismatches.append(option)
             if not enabled and found:
@@ -67,8 +75,14 @@ def verify(config, binary, expected_args=None):
             print(f"{name}\t{enabled}\t{int(found)}\t{option}")
     if mismatches:
         raise SystemExit("nginx -V did not match selected options: " + ", ".join(mismatches))
-    return arguments
 
+
+def verify(config, binary, expected_args=None):
+    groups = _load_official_groups(config)
+    arguments = actual_argv(binary)
+    _check_expected_args(arguments, expected_args)
+    _check_selected_args(groups, arguments)
+    return arguments
 
 def write_evidence(path, config, binary, lock, arguments):
     pin = None

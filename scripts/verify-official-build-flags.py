@@ -48,6 +48,47 @@ def official_flags(options):
     return set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", options))
 
 
+def _check_nginx_option(option, on, valid, seen):
+    key = option.split("=", 1)[0]
+    if key not in valid:
+        fail(f"not in official NGINX auto/options: {option}")
+    if key in seen:
+        fail(f"duplicate NGINX option: {key}")
+    seen.add(key)
+    forbidden = {"--with-cpp_test_module", "--with-openssl", "--with-openssl-opt",
+                 "--with-mail", "--with-mail_ssl_module", "--with-imap",
+                 "--with-imap_ssl_module", "--without-pcre", "--without-pcre2",
+                 "--without-http_upstream_sticky", "--with-md5-asm",
+                 "--with-sha1-asm"}
+    if on and (key in forbidden or key.startswith("--without-mail_")):
+        fail(f"not supported by private hardened build: {key}")
+    rest = option
+    placeholders = ("@PREFIX@", "@NGINX_USER@", "@NGINX_GROUP@", "@CC@",
+                    "@LIB_CC_FLAGS@", "@NGINX_CC_FLAGS@", "@NGINX_LD_FLAGS@",
+                    "@OPENSSL_NGINX_OPTIONS@")
+    for allowed in placeholders:
+        rest = rest.replace(allowed, "")
+    if "@" in rest:
+        fail(f"unrecognized placeholder: {option}")
+
+
+def _check_module_option(on, flag, deps, root):
+    prefix = "--add-module=objs/lib/"
+    if not flag.startswith(prefix):
+        fail(f"invalid module selection: {flag}")
+    path = flag[len(prefix):]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/nginx)?", path):
+        fail(f"unsafe module path: {path}")
+    name = "njs" if path == "njs/nginx" else path
+    if name not in deps:
+        fail(f"module not pinned in deps.lock: {name}")
+    if not on:
+        return None
+    if root is not None and not (root / "objs/lib" / path).is_dir():
+        fail(f"required pinned module source missing: {path}")
+    return path
+
+
 def verify_config(groups, valid, deps, root=None):
     for group in ("NGINX_BASE_OPTIONS", "NGINX_PATH_OPTIONS", "NGINX_MODULE_OPTIONS"):
         if group not in groups:
@@ -55,44 +96,15 @@ def verify_config(groups, valid, deps, root=None):
     seen = set()
     for group in ("NGINX_BASE_OPTIONS", "NGINX_PATH_OPTIONS"):
         for on, option in groups[group]:
-            key = option.split("=", 1)[0]
-            if key not in valid:
-                fail(f"not in official NGINX auto/options: {option}")
-            if key in seen:
-                fail(f"duplicate NGINX option: {key}")
-            seen.add(key)
-            if on and (key in ("--with-cpp_test_module", "--with-openssl", "--with-openssl-opt",
-                                 "--with-mail", "--with-mail_ssl_module", "--with-imap",
-                                 "--with-imap_ssl_module", "--without-pcre", "--without-pcre2",
-                                 "--without-http_upstream_sticky", "--with-md5-asm",
-                                 "--with-sha1-asm") or key.startswith("--without-mail_")):
-                fail(f"not supported by private hardened build: {key}")
-            remainder = option
-            for allowed in ("@PREFIX@", "@NGINX_USER@", "@NGINX_GROUP@", "@CC@",
-                            "@LIB_CC_FLAGS@", "@NGINX_CC_FLAGS@", "@NGINX_LD_FLAGS@",
-                            "@OPENSSL_NGINX_OPTIONS@"):
-                remainder = remainder.replace(allowed, "")
-            if "@" in remainder:
-                fail(f"unrecognized placeholder: {option}")
+            _check_nginx_option(option, on, valid, seen)
     requested = set()
     for on, flag in groups["NGINX_MODULE_OPTIONS"]:
-        prefix = "--add-module=objs/lib/"
-        if not flag.startswith(prefix):
-            fail(f"invalid module selection: {flag}")
-        path = flag[len(prefix):]
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/nginx)?", path):
-            fail(f"unsafe module path: {path}")
-        name = "njs" if path == "njs/nginx" else path
-        if name not in deps:
-            fail(f"module not pinned in deps.lock: {name}")
-        if on:
-            requested.add(path)
-            if root is not None and not (root / "objs/lib" / path).is_dir():
-                fail(f"required pinned module source missing: {path}")
+        selected = _check_module_option(on, flag, deps, root)
+        if selected is not None:
+            requested.add(selected)
     if "lua-nginx-module" in requested and "ngx_devel_kit" not in requested:
         fail("Lua requires ngx_devel_kit")
     return len(seen), len(requested)
-
 
 def main():
     p = argparse.ArgumentParser()
