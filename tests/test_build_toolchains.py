@@ -26,7 +26,7 @@ class ToolchainConfigTests(unittest.TestCase):
             ], capture_output=True, text=True)
 
     def test_source_python_inherits_central_flags(self):
-        source = HELPER.read_text()
+        source = (ROOT / "scripts/build-python-official.sh").read_text()
         self.assertIn('env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"', source)
 
     def test_official_build_scripts_have_help(self):
@@ -62,6 +62,7 @@ class ToolchainConfigTests(unittest.TestCase):
                 "component": "go",
                 "source_url": "https://go.googlesource.com/go",
                 "source_commit": "a" * 40,
+                "binary_path": str(exe),
                 "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
                 "binary_sha256": "0" * 64,
                 "result": "passed", "smoke_test": "passed",
@@ -110,6 +111,16 @@ class ToolchainConfigTests(unittest.TestCase):
     def test_system_python(self):
         result = self.run_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_toolchain_workdir_is_initialized_before_shim_path(self):
+        script = HELPER.read_text()
+        self.assertIn('shim="$workdir/toolchains/bin"', script)
+        self.assertNotIn('local workdir="$1" shim="$workdir/', script)
+
+    def test_official_python_build_uses_private_prefix_and_hardening(self):
+        source = (ROOT / "scripts/build-python-official.sh").read_text()
+        self.assertIn('env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"', source)
+        self.assertIn('make altinstall', source)
 
     def test_reject_unpinned_python_source(self):
         result = self.run_mode(PYTHON_MODE="source", PYTHON_SOURCE_COMMIT="none")

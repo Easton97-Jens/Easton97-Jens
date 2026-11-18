@@ -69,7 +69,8 @@ def verify_config(groups, valid, deps, root=None):
                 fail(f"not supported by private hardened build: {key}")
             remainder = option
             for allowed in ("@PREFIX@", "@NGINX_USER@", "@NGINX_GROUP@", "@CC@",
-                            "@LIB_CC_FLAGS@", "@NGINX_CC_FLAGS@", "@NGINX_LD_FLAGS@"):
+                            "@LIB_CC_FLAGS@", "@NGINX_CC_FLAGS@", "@NGINX_LD_FLAGS@",
+                            "@OPENSSL_NGINX_OPTIONS@"):
                 remainder = remainder.replace(allowed, "")
             if "@" in remainder:
                 fail(f"unrecognized placeholder: {option}")

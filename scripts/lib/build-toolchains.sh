@@ -61,7 +61,9 @@ PY
 }
 
 toolchain_prepare() {
-  local workdir="$1" shim="$workdir/toolchains/bin" name go_bin="" python_bin=""
+  local workdir="$1" shim name go_bin="" python_bin=""
+  # Bash expands assignments in one local command before earlier names are set.
+  shim="$workdir/toolchains/bin"
   local helper_dir repo_root base go_work py_work config_hash
   helper_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   repo_root="$(cd "$helper_dir/../.." && pwd)"
@@ -84,6 +86,12 @@ toolchain_prepare() {
         { toolchain_error "GO_CUSTOM_BIN must be an absolute executable"; return 1; }
       go_bin="$GO_CUSTOM_BIN" ;;
     source)
+      [[ "$GO_SOURCE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]] ||
+        { toolchain_error "Go source mode needs an exact 40-digit Git SHA"; return 1; }
+      if [[ "$GO_BOOTSTRAP_ROOT" != none && "$GO_BOOTSTRAP_ROOT" != auto ]]; then
+        [[ "$GO_BOOTSTRAP_ROOT" == /* && -x "$GO_BOOTSTRAP_ROOT/bin/go" ]] ||
+          { toolchain_error "GOROOT_BOOTSTRAP must contain bin/go"; return 1; }
+      fi
       if [[ -e "$go_work/source/bin/go" || -e "$go_work/build-evidence.json" ]]; then
         toolchain_verify_cache "$go_work/build-evidence.json" go "$GO_SOURCE_COMMIT" \
           "$go_work/source/bin/go" "$repo_root/.deps/build-flags.conf" || return 1
@@ -109,6 +117,8 @@ toolchain_prepare() {
         { toolchain_error "PYTHON_CUSTOM_BIN must be an absolute executable"; return 1; }
       python_bin="$PYTHON_CUSTOM_BIN" ;;
     source)
+      [[ "$PYTHON_SOURCE_COMMIT" =~ ^[a-fA-F0-9]{40}$ ]] ||
+        { toolchain_error "Python source mode needs an exact 40-digit Git SHA"; return 1; }
       if [[ -e "$py_work/install/bin/python3" || -e "$py_work/build-evidence.json" ]]; then
         toolchain_verify_cache "$py_work/build-evidence.json" python "$PYTHON_SOURCE_COMMIT" \
           "$py_work/install/bin/python3" "$repo_root/.deps/build-flags.conf" || return 1
