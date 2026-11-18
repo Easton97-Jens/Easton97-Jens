@@ -169,11 +169,16 @@ def read_nginx_binary_evidence(path, config, pin, expected_binary=None):
 
 
 def probe_flag(flag, compiler, cpp, linker):
-    # Avoid arbitrary executable paths supplied through --cc/--cxx.
-    allowed = r"(?:/usr/bin/)?(?:clang|clang\+\+|gcc|g\+\+|cc|c\+\+)(?:-[0-9]{1,2})?"
-    for driver in (compiler, cpp):
-        if re.fullmatch(allowed, str(driver)) is None:
-            return False, f"Unapproved compiler executable: {driver}"
+    # CLI inputs only select from literal system compiler commands.
+    # Do not forward a CLI-supplied executable path to subprocess.
+    drivers = {
+        "clang": "clang", "clang++": "clang++",
+        "gcc": "gcc", "g++": "g++", "cc": "cc", "c++": "c++",
+    }
+    selected = (drivers.get(str(compiler)), drivers.get(str(cpp)))
+    if any(item is None for item in selected):
+        return False, "Compiler must be a supported system driver"
+    compiler, cpp = selected
     source = "int main(void) {return 0;}\n"
     with tempfile.TemporaryDirectory() as temp:
         for tool, lang in ((compiler, "c"), (cpp, "c++")):
