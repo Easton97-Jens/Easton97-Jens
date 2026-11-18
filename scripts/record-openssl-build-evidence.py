@@ -12,6 +12,8 @@ import os
 from pathlib import Path
 import re
 
+OPENSSL_EVIDENCE_NAME = "openssl-build-evidence.json"
+
 
 def _openssl_pin(lock):
     for line in lock.read_text().splitlines():
@@ -57,7 +59,7 @@ def _write_evidence(output, record):
     directory = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         name = output.name
-        if name != "openssl-build-evidence.json" and not re.fullmatch(
+        if name != OPENSSL_EVIDENCE_NAME and not re.fullmatch(
                 r"[A-Za-z0-9_-]+\.json", name):
             raise ValueError("Unsafe OpenSSL evidence filename")
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,
@@ -110,7 +112,7 @@ def main():
         a.options: "openssl-configure-options.txt",
         a.version: "openssl-version.txt",
         a.tests_log: "openssl-tests.log",
-        a.output: "openssl-build-evidence.json",
+        a.output: OPENSSL_EVIDENCE_NAME,
     }
     if (not trusted_ci.is_absolute() or trusted_ci.resolve() != trusted_ci or
             any(path != trusted_ci / name or path.is_symlink()
@@ -122,7 +124,7 @@ def main():
     options = trusted_ci / "openssl-configure-options.txt"
     version = trusted_ci / "openssl-version.txt"
     tests_log = trusted_ci / "openssl-tests.log"
-    output = trusted_ci / "openssl-build-evidence.json"
+    output = trusted_ci / OPENSSL_EVIDENCE_NAME
     try:
         write_record(config, lock, options, version, tests_log, output)
     except (OSError, ValueError) as exc:

@@ -41,8 +41,9 @@ class BuildAuditTests(unittest.TestCase):
             target.write_text("protected")
             link = directory / "audit.json"
             link.symlink_to(target)
+            report = audit.build_report(CONF, LOCK)
             with self.assertRaises(ValueError):
-                audit.write_outputs(audit.build_report(CONF, LOCK), link)
+                audit.write_outputs(report, link)
             self.assertEqual(target.read_text(), "protected")
 
     def test_audit_rejects_traversing_output(self):

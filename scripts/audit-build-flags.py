@@ -552,7 +552,7 @@ def _parse_cli(root):
     return parser, parser.parse_args()
 
 
-def _trusted_build_paths(args, root):
+def _trusted_build_paths(args):
     workdir = os.environ.get("WORKDIR")
     ci_dir = os.environ.get("CI_DIR")
     require(workdir is not None and ci_dir is not None,
@@ -590,11 +590,18 @@ def _trusted_build_paths(args, root):
         nginx_binary = Path(os.environ["PREFIX"]) / "sbin/nginx"
         require(args.nginx_binary == nginx_binary,
                 "NGINX binary must match trusted installed prefix")
-    return dict(checkout=checkout, openssl_checkout=workspace / "deps-src/openssl",
-                status=ci / "nginx-feature-status.tsv" if args.nginx_status else None,
-                binary_evidence=ci / "nginx-binary-evidence.json" if args.nginx_binary_evidence else None,
-                openssl_evidence=ci / "openssl-build-evidence.json" if args.openssl_evidence else None,
-                toolchain_evidence=toolchain_root, nginx_binary=nginx_binary, output=output)
+    return {
+        "checkout": checkout,
+        "openssl_checkout": workspace / "deps-src/openssl",
+        "status": ci / "nginx-feature-status.tsv" if args.nginx_status else None,
+        "binary_evidence": (ci / "nginx-binary-evidence.json"
+                            if args.nginx_binary_evidence else None),
+        "openssl_evidence": (ci / "openssl-build-evidence.json"
+                             if args.openssl_evidence else None),
+        "toolchain_evidence": toolchain_root,
+        "nginx_binary": nginx_binary,
+        "output": output,
+    }
 
 
 def _standalone_output(args, root):
@@ -618,11 +625,17 @@ def _select_paths(args, root):
             "Build inputs cannot be symlinks")
     require(args.nginx_binary_evidence is None or args.nginx_binary is not None,
             "NGINX ELF evidence requires an independent --nginx-binary")
-    paths = dict(checkout=None, openssl_checkout=None, status=None,
-                 binary_evidence=None, openssl_evidence=None,
-                 toolchain_evidence=None, nginx_binary=None)
+    paths = {
+        "checkout": None,
+        "openssl_checkout": None,
+        "status": None,
+        "binary_evidence": None,
+        "openssl_evidence": None,
+        "toolchain_evidence": None,
+        "nginx_binary": None,
+    }
     if args.nginx_source is not None:
-        paths.update(_trusted_build_paths(args, root))
+        paths.update(_trusted_build_paths(args))
     else:
         paths["output"] = _standalone_output(args, root)
     return paths
