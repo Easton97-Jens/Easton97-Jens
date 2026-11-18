@@ -14,7 +14,7 @@ git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	
 git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	be19d0f70548a2deb73f5b426af51541be0d7ef9	# from:default-branch
 git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	commit	ece7d0dddf676d2427fb8d95c2588eee6e2eae5f	# from:default-branch
 git	luajit2	https://github.com/openresty/luajit2.git	commit	a9381a0912c2423a51fb1986d2d6f19ca9e8daed	# from:default-branch
-git	nginx	https://github.com/nginx/nginx.git	commit	140aa942711868a8daeb95810bc9a81f272ada72	# from:tag:release-1.31.8
+git	nginx	https://github.com/nginx/nginx.git	commit	c2c44702c2fbc572e4cfb0a52331061d7fcaca16	# from:tag:release-1.31.9
 git	nginx-acme	https://github.com/nginx/nginx-acme.git	commit	0e2edfb58fca6fa383510e8e274ac46008ef8dcd	# from:tag:v0.4.2
 git	nginx-auth-ldap	https://github.com/kvspb/nginx-auth-ldap.git	commit	c7cc57b2fdec647efa37883f96585058eda4382c	# from:default-branch
 git	nginx-fips-check-module	https://github.com/ogarrett/nginx-fips-check-module.git	commit	6cb427031b7d988a34ffaf20552eb38d46439da5	# from:default-branch

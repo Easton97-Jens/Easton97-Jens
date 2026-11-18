@@ -675,15 +675,23 @@ apply_required_patch() {
   fi
 }
 step_patches() {
-  local version patch_dir key path pending ordered prepared
+  local version patch_version patch_dir key path pending ordered prepared
   local -A selected=()
   version="$(awk '/^#define NGINX_VERSION/ {gsub(/"/,"",$3);print $3}' "$WORKDIR/nginx/src/core/nginx.h")"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine NGINX version"
+  patch_version="$version"
+  if [[ "$version" == "1.31.9" && "$(deps_get nginx sha)" == "c2c44702c2fbc572e4cfb0a52331061d7fcaca16" &&
+        "$(deps_get openresty sha)" == "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e" ]]; then
+    # Reviewed OpenResty backport source: 1.31.8. Each patch must still
+    # pass git apply --check on NGINX 1.31.9, or the build fails closed.
+    patch_version="1.31.8"
+    log "NGINX 1.31.9 uses checked OpenResty 1.31.8 patch candidates"
+  fi
   : > "$CI_DIR/applied-patches.txt"
   if [[ "$ENABLE_OPENRESTY_PATCHES" == 1 ]]; then
     verify_checksum nginx-patches.conf "$PATCHES_CONF_FILE" "$PATCHES_CONF_SHA256_FILE"
-    patch_dir="$WORKDIR/deps-src/openresty/patches/nginx/$version"
-    [[ -d "$patch_dir" ]] || die "No exact OpenResty patch directory for NGINX $version"
+    patch_dir="$WORKDIR/deps-src/openresty/patches/nginx/$patch_version"
+    [[ -d "$patch_dir" ]] || die "No pinned OpenResty patch directory for NGINX $patch_version"
     pending="$CI_DIR/patches-pending.txt"
     ordered="$CI_DIR/patches-order.txt"
     : > "$pending"
@@ -695,7 +703,7 @@ step_patches() {
       [[ "$key" =~ ^[A-Za-z0-9_.-]+$ ]] || die "Invalid patch key: $key"
       [[ ! -v "selected[$key]" ]] || die "Duplicate selected patch: $key"
       selected["$key"]=1
-      path="$patch_dir/nginx-$version-$key.patch"
+      path="$patch_dir/nginx-$patch_version-$key.patch"
       prepared="$(prepare_patch "$path")"
       if git -C "$WORKDIR/nginx" apply --recount --reverse --check "$prepared" >/dev/null 2>&1; then
         apply_required_patch "$path"
@@ -705,12 +713,12 @@ step_patches() {
     done < "$PATCHES_CONF_FILE"
     if ! python3 "$SCRIPT_DIR/order-nginx-patches.py" \
       --config "$pending" --recipe "$WORKDIR/deps-src/openresty/util/mirror-tarballs" \
-      --version "$version" --extra-order "$PATCH_ORDER_FILE" > "$ordered"; then
+      --version "$patch_version" --extra-order "$PATCH_ORDER_FILE" > "$ordered"; then
       die "Selected patches have no verified order for this pinned OpenResty recipe"
     fi
     log "Verwende die Reihenfolge des gepinnten OpenResty-Rezepts mit geprüften Zusatzregeln"
     while IFS= read -r key; do
-      path="$patch_dir/nginx-$version-$key.patch"
+      path="$patch_dir/nginx-$patch_version-$key.patch"
       apply_required_patch "$path"
     done < "$ordered"
   fi

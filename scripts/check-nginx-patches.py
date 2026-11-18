@@ -652,7 +652,13 @@ def resolve_entry_source(entry: Entry, nginx_version: str, token: str | None, op
         return False
     # Local files are not evidence of the locked upstream contents. In
     # particular, an old checkout must not hide a missing patch or an outage.
-    exists, entry.source = upstream_patch_exists(entry.name, nginx_version, token, openresty.commit)
+    upstream_version = nginx_version
+    if nginx_version == "1.31.9" and openresty.commit == "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e":
+        # Explicit pinned backport compatibility path. Actual applicability to
+        # NGINX 1.31.9 is enforced later by git apply --check in build CI.
+        upstream_version = "1.31.8"
+    exists, entry.source = upstream_patch_exists(
+        entry.name, upstream_version, token, openresty.commit)
     return not exists and not entry.source.startswith(UPSTREAM_CHECK_FAILED)
 
 

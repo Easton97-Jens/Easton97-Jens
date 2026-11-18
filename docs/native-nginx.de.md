@@ -250,7 +250,7 @@ Einträge bleiben mit begründeter Deaktivierung dokumentiert:
 Auf dem frischen gepinnten NGINX-Quellstand werden damit **34 Patches angewendet**.
 Der verbleibende aktive Eintrag `CVE-2026-9256` ist ein gesonderter Fall: Seine zwölf
 Änderungen sind im verwendeten
-[NGINX-Quellstand](https://github.com/nginx/nginx/tree/140aa942711868a8daeb95810bc9a81f272ada72)
+[NGINX-Quellstand](https://github.com/nginx/nginx/tree/c2c44702c2fbc572e4cfb0a52331061d7fcaca16)
 bereits enthalten. Ein isolierter Vorwärts-Dry-Run erkannte alle zwölf als schon
 vorhanden; die reine Rückwärtsprüfung bestätigte diesen Befund.
 
@@ -320,7 +320,7 @@ abgewiesen. Es gibt keine automatische Auswahl nach dem vermeintlich neuesten
 Dateinamen.
 
 Die unveränderte Upstream-Datei lässt sich mit `git apply --check --recount` auf
-den gepinnten NGINX 1.31.8 anwenden, sowohl ohne als auch nach allen 34 ausgewählten
+den gepinnten NGINX 1.31.9 anwenden, sowohl ohne als auch nach allen 34 ausgewählten
 OpenResty-Patches. Alle elf Hunks passen ohne gelockerten Kontext. Das ist ein
 Nachweis der Anwendbarkeit auf den Quelltext, noch kein Build-, Laufzeit-,
 Leistungs- oder zusätzlicher FIPS-Nachweis für diese Variante.
@@ -562,7 +562,7 @@ Bei eigener TLS-Terminierung erzeugt der native Writer zusätzlich TLS-Metadaten
 darunter SNI, ALPN, TLS-Version, Cipher und Angaben zu Clientzertifikaten. Bei
 TLS-Passthrough fehlen diese aus einer eigenen TLS-Verbindung abgeleiteten Werte.
 Beliebige empfangene TLVs werden nicht unverändert weitergereicht. Der aktuelle
-[Core-Writer](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/core/ngx_proxy_protocol.c)
+[Core-Writer](https://github.com/nginx/nginx/blob/c2c44702c2fbc572e4cfb0a52331061d7fcaca16/src/core/ngx_proxy_protocol.c)
 enthält außerdem die zu OpenSSL 4 passenden const-Typen für die X509-Abfragen;
 der untersuchte alte 1.31.3-Patch ist hierfür nicht erforderlich.
 
@@ -606,8 +606,8 @@ zum Backend. Die Backend-Strecke muss deshalb bei entsprechendem Schutzbedarf
 gesondert geschützt sein. Außerdem lehnt der gepinnte NGINX eingehend
 `listen ... udp proxy_protocol` ausdrücklich ab; ausgehende UDP-Unterstützung
 des Writers bedeutet keine beidseitige Unterstützung für jeden UDP-Dienst.
-Belege: [Stream-Proxy-Sendepfad](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/stream/ngx_stream_proxy_module.c)
-und [Stream-Core-Prüfung](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/src/stream/ngx_stream_core_module.c).
+Belege: [Stream-Proxy-Sendepfad](https://github.com/nginx/nginx/blob/c2c44702c2fbc572e4cfb0a52331061d7fcaca16/src/stream/ngx_stream_proxy_module.c)
+und [Stream-Core-Prüfung](https://github.com/nginx/nginx/blob/c2c44702c2fbc572e4cfb0a52331061d7fcaca16/src/stream/ngx_stream_core_module.c).
 
 ### DynDNS und ACME
 
@@ -763,3 +763,10 @@ Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Tes
 ### Cache-Nachweise und Source-Build-Isolation
 
 Auch beim erneuten Aufruf mit `GO_MODE=source` oder `PYTHON_MODE=source` darf ein vorhandenes Binärfile nur wiederverwendet werden, wenn die offizielle Quelladresse, der festgelegte Commit und die SHA256-Summen der aktiven Flagdatei und des tatsächlich gefundenen Programms zum gespeicherten `build-evidence.json` passen. Die Prüfungen werden **vor** der Aktivierung einer gecachten Toolchain durchgeführt; manipulierte oder unvollständige Caches werden mit einem Fehler abgewiesen. Das reine Vorhandensein einer JSON-Datei ist kein Erfolgsnachweis.
+
+
+### NGINX 1.31.9: dringendes Sicherheitsupdate (18. November 2026)
+
+Der offizielle Release-Tag `release-1.31.9` ist auf Commit `c2c44702c2fbc572e4cfb0a52331061d7fcaca16` gepinnt und durch die SHA256 von `.deps/deps.lock` abgesichert. Laut [NGINX-Advisories](https://nginx.org/en/security_advisories.html) behebt er unter anderem Sicherheitslücken in HTTP/2, HTTP/3, Resolver und PROXY Protocol v2.
+
+Der gepinnte OpenResty-Commit `1779c93a7eb5ab5b3c0fc45b9224107db9f3829e` veröffentlicht noch kein NGINX-1.31.9-Patchverzeichnis. Deshalb prüft der Build für exakt diesen Pin die bisherigen **OpenResty-1.31.8-Patches** mit dem bisherigen SHA256-Manifest gegen den realen NGINX-1.31.9-Quellstand. Fehlerhafte Patches müssen angepasst werden und stoppen den Build; sie werden nicht stillschweigend übersprungen. Ein Erfolg von `git apply --check` allein belegt keine semantische oder sicherheitstechnische Kompatibilität: vollständige Native-/OpenResty-Build- und Laufzeittests sind für die Freigabe weiterhin erforderlich.

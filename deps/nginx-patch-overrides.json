@@ -1,5 +1,5 @@
 {
-  "nginx_commit": "140aa942711868a8daeb95810bc9a81f272ada72",
+  "nginx_commit": "c2c44702c2fbc572e4cfb0a52331061d7fcaca16",
   "openresty_commit": "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e",
   "patches": {
     "nginx-1.31.8-balancer_pool_max_retry.patch": {
