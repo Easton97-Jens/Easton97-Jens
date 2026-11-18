@@ -96,11 +96,18 @@ def main():
             any(path != trusted_ci / name or path.is_symlink()
                 for path, name in trusted_names.items())):
         p.error("OpenSSL proof files must be regular files inside trusted CI_DIR")
+    # Only use paths derived from CI_DIR after validating every CLI selector.
+    config = root / ".deps/build-flags.conf"
+    lock = root / ".deps/deps.lock"
+    options = trusted_ci / "openssl-configure-options.txt"
+    version = trusted_ci / "openssl-version.txt"
+    tests_log = trusted_ci / "openssl-tests.log"
+    output = trusted_ci / "openssl-build-evidence.json"
     try:
-        write_record(a.config, a.lock, a.options, a.version, a.tests_log, a.output)
+        write_record(config, lock, options, version, tests_log, output)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
-    print(f"OpenSSL Configure/make-test evidence: {a.output}")
+    print(f"OpenSSL Configure/make-test evidence: {output}")
 
 
 if __name__ == "__main__":

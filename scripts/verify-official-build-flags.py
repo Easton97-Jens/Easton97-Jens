@@ -117,14 +117,16 @@ def main():
     if (args.config.resolve() != root / ".deps/build-flags.conf" or
             args.lock.resolve() != root / ".deps/deps.lock"):
         fail("Only checked-in flags and pinned dependency lock are allowed")
-    groups = read_groups(args.config)
-    deps = pinned_dependencies(args.lock)
+    groups = read_groups(root / ".deps/build-flags.conf")
+    deps = pinned_dependencies(root / ".deps/deps.lock")
     if "nginx" not in deps:
         fail("nginx pin missing")
     origin, sha = deps["nginx"]
-    checkout = args.nginx_source
     workdir = os.environ.get("WORKDIR")
-    if (not workdir or checkout != Path(workdir) / "nginx" or
+    if not workdir:
+        fail("Trusted WORKDIR is required")
+    checkout = Path(workdir) / "nginx"
+    if (args.nginx_source != checkout or
             not checkout.is_absolute() or checkout.is_symlink() or
             checkout.resolve() != checkout or
             not (checkout / ".git").is_dir()):
@@ -140,7 +142,7 @@ def main():
     if options_file.is_symlink() or not options_file.is_file():
         fail("Pinned auto/options is not a regular file")
     valid = official_flags(options_file.read_text())
-    n, m = verify_config(groups, valid, deps, args.nginx_source)
+    n, m = verify_config(groups, valid, deps, checkout)
     print("Quelle\tCommit\tCore/Pfade\tGewählte Module")
     print(f"{origin}\t{sha}\t{n}\t{m}")
 

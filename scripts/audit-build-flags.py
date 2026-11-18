@@ -530,15 +530,52 @@ def main():
             require(safe_output, "Standalone audit output is outside an allowed build directory")
         require(args.nginx_binary_evidence is None or args.nginx_binary is not None,
                 "NGINX ELF evidence requires an independent --nginx-binary")
-        data = build_report(args.config, args.lock, args.nginx_source,
-                            args.openssl_source, args.nginx_status,
-                            args.probe_compiler, args.cc, args.cxx,
-                            args.toolchain_evidence, args.openssl_evidence,
-                            args.nginx_binary_evidence, args.nginx_binary)
-        tsv = write_outputs(data, args.output)
+        # Use independently constructed, trusted build paths for every I/O sink.
+        config = root / ".deps/build-flags.conf"
+        lock = root / ".deps/deps.lock"
+        checkout = None
+        openssl_checkout = None
+        status = None
+        binary_evidence = None
+        openssl_evidence = None
+        toolchain_evidence = None
+        nginx_binary = None
+        output = root / ".build/flag-audit.json"
+        if args.nginx_source is not None:
+            trusted_workdir = Path(os.environ["WORKDIR"])
+            trusted_ci = Path(os.environ["CI_DIR"])
+            checkout = trusted_workdir / "nginx"
+            openssl_checkout = trusted_workdir / "deps-src/openssl"
+            output = trusted_ci / "build-flags-audit.json"
+            if args.openssl_source != openssl_checkout:
+                raise ValueError("OpenSSL source path is not the trusted checkout")
+            if args.nginx_status is not None:
+                status = trusted_ci / "nginx-feature-status.tsv"
+            if args.nginx_binary_evidence is not None:
+                binary_evidence = trusted_ci / "nginx-binary-evidence.json"
+                nginx_binary = Path(os.environ["PREFIX"]) / "sbin/nginx"
+                require(args.nginx_binary == nginx_binary,
+                        "NGINX binary must match trusted installed prefix")
+            if args.openssl_evidence is not None:
+                openssl_evidence = trusted_ci / "openssl-build-evidence.json"
+            if args.toolchain_evidence is not None:
+                toolchain_evidence = trusted_workdir.parent / "toolchain-sources"
+                require(args.toolchain_evidence.resolve() == toolchain_evidence.resolve(),
+                        "Untrusted toolchain build-evidence directory")
+        elif args.output != output:
+            raise ValueError("Standalone audit requires the default .build output")
+        allowed_cc = os.environ.get("CC", "clang")
+        allowed_cxx = os.environ.get("CXX", "clang++")
+        require(args.cc == allowed_cc and args.cxx == allowed_cxx,
+                "Compiler options must match the configured build environment")
+        data = build_report(config, lock, checkout, openssl_checkout,
+                            status, args.probe_compiler, allowed_cc, allowed_cxx,
+                            toolchain_evidence, openssl_evidence,
+                            binary_evidence, nginx_binary)
+        tsv = write_outputs(data, output)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))
-    print("Flag audit: " + str(args.output))
+    print("Flag audit: " + str(output))
     print("TSV: " + str(tsv))
     print("Selected: " + str(data["summary"]["selected_options"]))
     print("Build proofs: " + str(data["summary"]["with_successful_evidence"]))

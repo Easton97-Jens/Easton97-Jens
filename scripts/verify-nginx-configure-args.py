@@ -155,9 +155,20 @@ def main():
             p.error("Expected arguments and ELF evidence must be in the trusted CI_DIR")
         if a.expected_args.is_symlink() or a.evidence_output.is_symlink():
             p.error("Refusing symlinked NGINX verification artifacts")
-    args = verify(a.config, a.nginx, a.expected_args)
+    # The arguments are only validated selectors. Reconstruct all inputs from
+    # the trusted installation and CI directory, not from supplied path strings.
+    config = root / ".deps/build-flags.conf"
+    binary = Path(os.environ.get("PREFIX", "/opt/nginx")) / "sbin/nginx"
+    if a.nginx != binary:
+        p.error("--nginx must match the installed NGINX at PREFIX/sbin/nginx")
+    expected = None
+    output = None
     if a.evidence_output is not None:
-        write_evidence(a.evidence_output, a.config, a.nginx, a.lock, args)
+        expected = Path(os.environ["CI_DIR"]) / "nginx-configure-options.txt"
+        output = Path(os.environ["CI_DIR"]) / "nginx-binary-evidence.json"
+    arguments = verify(config, binary, expected)
+    if output is not None:
+        write_evidence(output, config, binary, root / ".deps/deps.lock", arguments)
 
 
 if __name__ == "__main__":
