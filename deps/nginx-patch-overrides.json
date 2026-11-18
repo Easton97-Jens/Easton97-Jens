@@ -62,6 +62,12 @@
       "replacement_sha256": "146302c435ddab666dafc3571432e3432cf6496c465dffca16b1c27e309e53ed",
       "reason": "Include the existing QUIC/BPF listener exclusion in loop context; preserve the unused-file-descriptor guard before that block."
     },
+    "nginx-1.31.8-server_header.patch": {
+      "upstream_sha256": "199c3a5f0895bfd15c311434c29f9126aa8492029f4bc8ac723e2a0325b0bda2",
+      "replacement": "patches/nginx/1.31.9/nginx-1.31.8-server_header.patch",
+      "replacement_sha256": "992856230da187fbdd7cb679d70534e59fc03c54c670d357557086b8b548c1f5",
+      "reason": "Adjust only the NGINX version macro context from 1.31.8 to 1.31.9; preserve all four OpenResty server-header/HTTP2/HTTP3 branding changes."
+    },
     "nginx-1.31.8-socket_cloexec.patch": {
       "upstream_sha256": "6cf0d2406d1c58613da276ea6db9442c271f11d6acb0cc778df2430c8b58d8d3",
       "replacement": "patches/nginx/1.31.8/nginx-1.31.8-socket_cloexec.patch",

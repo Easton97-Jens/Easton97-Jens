@@ -28,5 +28,15 @@ class NginxReleaseUpgradeTests(unittest.TestCase):
         self.assertIn('"$key" == "CVE-2026-9256"', build)
 
 
+    def test_server_header_override_retains_original_branding_patch(self):
+        import json
+        override = json.loads((ROOT / "deps/nginx-patch-overrides.json").read_text())
+        entry = override["patches"]["nginx-1.31.8-server_header.patch"]
+        content = (ROOT / entry["replacement"]).read_bytes()
+        self.assertEqual(hashlib.sha256(content).hexdigest(), entry["replacement_sha256"])
+        self.assertIn(b'#define nginx_version      1031009', content)
+        self.assertIn(b'#define NGINX_VERSION      "1.31.9"', content)
+        self.assertIn(b'"Server: openresty"', content)
+
 if __name__ == "__main__":
     unittest.main()
