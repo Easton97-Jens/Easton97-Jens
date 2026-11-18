@@ -18,6 +18,22 @@ LOCK = ROOT / ".deps/deps.lock"
 
 
 class BuildAuditTests(unittest.TestCase):
+    def test_offline_cli_accepts_only_runner_temp_audit_filename(self):
+        import os
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            allowed = Path(tmp) / "build-flags-audit.json"
+            env = dict(os.environ, RUNNER_TEMP=tmp)
+            result = subprocess.run(
+                ["python3", str(SCRIPT), "--output", str(allowed)],
+                capture_output=True, text=True, env=env, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(allowed.is_file())
+            rejected = subprocess.run(
+                ["python3", str(SCRIPT), "--output", str(Path(tmp) / "untrusted.json")],
+                capture_output=True, text=True, env=env, check=False)
+            self.assertNotEqual(rejected.returncode, 0)
+
     def test_every_active_and_disabled_flag_has_a_reference(self):
         report = audit.build_report(CONF, LOCK)
         groups, scalars = audit.groups_and_scalars(CONF)

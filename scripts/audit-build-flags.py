@@ -567,8 +567,13 @@ def main():
                 toolchain_evidence = trusted_workdir.parent / "toolchain-sources"
                 require(args.toolchain_evidence.resolve() == toolchain_evidence.resolve(),
                         "Untrusted toolchain build-evidence directory")
-        elif args.output != output:
-            raise ValueError("Standalone audit requires the default .build output")
+        else:
+            runner_temp = os.environ.get("RUNNER_TEMP")
+            if runner_temp and args.output == Path(runner_temp) / "build-flags-audit.json":
+                # GitHub Actions runs the standalone report in its ephemeral temp root.
+                output = Path(runner_temp) / "build-flags-audit.json"
+            elif args.output != output:
+                raise ValueError("Standalone audit output must be .build or RUNNER_TEMP")
         allowed_cc = os.environ.get("CC", "clang")
         allowed_cxx = os.environ.get("CXX", "clang++")
         require(args.cc == allowed_cc and args.cxx == allowed_cxx,
