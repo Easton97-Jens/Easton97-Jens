@@ -227,172 +227,227 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
             "full_tests": data.get("full_test", "not_run")}
 
 
+def _module_reference(option, enabled, pins, has_nginx, nginx_source):
+    prefix = "--add-module=objs/lib/"
+    require(option.startswith(prefix), f"Bad external module: {option}")
+    suffix = option[len(prefix):]
+    name = "njs" if suffix == "njs/nginx" else suffix
+    require(name in pins, f"Missing pinned module source: {name}")
+    url, revision = pins[name]
+    src = f"{url.removesuffix('.git')}/tree/{revision}"
+    status = "revision_pinned_not_compatibility_proof"
+    if has_nginx and enabled:
+        relative = "njs" if suffix == "njs/nginx" else suffix
+        source_checked(nginx_source / "objs/lib" / relative, pins[name])
+        status = "module_checkout_revision_verified"
+    return src, src, "pinned_third_party_not_official_nginx", status
+
+
+def _compiler_reference(option, group):
+    if option.startswith("-D_FORTIFY_SOURCE"):
+        return ("https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html",
+                "https://clang.llvm.org/docs/ClangCommandLineReference.html",
+                "official_glibc_and_compiler_docs", "documentation_reference")
+    if group == "BUILD_LD_OPT":
+        return ("https://sourceware.org/binutils/docs/ld/Options.html",
+                "https://lld.llvm.org/",
+                "official_compiler_and_linker_docs", "documentation_reference")
+    return ("https://clang.llvm.org/docs/ClangCommandLineReference.html",
+            "https://gcc.gnu.org/onlinedocs/gcc/Option-Summary.html",
+            "official_compiler_docs", "documentation_reference")
+
+
+def _option_reference(group, option, enabled, context):
+    nginx_pin = context["nginx_pin"]
+    openssl_pin = context["openssl_pin"]
+    if group in NGINX_GROUPS:
+        key = option.split("=", 1)[0]
+        valid = context["available"]
+        if valid is not None:
+            require(key in valid, f"Not in pinned NGINX auto/options: {key}")
+        return (f"{nginx_pin[0].removesuffix('.git')}/blob/{nginx_pin[1]}/auto/options",
+                "https://nginx.org/en/docs/configure.html",
+                "official_nginx",
+                "syntax_verified" if valid is not None else "source_referenced")
+    if group == "NGINX_MODULE_OPTIONS":
+        return _module_reference(option, enabled, context["pins"],
+                                 context["has_nginx"], context["nginx_source"])
+    if group in OPENSSL_GROUPS:
+        base = f"{openssl_pin[0].removesuffix('.git')}/blob/{openssl_pin[1]}"
+        return (base + "/Configure", base + "/INSTALL.md", "official_openssl",
+                "source_revision_verified" if context["has_openssl"]
+                else "source_referenced")
+    if group in COMPILER_GROUPS:
+        return _compiler_reference(option, group)
+    if group == "NGINX_FEATURE_SWITCHES":
+        return ("https://github.com/Easton97-Jens/Easton97-Jens/blob/codex/native-nginx-fips-otel-20261116/scripts/build-nginx.sh",
+                "https://nginx.org/en/docs/configure.html",
+                "project_local_switch_not_nginx_official_flag", "project_implementation")
+    raise ValueError(f"Unmapped option group: {group}")
+
+
+def _nginx_option_evidence(group, option, key, context):
+    evidence = context["nginx_evidence"].get((group, option))
+    if evidence is None:
+        return None, "not_verified_by_build"
+    require(evidence[0], "Evidence configuration does not match")
+    if not evidence[1]:
+        return None, "not_verified_by_build"
+    elf = context["nginx_binary_proof"]
+    if elf is None:
+        return None, "nginx_v_report_without_elf_evidence"
+    recorded_argv = elf["configure_argv"]
+    if group == "NGINX_PATH_OPTIONS":
+        observed = any(arg.split("=", 1)[0] == key for arg in recorded_argv)
+    else:
+        observed = option in recorded_argv
+    require(observed,
+            f"NGINX status row cannot invent an absent ELF argument: {option}")
+    proof = {
+        "type": "verified_nginx_ELF_and_V", "result": "passed",
+        "path": str(context["nginx_binary_evidence"]),
+        "binary_sha256": elf["binary_sha256"],
+        "scope": "actual ELF and configure argv, not runtime module smoke test",
+    }
+    if os.environ.get("GITHUB_RUN_ID") and os.environ.get("GITHUB_REPOSITORY"):
+        proof["ci_url"] = (
+            "https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
+            "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
+    return proof, "selected_present_in_verified_nginx_elf"
+
+
+def _option_proof(group, option, enabled, key, context):
+    if not enabled:
+        return None, "not_requested"
+    if key in BLOCKED or key.startswith("--without-mail_"):
+        return None, "blocked_by_hardening_policy"
+    if group in NGINX_GROUPS or group == "NGINX_MODULE_OPTIONS":
+        return _nginx_option_evidence(group, option, key, context)
+    openssl = context["openssl_proof"]
+    if group == "OPENSSL_NGINX_OPTIONS" and openssl is not None:
+        if option in openssl.get("configure_options", []):
+            return ({
+                "type": "openssl_Configure_and_make_test",
+                "result": "passed",
+                "path": str(context["openssl_evidence"]),
+                "scope": "compiled plus tests; not FIPS validation",
+            }, "openssl_compiled_and_make_test_passed")
+    if group in COMPILER_GROUPS and context["compiler_probe"]:
+        ok, message = probe_flag(option, context["cc"], context["cxx"],
+                                 group == "BUILD_LD_OPT")
+        return ({
+            "type": "C_and_CXX_compile", "result": "passed" if ok else "failed",
+            "message": message,
+        }, "compiler_probe_passed" if ok else "compiler_probe_failed")
+    return None, "not_verified_by_build"
+
+
+def _selected_option_row(group, option, enabled, note, context):
+    key = option.split("=", 1)[0]
+    src, docs, category, status = _option_reference(group, option, enabled, context)
+    policy = policy_status(option)
+    if enabled and policy == "blocked":
+        raise ValueError(f"Blocked option selected: {option}")
+    proof, compatibility = _option_proof(group, option, enabled, key, context)
+    return {
+        "group": group, "flag": option, "selected": enabled,
+        "description": note, "source_type": category,
+        "source_url": src, "official_documentation": docs,
+        "source_validation": status, "compatibility": compatibility,
+        "policy_status": policy,
+        "requirements": REQUIREMENTS.get(option, REQUIREMENTS.get(key, [])),
+        "successful_build_evidence": proof,
+    }
+
+
+def _toolchain_rows(scalars, toolchain_evidence, config_digest):
+    rows = []
+    for component, (url, docs) in TOOLCHAINS.items():
+        mode = scalars[f"{component}_MODE"]
+        sha = scalars[f"{component}_SOURCE_COMMIT"]
+        if mode == "system":
+            compatibility = "not_requested"
+        elif mode == "source":
+            compatibility = "requires_source_build"
+        else:
+            compatibility = "requires_custom_binary"
+        proof = None
+        if mode == "source":
+            proof = toolchain_proof(component, sha, toolchain_evidence, config_digest)
+        rows.append({
+            "component": component.lower(), "mode": mode,
+            "source_url": url, "documentation": docs,
+            "pinned_source_commit": sha, "compatibility": compatibility,
+            "successful_build_evidence": proof,
+        })
+    return rows
+
+
+def _nginx_flag_source(nginx_source, nginx_pin):
+    if not source_checked(nginx_source, nginx_pin):
+        return None
+    options = (nginx_source / "auto/options").read_text(encoding="utf-8")
+    return set(re.findall(r"(?m)^\\s*(--[-a-z0-9_]+)(?:=[^)]*)?\\)", options))
+
+
+def _recorded_openssl_proof(openssl_evidence, openssl_pin, config_digest):
+    if openssl_evidence is None:
+        return None
+    require(openssl_evidence.is_file(), "Missing OpenSSL build evidence")
+    proof = json.loads(openssl_evidence.read_text())
+    require(proof.get("source_commit") == openssl_pin[1],
+            "OpenSSL evidence revision does not match pinned source")
+    require(proof.get("config_sha256") == config_digest,
+            "OpenSSL evidence does not match current flag configuration")
+    require(proof.get("result") == "passed" and proof.get("make_test") == "passed",
+            "OpenSSL Configure/make-test evidence incomplete")
+    return proof
+
+
 def build_report(config, lock, nginx_source=None, openssl_source=None,
                  nginx_status=None, compiler_probe=False, cc="clang",
                  cxx="clang++", toolchain_evidence=None, openssl_evidence=None,
                  nginx_binary_evidence=None, nginx_binary=None):
     groups, scalars = groups_and_scalars(config)
-    required_groups = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
-                       {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
-    require(required_groups.issubset(groups), "Missing option groups")
-    require(all(f"{component}_MODE" in scalars and
-                f"{component}_SOURCE_COMMIT" in scalars for component in TOOLCHAINS),
-            "Missing Go/Python source configuration")
+    required = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
+                {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
+    require(required.issubset(groups), "Missing option groups")
+    require(all(f"{name}_MODE" in scalars and f"{name}_SOURCE_COMMIT" in scalars
+                for name in TOOLCHAINS), "Missing Go/Python source configuration")
     pins = read_pins(lock)
     nginx_pin, openssl_pin = pins["nginx"], pins["openssl"]
-    has_nginx = source_checked(nginx_source, nginx_pin)
+    available = _nginx_flag_source(nginx_source, nginx_pin)
     has_openssl = source_checked(openssl_source, openssl_pin)
-    available = None
-    if has_nginx:
-        text = (nginx_source / "auto/options").read_text(encoding="utf-8")
-        available = set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", text))
     nginx_evidence = read_nginx_evidence(nginx_status)
     nginx_binary_proof = read_nginx_binary_evidence(
         nginx_binary_evidence, config, nginx_pin, nginx_binary)
     require(nginx_binary_proof is None or nginx_status is not None,
             "NGINX ELF evidence requires matching option-status TSV")
     config_digest = hashlib.sha256(config.read_bytes()).hexdigest()
-    openssl_proof = None
-    if openssl_evidence is not None:
-        require(openssl_evidence.is_file(), "Missing OpenSSL build evidence")
-        openssl_proof = json.loads(openssl_evidence.read_text())
-        require(openssl_proof.get("source_commit") == openssl_pin[1],
-                "OpenSSL evidence revision does not match pinned source")
-        require(openssl_proof.get("config_sha256") == config_digest,
-                "OpenSSL evidence does not match current flag configuration")
-        require(openssl_proof.get("result") == "passed" and
-                openssl_proof.get("make_test") == "passed",
-                "OpenSSL Configure/make-test evidence incomplete")
-    options = []
-    for group, items in groups.items():
-        for enabled, option, note in items:
-            key = option.split("=", 1)[0]
-            if group in NGINX_GROUPS:
-                src = f"{nginx_pin[0].removesuffix('.git')}/blob/{nginx_pin[1]}/auto/options"
-                docs = "https://nginx.org/en/docs/configure.html"
-                category = "official_nginx"
-                status = "syntax_verified" if available is not None else "source_referenced"
-                if available is not None:
-                    require(key in available, f"Not in pinned NGINX auto/options: {key}")
-            elif group == "NGINX_MODULE_OPTIONS":
-                prefix = "--add-module=objs/lib/"
-                require(option.startswith(prefix), f"Bad external module: {option}")
-                name = option[len(prefix):]
-                name = "njs" if name == "njs/nginx" else name
-                require(name in pins, f"Missing pinned module source: {name}")
-                url, revision = pins[name]
-                src = f"{url.removesuffix('.git')}/tree/{revision}"
-                docs = src
-                category = "pinned_third_party_not_official_nginx"
-                status = "revision_pinned_not_compatibility_proof"
-                if has_nginx and enabled:
-                    suffix = option[len(prefix):]
-                    local_path = nginx_source / "objs/lib" / (
-                        "njs" if suffix == "njs/nginx" else suffix)
-                    source_checked(local_path, pins[name])
-                    status = "module_checkout_revision_verified"
-            elif group in OPENSSL_GROUPS:
-                src = f"{openssl_pin[0].removesuffix('.git')}/blob/{openssl_pin[1]}/Configure"
-                docs = f"{openssl_pin[0].removesuffix('.git')}/blob/{openssl_pin[1]}/INSTALL.md"
-                category = "official_openssl"
-                status = "source_revision_verified" if has_openssl else "source_referenced"
-            elif group in COMPILER_GROUPS:
-                if option.startswith("-D_FORTIFY_SOURCE"):
-                    src = "https://sourceware.org/glibc/manual/latest/html_node/Source-Fortification.html"
-                    docs = "https://clang.llvm.org/docs/ClangCommandLineReference.html"
-                    category = "official_glibc_and_compiler_docs"
-                elif group == "BUILD_LD_OPT":
-                    src = "https://sourceware.org/binutils/docs/ld/Options.html"
-                    docs = "https://lld.llvm.org/"
-                    category = "official_compiler_and_linker_docs"
-                else:
-                    src = "https://clang.llvm.org/docs/ClangCommandLineReference.html"
-                    docs = "https://gcc.gnu.org/onlinedocs/gcc/Option-Summary.html"
-                    category = "official_compiler_docs"
-                status = "documentation_reference"
-            elif group == "NGINX_FEATURE_SWITCHES":
-                src = "https://github.com/Easton97-Jens/Easton97-Jens/blob/codex/native-nginx-fips-otel-20261116/scripts/build-nginx.sh"
-                docs = "https://nginx.org/en/docs/configure.html"
-                category = "project_local_switch_not_nginx_official_flag"
-                status = "project_implementation"
-            else:
-                raise ValueError(f"Unmapped option group: {group}")
-
-            policy = policy_status(option)
-            if enabled and policy == "blocked":
-                raise ValueError(f"Blocked option selected: {option}")
-            proof = None
-            compatibility = "not_verified_by_build"
-            if not enabled:
-                compatibility = "not_requested"
-            elif (key in BLOCKED or key.startswith("--without-mail_")):
-                compatibility = "blocked_by_hardening_policy"
-            elif group in NGINX_GROUPS or group == "NGINX_MODULE_OPTIONS":
-                evidence = nginx_evidence.get((group, option))
-                if evidence is not None:
-                    require(evidence[0] == enabled, "Evidence configuration does not match")
-                    if evidence[1] and nginx_binary_proof is None:
-                        compatibility = "nginx_v_report_without_elf_evidence"
-                    elif evidence[1] and nginx_binary_proof is not None:
-                        recorded_argv = nginx_binary_proof["configure_argv"]
-                        observed = (option in recorded_argv
-                                    if group != "NGINX_PATH_OPTIONS" else
-                                    any(arg.split("=", 1)[0] == key
-                                        for arg in recorded_argv))
-                        require(observed,
-                                f"NGINX status row cannot invent an absent ELF argument: {option}")
-                        proof = {"type": "verified_nginx_ELF_and_V", "result": "passed",
-                                 "path": str(nginx_binary_evidence),
-                                 "binary_sha256": nginx_binary_proof["binary_sha256"],
-                                 "scope": "actual ELF and configure argv, not runtime module smoke test"}
-                        if os.environ.get("GITHUB_RUN_ID") and os.environ.get("GITHUB_REPOSITORY"):
-                            proof["ci_url"] = (
-                                "https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
-                                "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
-                        compatibility = "selected_present_in_verified_nginx_elf"
-            elif group == "OPENSSL_NGINX_OPTIONS" and openssl_proof is not None:
-                if option in openssl_proof.get("configure_options", []):
-                    proof = {"type": "openssl_Configure_and_make_test",
-                             "result": "passed", "path": str(openssl_evidence),
-                             "scope": "compiled plus tests; not FIPS validation"}
-                    compatibility = "openssl_compiled_and_make_test_passed"
-            elif group in COMPILER_GROUPS and compiler_probe:
-                ok, message = probe_flag(option, cc, cxx, group == "BUILD_LD_OPT")
-                compatibility = "compiler_probe_passed" if ok else "compiler_probe_failed"
-                proof = {"type": "C_and_CXX_compile", "result": "passed" if ok else "failed",
-                         "message": message}
-            options.append({
-                "group": group, "flag": option, "selected": enabled,
-                "description": note, "source_type": category,
-                "source_url": src, "official_documentation": docs,
-                "source_validation": status, "compatibility": compatibility,
-                "policy_status": policy,
-                "requirements": REQUIREMENTS.get(option,
-                              REQUIREMENTS.get(key, [])),
-                "successful_build_evidence": proof
-            })
-
-    toolchains = []
-    for component, (url, docs) in TOOLCHAINS.items():
-        mode = scalars[f"{component}_MODE"]
-        sha = scalars[f"{component}_SOURCE_COMMIT"]
-        toolchains.append({
-            "component": component.lower(), "mode": mode,
-            "source_url": url, "documentation": docs,
-            "pinned_source_commit": sha,
-            "compatibility": "not_requested" if mode == "system"
-                             else "requires_source_build" if mode == "source"
-                             else "requires_custom_binary",
-            "successful_build_evidence": (
-                toolchain_proof(component, sha, toolchain_evidence, config_digest)
-                if mode == "source" else None)
-        })
+    openssl_proof = _recorded_openssl_proof(
+        openssl_evidence, openssl_pin, config_digest)
+    context = {
+        "nginx_pin": nginx_pin, "openssl_pin": openssl_pin,
+        "pins": pins, "nginx_source": nginx_source,
+        "has_nginx": available is not None, "has_openssl": has_openssl,
+        "available": available, "nginx_evidence": nginx_evidence,
+        "nginx_binary_proof": nginx_binary_proof,
+        "nginx_binary_evidence": nginx_binary_evidence,
+        "openssl_proof": openssl_proof, "openssl_evidence": openssl_evidence,
+        "compiler_probe": compiler_probe, "cc": cc, "cxx": cxx,
+    }
+    options = [
+        _selected_option_row(group, option, enabled, note, context)
+        for group, entries in groups.items()
+        for enabled, option, note in entries
+    ]
+    toolchains = _toolchain_rows(scalars, toolchain_evidence, config_digest)
     summary = Counter(row["compatibility"] for row in options)
     summary["total_options"] = len(options)
-    summary["selected_options"] = sum(x["selected"] for x in options)
+    summary["selected_options"] = sum(row["selected"] for row in options)
     summary["with_successful_evidence"] = sum(
-        x["successful_build_evidence"] is not None and
-        x["successful_build_evidence"]["result"] == "passed" for x in options)
+        row["successful_build_evidence"] is not None and
+        row["successful_build_evidence"]["result"] == "passed" for row in options)
     return {
         "format_version": 1, "generated_utc": datetime.now(timezone.utc).isoformat(),
         "configuration": str(config), "config_sha256": config_digest,
@@ -402,9 +457,8 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
             "A source link or accepted flag is NOT proof of successful compilation. "
             "A disabled option has no build evidence. Compiler probes prove flags "
             "are accepted, not runtime or security validation."),
-        "summary": dict(summary), "options": options, "toolchains": toolchains
+        "summary": dict(summary), "options": options, "toolchains": toolchains,
     }
-
 
 def write_outputs(report, output):
     # Refuse redirection of audit files through existing symlinks.
