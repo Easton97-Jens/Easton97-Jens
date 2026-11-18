@@ -201,11 +201,15 @@ def probe_flag(flag, compiler, cpp, linker):
 def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
     if evidence_dir is None:
         return None
-    candidates = [evidence_dir / f"{component.lower()}-build-evidence.json"]
-    candidates.extend(sorted(evidence_dir.glob(
-        f"{component.lower()}-{scalar}-*/build-evidence.json")))
+    require(re.fullmatch(r"[0-9a-fA-F]{40}", scalar) is not None,
+            "Toolchain proof needs a full pinned source SHA")
+    candidates = sorted(evidence_dir.glob(
+        f"{component.lower()}-{scalar}-*/build-evidence.json"))
     found = [path for path in candidates if path.is_file()]
     if not found:
+        stale = list(evidence_dir.glob(
+            f"{component.lower()}-*/build-evidence.json"))
+        require(not stale, "No build evidence matches the selected pinned source")
         return None
     require(len(found) == 1, "Ambiguous toolchain evidence revisions")
     path = found[0]
@@ -217,7 +221,19 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
     if config_sha256 is not None:
         require(data.get("config_sha256") == config_sha256,
                 "Toolchain proof belongs to a different flag configuration")
-    binary = Path(data.get("binary_path", ""))
+    # Derive the path from the trusted source-build layout, never from JSON.
+    if component == "GO":
+        binary = path.parent / "source/bin/go"
+    elif component == "PYTHON":
+        version = data.get("python_version")
+        require(isinstance(version, str) and
+                re.fullmatch(r"3\.[0-9]+", version) is not None,
+                "Invalid pinned Python interpreter version")
+        binary = path.parent / "install/bin" / f"python{version}"
+    else:
+        raise ValueError("Unsupported toolchain proof component")
+    require(data.get("binary_path") == str(binary),
+            "Toolchain evidence path differs from the trusted build layout")
     require(binary.is_file() and not binary.is_symlink(),
             "Built toolchain binary missing or is a symlink")
     require(binary.resolve().is_relative_to(path.resolve().parent),
