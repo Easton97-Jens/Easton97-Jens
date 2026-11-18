@@ -462,8 +462,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
 
 def write_outputs(report, output):
     # Refuse redirection of audit files through existing symlinks.
-    require(not output.is_symlink() and not output.with_suffix(".tsv").is_symlink(),
-            "Refusing to write a symlinked audit report")
+    require(output.is_absolute() and output.resolve() == output and
+            not output.is_symlink() and not output.with_suffix(".tsv").is_symlink(),
+            "Refusing an unsafe or symlinked audit report")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                       encoding="utf-8")
@@ -501,12 +502,26 @@ def main():
                 args.lock.resolve() == root / ".deps/deps.lock",
                 "Only checked-in build flags and dependency pins are accepted")
         if args.nginx_source is not None:
-            require(args.nginx_source.name == "nginx" and
+            workdir = os.environ.get("WORKDIR")
+            ci_dir = os.environ.get("CI_DIR")
+            require(workdir is not None and ci_dir is not None,
+                    "Build audit requires trusted WORKDIR and CI_DIR")
+            require(args.nginx_source == Path(workdir) / "nginx" and
                     args.nginx_source.is_absolute() and
                     args.nginx_source.resolve() == args.nginx_source,
                     "Unsafe NGINX source checkout")
-            require(args.output.parent == args.nginx_source.parent / "ci",
-                    "Audit output must be inside the selected NGINX build CI directory")
+            require(args.output == Path(ci_dir) / "build-flags-audit.json",
+                    "Audit output must match the trusted build CI directory")
+            expected_inputs = (
+                (args.openssl_evidence, "openssl-build-evidence.json"),
+                (args.nginx_status, "nginx-feature-status.tsv"),
+                (args.nginx_binary_evidence, "nginx-binary-evidence.json"),
+            )
+            for input_path, filename in expected_inputs:
+                if input_path is not None:
+                    require(input_path == Path(ci_dir) / filename and
+                            not input_path.is_symlink(),
+                            f"Unsafe or unexpected audit evidence path: {filename}")
         else:
             safe_output = args.output.is_relative_to(root / ".build")
             runner_temp = os.environ.get("RUNNER_TEMP")

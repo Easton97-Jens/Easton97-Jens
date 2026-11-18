@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check configured NGINX switches against the exact official pinned source."""
 import argparse
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -122,7 +123,9 @@ def main():
         fail("nginx pin missing")
     origin, sha = deps["nginx"]
     checkout = args.nginx_source
-    if (not checkout.is_absolute() or checkout.is_symlink() or
+    workdir = os.environ.get("WORKDIR")
+    if (not workdir or checkout != Path(workdir) / "nginx" or
+            not checkout.is_absolute() or checkout.is_symlink() or
             checkout.resolve() != checkout or
             not (checkout / ".git").is_dir()):
         fail("Unsafe or absent pinned NGINX checkout")

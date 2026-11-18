@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import stat
 from pathlib import Path
 import shlex
 import subprocess
@@ -25,6 +26,16 @@ def actual_argv(binary):
             not binary.is_file() or binary.is_symlink() or
             binary.resolve() != binary or not os.access(binary, os.X_OK)):
         raise SystemExit("NGINX verification requires the trusted installed sbin/nginx")
+    # The binary and all its ancestors must be root-owned and non-writable
+    # by unprivileged users. A forged ELF inside /tmp/sbin is not trustworthy.
+    current = binary
+    while True:
+        info = current.stat()
+        if info.st_uid != 0 or stat.S_IMODE(info.st_mode) & 0o022:
+            raise SystemExit("NGINX verification refuses an untrusted installation path")
+        if current == current.parent:
+            break
+        current = current.parent
     with binary.open("rb") as stream:
         if stream.read(4) != b"\x7fELF":
             raise SystemExit("NGINX executable is not a regular ELF")
@@ -134,10 +145,16 @@ def main():
     if a.evidence_output is not None:
         if a.lock is None or a.expected_args is None:
             p.error("--evidence-output requires --lock and --expected-args")
-        if (a.expected_args.name != "nginx-configure-options.txt" or
-                a.evidence_output.name != "nginx-binary-evidence.json" or
-                a.evidence_output.parent != a.expected_args.parent):
-            p.error("Expected arguments and ELF evidence must share a trusted CI directory")
+        ci_dir = os.environ.get("CI_DIR")
+        if not ci_dir:
+            p.error("CI_DIR must come from the build orchestrator")
+        trusted_ci = Path(ci_dir)
+        if (not trusted_ci.is_absolute() or trusted_ci.resolve() != trusted_ci or
+                a.expected_args != trusted_ci / "nginx-configure-options.txt" or
+                a.evidence_output != trusted_ci / "nginx-binary-evidence.json"):
+            p.error("Expected arguments and ELF evidence must be in the trusted CI_DIR")
+        if a.expected_args.is_symlink() or a.evidence_output.is_symlink():
+            p.error("Refusing symlinked NGINX verification artifacts")
     args = verify(a.config, a.nginx, a.expected_args)
     if a.evidence_output is not None:
         write_evidence(a.evidence_output, a.config, a.nginx, a.lock, args)

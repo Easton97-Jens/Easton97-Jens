@@ -8,6 +8,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 
@@ -81,13 +82,20 @@ def main():
     if (a.config.resolve() != root / ".deps/build-flags.conf" or
             a.lock.resolve() != root / ".deps/deps.lock"):
         p.error("Only checked-in build flags and deps.lock may be used")
-    if (a.options.name != "openssl-configure-options.txt" or
-            a.version.name != "openssl-version.txt" or
-            a.tests_log.name != "openssl-tests.log" or
-            a.output.name != "openssl-build-evidence.json" or
-            len({a.options.parent, a.version.parent,
-                 a.tests_log.parent, a.output.parent}) != 1):
-        p.error("OpenSSL evidence must use fixed filenames in one CI directory")
+    ci_dir = os.environ.get("CI_DIR")
+    if not ci_dir:
+        p.error("CI_DIR must be set by the build orchestrator")
+    trusted_ci = Path(ci_dir)
+    trusted_names = {
+        a.options: "openssl-configure-options.txt",
+        a.version: "openssl-version.txt",
+        a.tests_log: "openssl-tests.log",
+        a.output: "openssl-build-evidence.json",
+    }
+    if (not trusted_ci.is_absolute() or trusted_ci.resolve() != trusted_ci or
+            any(path != trusted_ci / name or path.is_symlink()
+                for path, name in trusted_names.items())):
+        p.error("OpenSSL proof files must be regular files inside trusted CI_DIR")
     try:
         write_record(a.config, a.lock, a.options, a.version, a.tests_log, a.output)
     except (OSError, ValueError) as exc:
