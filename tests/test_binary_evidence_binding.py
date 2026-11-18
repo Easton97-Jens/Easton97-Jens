@@ -55,6 +55,14 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
             stderr="")
         return binary, proof, state, completed
 
+    def test_selected_option_presence_matches_path_keys(self):
+        self.assertTrue(verifier._option_present(
+            "NGINX_PATH_OPTIONS", "--prefix=/opt/nginx", set(),
+            ["--prefix=/srv/nginx"]))
+        self.assertFalse(verifier._option_present(
+            "NGINX_BASE_OPTIONS", "--with-stream", set(),
+            ["--with-stream_ssl_module"]))
+
     def test_valid_mocked_elf_evidence_binds_exact_sha_and_argv(self):
         with tempfile.TemporaryDirectory() as directory:
             binary, proof, state, completed = self.make_evidence(directory)

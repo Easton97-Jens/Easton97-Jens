@@ -34,6 +34,30 @@ class BuildAuditTests(unittest.TestCase):
                 capture_output=True, text=True, env=env, check=False)
             self.assertNotEqual(rejected.returncode, 0)
 
+    def test_audit_rejects_symlinked_report(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            target = directory / "target.json"
+            target.write_text("protected")
+            link = directory / "audit.json"
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                audit.write_outputs(audit.build_report(CONF, LOCK), link)
+            self.assertEqual(target.read_text(), "protected")
+
+    def test_audit_rejects_traversing_output(self):
+        import os
+        import subprocess
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            env = dict(os.environ, RUNNER_TEMP=str(parent))
+            outside = parent / "outside.json"
+            cmd = ["python3", str(SCRIPT), "--output",
+                   str(parent / ".." / "outside.json")]
+            outcome = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            self.assertNotEqual(outcome.returncode, 0)
+            self.assertFalse(outside.exists())
+
     def test_every_active_and_disabled_flag_has_a_reference(self):
         report = audit.build_report(CONF, LOCK)
         groups, scalars = audit.groups_and_scalars(CONF)

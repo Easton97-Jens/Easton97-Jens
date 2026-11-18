@@ -68,21 +68,22 @@ def _check_expected_args(arguments, expected_args):
             "refusing stale or incorrect build evidence")
 
 
+def _option_present(name, option, observed, arguments):
+    if name == "NGINX_PATH_OPTIONS":
+        key = option.split("=", 1)[0]
+        return any(arg.split("=", 1)[0] == key for arg in arguments)
+    return option in observed
+
+
 def _check_selected_args(groups, arguments):
     observed = set(arguments)
     mismatches = []
     print("Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption")
     for name in ("NGINX_BASE_OPTIONS", "NGINX_MODULE_OPTIONS", "NGINX_PATH_OPTIONS"):
         for enabled, option in groups[name]:
-            key = option.split("=", 1)[0]
-            if name == "NGINX_PATH_OPTIONS":
-                found = any(arg.split("=", 1)[0] == key for arg in arguments)
-            else:
-                found = option in observed
-            if enabled and not found:
-                mismatches.append(option)
-            if not enabled and found:
-                mismatches.append("disabled but present: " + option)
+            found = _option_present(name, option, observed, arguments)
+            if bool(enabled) != found:
+                mismatches.append(option if enabled else "disabled but present: " + option)
             print(f"{name}\t{enabled}\t{int(found)}\t{option}")
     if mismatches:
         raise SystemExit("nginx -V did not match selected options: " + ", ".join(mismatches))
@@ -129,6 +130,30 @@ def write_evidence(path, config, binary, lock, arguments):
                     encoding="utf-8")
 
 
+def _validate_evidence_arguments(args, parser):
+    if args.evidence_output is None:
+        return
+    if args.lock is None or args.expected_args is None:
+        parser.error("--evidence-output requires --lock and --expected-args")
+    ci_dir = os.environ.get("CI_DIR")
+    if not ci_dir:
+        parser.error("CI_DIR must come from the build orchestrator")
+    trusted_ci = Path(ci_dir)
+    if (not trusted_ci.is_absolute() or trusted_ci.resolve() != trusted_ci or
+            args.expected_args != trusted_ci / "nginx-configure-options.txt" or
+            args.evidence_output != trusted_ci / "nginx-binary-evidence.json" or
+            args.expected_args.is_symlink() or args.evidence_output.is_symlink()):
+        parser.error("Evidence must use regular files in the trusted CI_DIR")
+
+
+def _select_evidence_paths(args):
+    if args.evidence_output is None:
+        return None, None
+    ci = Path(os.environ["CI_DIR"])
+    return (ci / "nginx-configure-options.txt",
+            ci / "nginx-binary-evidence.json")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--nginx", type=Path, required=True)
@@ -142,30 +167,14 @@ def main():
         p.error("Only checked-in build-flags.conf is allowed")
     if a.lock is not None and a.lock.resolve() != root / ".deps/deps.lock":
         p.error("Only the pinned deps.lock is allowed")
-    if a.evidence_output is not None:
-        if a.lock is None or a.expected_args is None:
-            p.error("--evidence-output requires --lock and --expected-args")
-        ci_dir = os.environ.get("CI_DIR")
-        if not ci_dir:
-            p.error("CI_DIR must come from the build orchestrator")
-        trusted_ci = Path(ci_dir)
-        if (not trusted_ci.is_absolute() or trusted_ci.resolve() != trusted_ci or
-                a.expected_args != trusted_ci / "nginx-configure-options.txt" or
-                a.evidence_output != trusted_ci / "nginx-binary-evidence.json"):
-            p.error("Expected arguments and ELF evidence must be in the trusted CI_DIR")
-        if a.expected_args.is_symlink() or a.evidence_output.is_symlink():
-            p.error("Refusing symlinked NGINX verification artifacts")
+    _validate_evidence_arguments(a, p)
     # The arguments are only validated selectors. Reconstruct all inputs from
     # the trusted installation and CI directory, not from supplied path strings.
     config = root / ".deps/build-flags.conf"
     binary = Path(os.environ.get("PREFIX", "/opt/nginx")) / "sbin/nginx"
     if a.nginx != binary:
         p.error("--nginx must match the installed NGINX at PREFIX/sbin/nginx")
-    expected = None
-    output = None
-    if a.evidence_output is not None:
-        expected = Path(os.environ["CI_DIR"]) / "nginx-configure-options.txt"
-        output = Path(os.environ["CI_DIR"]) / "nginx-binary-evidence.json"
+    expected, output = _select_evidence_paths(a)
     arguments = verify(config, binary, expected)
     if output is not None:
         write_evidence(output, config, binary, root / ".deps/deps.lock", arguments)

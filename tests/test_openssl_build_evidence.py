@@ -46,6 +46,16 @@ class OpenSSLBuildEvidenceTests(unittest.TestCase):
             self.assertEqual(json.loads(args[5].read_text())["source_commit"],
                              record["source_commit"])
 
+    def test_rejects_symlinked_evidence_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = list(self.prepare(Path(tmp)))
+            target = Path(tmp) / "protected.json"
+            target.write_text("protected")
+            args[5].symlink_to(target)
+            with self.assertRaises(ValueError):
+                module.write_record(*args)
+            self.assertEqual(target.read_text(), "protected")
+
     def test_rejects_missing_selected_option(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = self.prepare(Path(tmp))

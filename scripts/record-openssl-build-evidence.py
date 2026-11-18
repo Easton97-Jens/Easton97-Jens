@@ -46,6 +46,29 @@ def _check_recorded_openssl_build(version_file, tests_log):
         raise ValueError("Missing OpenSSL make test log")
 
 
+def _write_evidence(output, record):
+    """Use no-follow file-descriptor operations for this fixed evidence filename."""
+    if (not output.is_absolute() or output.resolve() != output or
+            output.is_symlink()):
+        raise ValueError("OpenSSL evidence must use an absolute non-symlink path")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if output.parent.resolve() != output.parent:
+        raise ValueError("OpenSSL evidence directory must not be a symlink")
+    directory = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        name = output.name
+        if name != "openssl-build-evidence.json" and not re.fullmatch(
+                r"[A-Za-z0-9_-]+\.json", name):
+            raise ValueError("Unsafe OpenSSL evidence filename")
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,
+                     0o600, dir_fd=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(record, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    finally:
+        os.close(directory)
+
+
 def write_record(config, lock, options_file, version_file, tests_log, output):
     # Caller already ran Configure and make test with pipefail.
     pin = _openssl_pin(lock)
@@ -63,10 +86,7 @@ def write_record(config, lock, options_file, version_file, tests_log, output):
         "proof_scope": "Configured and compiled; make test succeeded, not CMVP certification",
         "recorded_at": datetime.now(timezone.utc).isoformat(),
     }
-    if output.is_symlink():
-        raise ValueError("OpenSSL evidence must not replace a symlink")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+    _write_evidence(output, record)
     return record
 
 def main():
