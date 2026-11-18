@@ -100,6 +100,28 @@ class BuildAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit.build_report(CONF, LOCK, nginx_status=status)
 
+    def test_reject_traversal_in_configured_module(self):
+        with self.assertRaisesRegex(ValueError, "Unsafe external module path"):
+            audit._module_reference(
+                "--add-module=objs/lib/../secrets", True,
+                {"../secrets": ("https://example.invalid/repo.git", "a" * 40)},
+                True, ROOT)
+
+    def test_reject_symlinked_toolchain_evidence(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            evidence_root = base / "evidence"
+            evidence_root.mkdir()
+            source = base / "outside.json"
+            source.write_text(json.dumps({"component": "go"}))
+            link = evidence_root / ("go-" + "a" * 40 + "-test")
+            link.mkdir()
+            (link / "build-evidence.json").symlink_to(source)
+            with self.assertRaisesRegex(ValueError, "Unsafe toolchain evidence"):
+                audit.toolchain_proof("GO", "a" * 40, evidence_root)
+
     def test_report_writes_json_and_tsv_with_source_urls(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "audit.json"

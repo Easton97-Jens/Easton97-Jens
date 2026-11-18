@@ -206,6 +206,11 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
     candidates = sorted(evidence_dir.glob(
         f"{component.lower()}-{scalar}-*/build-evidence.json"))
     found = [path for path in candidates if path.is_file()]
+    # A symlink inside the evidence tree must never redirect file reads
+    # outside the trusted toolchain-source build directory.
+    require(all(not path.is_symlink() and path.resolve().is_relative_to(
+        evidence_dir.resolve()) for path in found),
+        "Unsafe toolchain evidence path")
     if not found:
         stale = list(evidence_dir.glob(
             f"{component.lower()}-*/build-evidence.json"))
@@ -252,6 +257,11 @@ def _module_reference(option, enabled, pins, has_nginx, nginx_source):
     prefix = "--add-module=objs/lib/"
     require(option.startswith(prefix), f"Bad external module: {option}")
     suffix = option[len(prefix):]
+    # Configuration is treated as data even when checked into the repository.
+    # Never let module names become traversal components in checkout paths.
+    require(re.fullmatch(r"[A-Za-z0-9_.-]+(?:/nginx)?", suffix) is not None and
+            suffix not in {".", ".."} and not suffix.startswith(".."),
+            f"Unsafe external module path: {suffix}")
     name = "njs" if suffix == "njs/nginx" else suffix
     require(name in pins, f"Missing pinned module source: {name}")
     url, revision = pins[name]
@@ -407,7 +417,10 @@ def _toolchain_rows(scalars, toolchain_evidence, config_digest):
 def _nginx_flag_source(nginx_source, nginx_pin):
     if not source_checked(nginx_source, nginx_pin):
         return None
-    options = (nginx_source / "auto/options").read_text(encoding="utf-8")
+    options_file = nginx_source / "auto/options"
+    require(options_file.is_file() and not options_file.is_symlink(),
+            "Unsafe NGINX auto/options file")
+    options = options_file.read_text(encoding="utf-8")
     return set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", options))
 
 
