@@ -706,6 +706,15 @@ step_patches() {
       selected["$key"]=1
       path="$patch_dir/nginx-$patch_version-$key.patch"
       prepared="$(prepare_patch "$path")"
+      if [[ "$version" == "1.31.9" && "$patch_version" == "1.31.8" &&
+            "$key" == "CVE-2026-9256" ]]; then
+        # CVE-2026-9256 is fixed in official NGINX since 1.31.1.
+        # The obsolete OpenResty backport must not be applied to 1.31.9.
+        log "NGINX 1.31.9 already fixes CVE-2026-9256; skipping old backport"
+        printf 'included-in-official-1.31.9\t' >> "$CI_DIR/applied-patches.txt"
+        sha256sum "$path" >> "$CI_DIR/applied-patches.txt"
+        continue
+      fi
       if git -C "$WORKDIR/nginx" apply --recount --reverse --check "$prepared" >/dev/null 2>&1; then
         apply_required_patch "$path"
       else
