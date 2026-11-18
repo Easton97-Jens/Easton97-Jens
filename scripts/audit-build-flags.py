@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import re
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -106,11 +107,14 @@ def read_pins(path):
 def source_checked(directory, pin):
     if directory is None:
         return False
-    require((directory / ".git").exists(), f"No source checkout: {directory}")
-    sha = subprocess.check_output(["git", "-C", str(directory),
-                                   "rev-parse", "HEAD"], text=True).strip()
-    url = subprocess.check_output(["git", "-C", str(directory), "remote",
-                                   "get-url", "origin"], text=True).strip()
+    directory = Path(directory)
+    require(directory.is_absolute() and directory.resolve() == directory and
+            not directory.is_symlink() and (directory / ".git").is_dir(),
+            f"Unsafe or missing pinned source checkout: {directory}")
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"],
+                                  cwd=directory, text=True).strip()
+    url = subprocess.check_output(["git", "remote", "get-url", "origin"],
+                                  cwd=directory, text=True).strip()
     require((url, sha) == pin, f"Checkout origin/revision mismatch: {directory}")
     return True
 
@@ -130,7 +134,7 @@ def read_nginx_evidence(path):
     return rows
 
 
-def read_nginx_binary_evidence(path, config, pin):
+def read_nginx_binary_evidence(path, config, pin, expected_binary=None):
     """Validate a built ELF's digest and exact configure argv before granting proof."""
     if path is None:
         return None
@@ -142,22 +146,34 @@ def read_nginx_binary_evidence(path, config, pin):
             "NGINX evidence was built from a different pinned source")
     require(data.get("config_sha256") == hashlib.sha256(config.read_bytes()).hexdigest(),
             "NGINX evidence config hash mismatch")
-    binary = Path(data.get("binary_path", ""))
-    require(binary.is_file() and not binary.is_symlink(), "Missing NGINX ELF for evidence")
+    # The evidence file cannot designate an arbitrary program for execution.
+    require(expected_binary is not None,
+            "An independently selected NGINX binary is required")
+    binary = Path(expected_binary)
+    require(binary.is_absolute() and not binary.is_symlink() and
+            binary.resolve() == binary and binary.is_file(),
+            "Trusted NGINX ELF is missing or unsafe")
+    require(data.get("binary_path") == str(binary),
+            "NGINX evidence names a different executable than the trusted binary")
     with binary.open("rb") as stream:
         require(stream.read(4) == b"\x7fELF", "NGINX proof requires an ELF executable")
     require(hashlib.sha256(binary.read_bytes()).hexdigest() == data.get("binary_sha256"),
             "NGINX binary digest changed since evidence capture")
     actual = subprocess.run([str(binary), "-V"], check=True, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            timeout=30)
     require("configure arguments:" in actual.stdout, "NGINX -V missing from evidence")
-    import shlex
     args = shlex.split(actual.stdout.split("configure arguments:", 1)[1].splitlines()[0])
     require(args == data.get("configure_argv"), "NGINX ELF configure argv mismatch")
     return data
 
 
 def probe_flag(flag, compiler, cpp, linker):
+    # Avoid arbitrary executable paths supplied through --cc/--cxx.
+    allowed = r"(?:/usr/bin/)?(?:clang|clang\+\+|gcc|g\+\+|cc|c\+\+)(?:-[0-9]{1,2})?"
+    for driver in (compiler, cpp):
+        if re.fullmatch(allowed, str(driver)) is None:
+            return False, f"Unapproved compiler executable: {driver}"
     source = "int main(void) {return 0;}\n"
     with tempfile.TemporaryDirectory() as temp:
         for tool, lang in ((compiler, "c"), (cpp, "c++")):
@@ -214,7 +230,7 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
 def build_report(config, lock, nginx_source=None, openssl_source=None,
                  nginx_status=None, compiler_probe=False, cc="clang",
                  cxx="clang++", toolchain_evidence=None, openssl_evidence=None,
-                 nginx_binary_evidence=None):
+                 nginx_binary_evidence=None, nginx_binary=None):
     groups, scalars = groups_and_scalars(config)
     required_groups = (NGINX_GROUPS | OPENSSL_GROUPS | COMPILER_GROUPS |
                        {"NGINX_MODULE_OPTIONS", "NGINX_FEATURE_SWITCHES"})
@@ -231,7 +247,8 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
         text = (nginx_source / "auto/options").read_text(encoding="utf-8")
         available = set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", text))
     nginx_evidence = read_nginx_evidence(nginx_status)
-    nginx_binary_proof = read_nginx_binary_evidence(nginx_binary_evidence, config, nginx_pin)
+    nginx_binary_proof = read_nginx_binary_evidence(
+        nginx_binary_evidence, config, nginx_pin, nginx_binary)
     require(nginx_binary_proof is None or nginx_status is not None,
             "NGINX ELF evidence requires matching option-status TSV")
     config_digest = hashlib.sha256(config.read_bytes()).hexdigest()
@@ -390,6 +407,9 @@ def build_report(config, lock, nginx_source=None, openssl_source=None,
 
 
 def write_outputs(report, output):
+    # Refuse redirection of audit files through existing symlinks.
+    require(not output.is_symlink() and not output.with_suffix(".tsv").is_symlink(),
+            "Refusing to write a symlinked audit report")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                       encoding="utf-8")
@@ -414,6 +434,7 @@ def main():
     p.add_argument("--openssl-source", type=Path)
     p.add_argument("--nginx-status", type=Path)
     p.add_argument("--nginx-binary-evidence", type=Path)
+    p.add_argument("--nginx-binary", type=Path)
     p.add_argument("--toolchain-evidence", type=Path)
     p.add_argument("--openssl-evidence", type=Path)
     p.add_argument("--probe-compiler", action="store_true")
@@ -422,11 +443,29 @@ def main():
     p.add_argument("--output", type=Path, default=root / ".build/flag-audit.json")
     args = p.parse_args()
     try:
+        require(args.config.resolve() == root / ".deps/build-flags.conf" and
+                args.lock.resolve() == root / ".deps/deps.lock",
+                "Only checked-in build flags and dependency pins are accepted")
+        if args.nginx_source is not None:
+            require(args.nginx_source.name == "nginx" and
+                    args.nginx_source.is_absolute() and
+                    args.nginx_source.resolve() == args.nginx_source,
+                    "Unsafe NGINX source checkout")
+            require(args.output.parent == args.nginx_source.parent / "ci",
+                    "Audit output must be inside the selected NGINX build CI directory")
+        else:
+            safe_output = args.output.is_relative_to(root / ".build")
+            runner_temp = os.environ.get("RUNNER_TEMP")
+            if runner_temp:
+                safe_output |= args.output.is_relative_to(Path(runner_temp).resolve())
+            require(safe_output, "Standalone audit output is outside an allowed build directory")
+        require(args.nginx_binary_evidence is None or args.nginx_binary is not None,
+                "NGINX ELF evidence requires an independent --nginx-binary")
         data = build_report(args.config, args.lock, args.nginx_source,
                             args.openssl_source, args.nginx_status,
                             args.probe_compiler, args.cc, args.cxx,
                             args.toolchain_evidence, args.openssl_evidence,
-                            args.nginx_binary_evidence)
+                            args.nginx_binary_evidence, args.nginx_binary)
         tsv = write_outputs(data, args.output)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))

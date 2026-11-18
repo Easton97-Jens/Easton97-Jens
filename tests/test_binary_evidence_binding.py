@@ -56,11 +56,11 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
 
     def test_valid_mocked_elf_evidence_binds_exact_sha_and_argv(self):
         with tempfile.TemporaryDirectory() as directory:
-            _, proof, state, completed = self.make_evidence(directory)
+            binary, proof, state, completed = self.make_evidence(directory)
             # Only the process execution is mocked; digest and config validation remain real.
             with patch.object(audit.subprocess, "run", return_value=completed):
                 report = audit.build_report(
-                    CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof)
+                    CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof, nginx_binary=binary)
             match = next(r for r in report["options"]
                          if r["group"] == "NGINX_BASE_OPTIONS" and r["flag"] == "--with-compat")
             self.assertEqual(match["compatibility"], "selected_present_in_verified_nginx_elf")
@@ -68,14 +68,26 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
 
     def test_status_cannot_claim_option_absent_from_actual_elf(self):
         with tempfile.TemporaryDirectory() as directory:
-            _, proof, status, completed = self.make_evidence(directory)
+            binary, proof, status, completed = self.make_evidence(directory)
             status.write_text(
                 "Gruppe\tAngefordert\tTatsaechlich-im-nginx-V\tOption\n"
                 "NGINX_BASE_OPTIONS\t1\t1\t--with-http_v3_module\n")
             with patch.object(audit.subprocess, "run", return_value=completed):
                 with self.assertRaisesRegex(ValueError, "NGINX status row"):
                     audit.build_report(
-                        CONFIG, LOCK, nginx_status=status, nginx_binary_evidence=proof)
+                        CONFIG, LOCK, nginx_status=status, nginx_binary_evidence=proof, nginx_binary=binary)
+
+    def test_evidence_path_cannot_select_an_arbitrary_executable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary, proof, state, completed = self.make_evidence(directory)
+            data = json.loads(proof.read_text())
+            data["binary_path"] = "/usr/bin/true"
+            proof.write_text(json.dumps(data))
+            with patch.object(audit.subprocess, "run", return_value=completed) as runner:
+                with self.assertRaisesRegex(ValueError, "different executable"):
+                    audit.build_report(CONFIG, LOCK, nginx_status=state,
+                                       nginx_binary_evidence=proof, nginx_binary=binary)
+            runner.assert_not_called()
 
     def test_modified_nginx_binary_invalidates_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,18 +96,18 @@ class BinaryBuildEvidenceTests(unittest.TestCase):
             with patch.object(audit.subprocess, "run", return_value=completed):
                 with self.assertRaises(ValueError):
                     audit.build_report(
-                        CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof)
+                        CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof, nginx_binary=binary)
 
     def test_modified_config_hash_invalidates_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
-            _, proof, state, completed = self.make_evidence(directory)
+            binary, proof, state, completed = self.make_evidence(directory)
             entry = json.loads(proof.read_text())
             entry["config_sha256"] = "a" * 64
             proof.write_text(json.dumps(entry))
             with patch.object(audit.subprocess, "run", return_value=completed):
                 with self.assertRaises(ValueError):
                     audit.build_report(
-                        CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof)
+                        CONFIG, LOCK, nginx_status=state, nginx_binary_evidence=proof, nginx_binary=binary)
 
     def test_fake_shell_script_is_not_nginx_elf(self):
         with tempfile.TemporaryDirectory() as directory:

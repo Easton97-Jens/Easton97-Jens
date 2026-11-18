@@ -106,7 +106,8 @@ apply_central_nginx_flags() {
 }
 
 nginx_requested_module() {
-  build_flags_selected NGINX_MODULE_OPTIONS "--add-module=objs/lib/$1"
+  local module="$1"
+  build_flags_selected NGINX_MODULE_OPTIONS "--add-module=objs/lib/$module"
 }
 
 # Replace only registered literal placeholders (never eval user settings).
@@ -853,6 +854,7 @@ step_verify() {
     --openssl-evidence "$CI_DIR/openssl-build-evidence.json" \
     --nginx-status "$CI_DIR/nginx-feature-status.tsv" \
     --nginx-binary-evidence "$CI_DIR/nginx-binary-evidence.json" \
+    --nginx-binary "$NGINX_BIN" \
     --toolchain-evidence "$WORKDIR/../toolchain-sources" \
     --cc "$CC" --cxx "$CXX" --probe-compiler \
     --output "$CI_DIR/build-flags-audit.json" ||
