@@ -387,7 +387,7 @@ def _nginx_flag_source(nginx_source, nginx_pin):
     if not source_checked(nginx_source, nginx_pin):
         return None
     options = (nginx_source / "auto/options").read_text(encoding="utf-8")
-    return set(re.findall(r"(?m)^\\s*(--[-a-z0-9_]+)(?:=[^)]*)?\\)", options))
+    return set(re.findall(r"(?m)^\s*(--[-a-z0-9_]+)(?:=[^)]*)?\)", options))
 
 
 def _recorded_openssl_proof(openssl_evidence, openssl_pin, config_digest):
