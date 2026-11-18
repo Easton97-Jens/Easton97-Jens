@@ -33,6 +33,7 @@ while (($#)); do
         --commit) commit="$2" ;;
         --workdir) workdir="$2" ;;
         --jobs) jobs="$2" ;;
+        *) die "Unsupported source-build argument: $1" ;;
       esac
       shift 2 ;;
     --full-tests) full_tests=1; shift ;;

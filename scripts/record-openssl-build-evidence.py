@@ -53,6 +53,8 @@ def write_record(config, lock, options_file, version_file, tests_log, output):
         "proof_scope": "Configured and compiled; make test succeeded, not CMVP certification",
         "recorded_at": datetime.now(timezone.utc).isoformat(),
     }
+    if output.is_symlink():
+        raise ValueError("OpenSSL evidence must not replace a symlink")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
@@ -67,6 +69,17 @@ def main():
     p.add_argument("--tests-log", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    if (a.config.resolve() != root / ".deps/build-flags.conf" or
+            a.lock.resolve() != root / ".deps/deps.lock"):
+        p.error("Only checked-in build flags and deps.lock may be used")
+    if (a.options.name != "openssl-configure-options.txt" or
+            a.version.name != "openssl-version.txt" or
+            a.tests_log.name != "openssl-tests.log" or
+            a.output.name != "openssl-build-evidence.json" or
+            len({a.options.parent, a.version.parent,
+                 a.tests_log.parent, a.output.parent}) != 1):
+        p.error("OpenSSL evidence must use fixed filenames in one CI directory")
     try:
         write_record(a.config, a.lock, a.options, a.version, a.tests_log, a.output)
     except (OSError, ValueError) as exc:

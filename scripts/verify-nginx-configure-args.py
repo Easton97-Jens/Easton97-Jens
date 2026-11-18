@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -15,7 +16,19 @@ def sha256_file(path):
 
 
 def actual_argv(binary):
-    result = subprocess.run([str(binary), "-V"], check=True,
+    binary = Path(binary)
+    # Never execute an arbitrary path presented as --nginx. The caller supplies
+    # its validated private installation prefix (defaults to /opt/nginx).
+    prefix = Path(os.environ.get("PREFIX", "/opt/nginx"))
+    if (not prefix.is_absolute() or prefix.resolve() != prefix or
+            binary != prefix / "sbin/nginx" or
+            not binary.is_file() or binary.is_symlink() or
+            binary.resolve() != binary or not os.access(binary, os.X_OK)):
+        raise SystemExit("NGINX verification requires the trusted installed sbin/nginx")
+    with binary.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            raise SystemExit("NGINX executable is not a regular ELF")
+    result = subprocess.run([str(binary), "-V"], check=True, timeout=30,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     marker = "configure arguments:"
     if marker not in result.stdout:
@@ -83,6 +96,9 @@ def write_evidence(path, config, binary, lock, arguments):
         "proof_scope": "nginx -V argument identity after ELF build and prior runtime verification",
         "recorded_at": datetime.now(timezone.utc).isoformat(),
     }
+    if (not path.is_absolute() or path.is_symlink() or
+            path.resolve() != path):
+        raise SystemExit("Unsafe NGINX proof output path")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8")
@@ -96,8 +112,18 @@ def main():
     p.add_argument("--expected-args", type=Path)
     p.add_argument("--evidence-output", type=Path)
     a = p.parse_args()
-    if a.evidence_output is not None and (a.lock is None or a.expected_args is None):
-        p.error("--evidence-output requires --lock and --expected-args")
+    root = Path(__file__).resolve().parents[1]
+    if a.config.resolve() != root / ".deps/build-flags.conf":
+        p.error("Only checked-in build-flags.conf is allowed")
+    if a.lock is not None and a.lock.resolve() != root / ".deps/deps.lock":
+        p.error("Only the pinned deps.lock is allowed")
+    if a.evidence_output is not None:
+        if a.lock is None or a.expected_args is None:
+            p.error("--evidence-output requires --lock and --expected-args")
+        if (a.expected_args.name != "nginx-configure-options.txt" or
+                a.evidence_output.name != "nginx-binary-evidence.json" or
+                a.evidence_output.parent != a.expected_args.parent):
+            p.error("Expected arguments and ELF evidence must share a trusted CI directory")
     args = verify(a.config, a.nginx, a.expected_args)
     if a.evidence_output is not None:
         write_evidence(a.evidence_output, a.config, a.nginx, a.lock, args)
