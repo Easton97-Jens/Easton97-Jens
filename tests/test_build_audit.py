@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/audit-build-flags.py"
@@ -31,6 +32,14 @@ class BuildAuditTests(unittest.TestCase):
                          {"go", "python"})
         self.assertRegex(scalars["GO_SOURCE_COMMIT"], r"^[0-9a-f]{40}$")
         self.assertRegex(scalars["PYTHON_SOURCE_COMMIT"], r"^[0-9a-f]{40}$")
+
+    def test_cli_supplied_program_cannot_run_as_compiler(self):
+        with patch.object(audit.subprocess, "run") as process:
+            ok, message = audit.probe_flag(
+                "-O2", "/tmp/malicious-cc", "clang++", False)
+        self.assertFalse(ok)
+        self.assertIn("supported system driver", message)
+        process.assert_not_called()
 
     def test_no_false_positive_build_evidence(self):
         report = audit.build_report(CONF, LOCK)
