@@ -22,6 +22,14 @@ class OfficialBuildFlagTests(unittest.TestCase):
         self.assertGreater(count, 20)
         self.assertGreater(selected, 5)
 
+    def test_gunzip_ipv6_and_http_stream_geoip_are_selected(self):
+        groups = module.read_groups(ROOT / ".deps/build-flags.conf")
+        enabled = {option for selected, option in groups["NGINX_BASE_OPTIONS"]
+                   if selected}
+        requested = {"--with-http_gunzip_module", "--with-ipv6",
+                     "--with-http_geoip_module", "--with-stream_geoip_module"}
+        self.assertTrue(requested.issubset(enabled), requested - enabled)
+
     def test_reject_unknown_core_flag(self):
         groups = module.read_groups(ROOT / ".deps/build-flags.conf")
         deps = module.pinned_dependencies(ROOT / ".deps/deps.lock")

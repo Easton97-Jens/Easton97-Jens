@@ -69,7 +69,7 @@ toolchain_prepare() {
   repo_root="$(cd "$helper_dir/../.." && pwd)"
   config_hash="$(sha256sum "$repo_root/.deps/build-flags.conf")"
   config_hash="${config_hash%% *}"
-  base="$workdir/../toolchain-sources"
+  base="$(dirname "$workdir")/toolchain-sources"
   go_work="$base/go-$GO_SOURCE_COMMIT-${config_hash:0:12}"
   py_work="$base/python-$PYTHON_SOURCE_COMMIT-${config_hash:0:12}"
   mkdir -p "$shim"

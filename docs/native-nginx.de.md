@@ -772,3 +772,23 @@ Der offizielle Release-Tag `release-1.31.9` ist auf Commit `c2c44702c2fbc572e4cf
 Der gepinnte OpenResty-Commit `1779c93a7eb5ab5b3c0fc45b9224107db9f3829e` veröffentlicht noch kein NGINX-1.31.9-Patchverzeichnis. Deshalb prüft der Build für exakt diesen Pin die bisherigen **OpenResty-1.31.8-Patches** mit dem bisherigen SHA256-Manifest gegen den realen NGINX-1.31.9-Quellstand. Fehlerhafte Patches müssen angepasst werden und stoppen den Build; sie werden nicht stillschweigend übersprungen. Ein Erfolg von `git apply --check` allein belegt keine semantische oder sicherheitstechnische Kompatibilität: vollständige Native-/OpenResty-Build- und Laufzeittests sind für die Freigabe weiterhin erforderlich.
 
 Die für NGINX 1.31.9 nötige reine Kontextanpassung des OpenResty-`server_header`-Patches liegt unter `patches/nginx/1.31.9/nginx-1.31.8-server_header.patch`. Das Manifest `deps/nginx-patch-overrides.json` prüft den SHA256 sowohl der gepinnten Upstream-Datei als auch des angepassten Patches.
+
+
+### Aktivierte NGINX-Optionen für Gunzip, IPv6 und GeoIP
+
+Die zentrale `.deps/build-flags.conf` wählt `--with-http_gunzip_module`,
+`--with-ipv6`, `--with-http_geoip_module` und
+`--with-stream_geoip_module` aus. Das festgelegte NGINX 1.31.9 akzeptiert
+`--with-ipv6` nur noch als veralteten Kompatibilitätsschalter: IPv6 ist bereits
+nativ eingebaut; die Option aktiviert keinen zusätzlichen IPv6-Code. Beide
+GeoIP-Kernmodule unterstützen mit NGINX >= 1.31.7 MaxMind-DB-Dateien (MMDB)
+über `libmaxminddb-dev`, das bereits zu den Build-Abhängigkeiten gehört.
+GeoIP2 ist ein separates Modul und bleibt ebenfalls ausgewählt. GeoIP-Regeln
+werden erst durch passende `geoip_country`-/`geoip_city`-Direktiven und
+aktuelle MMDB-Datenbanken aktiviert; die Buildoptionen allein legen keine
+GeoIP-Blocking-Regeln an.
+
+Die Sicherheitsprüfung der Toolchain-Artefakte verwendet jetzt in Producer und
+Auditor denselben kanonischen Ordner `$(dirname "$WORKDIR")/toolchain-sources`
+statt der nicht normalisierten Schreibweise mit `/../`. Die Prüfungen auf
+festgelegte Toolchain-Revisionen, Dateipfade und SHA-256 bleiben erhalten.

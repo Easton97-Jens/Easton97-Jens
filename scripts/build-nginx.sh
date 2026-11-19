@@ -864,7 +864,7 @@ step_verify() {
     --nginx-status "$CI_DIR/nginx-feature-status.tsv" \
     --nginx-binary-evidence "$CI_DIR/nginx-binary-evidence.json" \
     --nginx-binary "$NGINX_BIN" \
-    --toolchain-evidence "$WORKDIR/../toolchain-sources" \
+    --toolchain-evidence "$(dirname "$WORKDIR")/toolchain-sources" \
     --cc "$CC" --cxx "$CXX" --probe-compiler \
     --output "$CI_DIR/build-flags-audit.json" ||
     die "Build evidence report incomplete"

@@ -112,6 +112,14 @@ class ToolchainConfigTests(unittest.TestCase):
         result = self.run_mode()
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_source_build_paths_do_not_contain_dotdot(self):
+        helper = HELPER.read_text()
+        nginx = (ROOT / "scripts/build-nginx.sh").read_text()
+        self.assertIn('base="$(dirname "$workdir")/toolchain-sources"', helper)
+        self.assertIn(
+            '--toolchain-evidence "$(dirname "$WORKDIR")/toolchain-sources"', nginx)
+        self.assertNotIn('$WORKDIR/../toolchain-sources', nginx)
+
     def test_toolchain_workdir_is_initialized_before_shim_path(self):
         script = HELPER.read_text()
         self.assertIn('shim="$workdir/toolchains/bin"', script)

@@ -147,6 +147,33 @@ class BuildAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unsafe toolchain evidence"):
                 audit.toolchain_proof("GO", "a" * 40, evidence_root)
 
+    def test_trusted_toolchain_root_uses_canonical_parent_path(self):
+        import argparse
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            workspace = base / "nginx"
+            workspace.mkdir()
+            ci_dir = workspace / "ci"
+            ci_dir.mkdir()
+            expected = base / "toolchain-sources"
+            args = argparse.Namespace(
+                nginx_source=workspace / "nginx",
+                openssl_source=workspace / "deps-src/openssl",
+                output=ci_dir / audit.REPORT_NAME,
+                openssl_evidence=None, nginx_status=None,
+                nginx_binary_evidence=None, nginx_binary=None,
+                toolchain_evidence=expected,
+            )
+            with patch.dict(os.environ, {"WORKDIR": str(workspace),
+                                          "CI_DIR": str(ci_dir)}):
+                paths = audit._trusted_build_paths(args)
+                self.assertEqual(paths["toolchain_evidence"], expected)
+                # The old CLI's literal /nginx/../ path must not bypass validation.
+                args.toolchain_evidence = workspace / ".." / "toolchain-sources"
+                with self.assertRaisesRegex(ValueError, "Untrusted toolchain"):
+                    audit._trusted_build_paths(args)
+
     def test_report_writes_json_and_tsv_with_source_urls(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "audit.json"
