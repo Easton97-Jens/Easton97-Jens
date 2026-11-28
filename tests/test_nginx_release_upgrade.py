@@ -19,6 +19,30 @@ class NginxReleaseUpgradeTests(unittest.TestCase):
         self.assertIn("nginx https://github.com/nginx/nginx.git tag:release-1.31.9",
                       (ROOT / "deps.conf").read_text())
 
+    def test_compression_and_regex_sources_use_shared_lock(self):
+        config = (ROOT / "deps.conf").read_text().splitlines()
+        lock = (ROOT / ".deps/deps.lock").read_text().splitlines()
+        build = (ROOT / "scripts/build-nginx.sh").read_text()
+        libraries = (
+            ("zlib", "https://github.com/madler/zlib.git", "zlib"),
+            ("pcre2", "https://github.com/PCRE2Project/pcre2.git", "pcre"),
+        )
+        for name, url, directory in libraries:
+            with self.subTest(library=name):
+                selected = [line.split() for line in config
+                            if line.startswith(name + " ")]
+                self.assertEqual(len(selected), 1)
+                self.assertEqual(selected[0][1], url)
+                self.assertTrue(selected[0][2].startswith("tag:"))
+                entries = [line.split("\t") for line in lock
+                           if line.startswith(f"git\t{name}\t")]
+                self.assertEqual(len(entries), 1)
+                self.assertEqual(entries[0][2:4], [url, "commit"])
+                self.assertRegex(entries[0][4], r"^[a-f0-9]{40}$")
+                self.assertEqual(entries[0][5], "# from:" + selected[0][2])
+                self.assertIn(f'clone_pinned {name} "$lib/{directory}"', build)
+        self.assertNotIn("github.com/madler/zlib/releases/download/", build)
+
     def test_legacy_openresty_patches_require_exact_pins_and_checks(self):
         build = (ROOT / "scripts/build-nginx.sh").read_text()
         self.assertIn(f'"$(deps_get nginx sha)" == "{NGINX_SHA}"', build)

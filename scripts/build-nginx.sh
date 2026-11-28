@@ -458,6 +458,7 @@ step_clone() {
   local lib="$WORKDIR/nginx/objs/lib" module
   clone_pinned openssl "$WORKDIR/deps-src/openssl"
   clone_pinned pcre2 "$lib/pcre"
+  clone_pinned zlib "$lib/zlib"
   if nginx_requested_module headers-more-nginx-module; then
     clone_pinned headers-more-nginx-module "$lib/headers-more-nginx-module"
   fi
@@ -493,17 +494,6 @@ step_clone() {
   [[ "$ENABLE_OPENAPPSEC" == 0 ]] || clone_pinned openappsec-attachment "$WORKDIR/openappsec-attachment"
   [[ "$ENABLE_OPENRESTY_PATCHES" == 0 ]] || clone_pinned openresty "$WORKDIR/deps-src/openresty"
   [[ "$ENABLE_TLS_DYN_SIZE" == 0 ]] || clone_pinned ngx_http_tls_dyn_size "$WORKDIR/ngx_http_tls_dyn_size"
-  local archive="$WORKDIR/deps-src/zlib-1.3.2.tar.gz"
-  mkdir -p "$WORKDIR/deps-src"
-  if [[ ! -f "$archive" ]]; then
-    curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 \
-      https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz -o "$archive"
-  fi
-  printf '%s  %s\n' bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16 "$archive" | sha256sum -c -
-  if [[ ! -d "$lib/zlib" ]]; then
-    mkdir "$lib/zlib"
-    tar --extract --gzip --file="$archive" --directory="$lib/zlib" --strip-components=1 --no-same-owner --no-same-permissions
-  fi
 }
 step_luajit() (
   [[ "$ENABLE_HTTP_LUA" == 1 ]] || exit 0

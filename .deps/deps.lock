@@ -40,4 +40,5 @@ git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	6f9d7c1373262c541324a
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	359d96e76e83d1ddcf89262ec4bee8e0dc8fa161	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	f0cd7067d950921427c91ade4ecf060e944f88eb	# from:tag:release-1.26.2
 git	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	commit	5542214dd389d0c4043b522c6ce4fd534e60651e	# from:default-branch
+git	zlib	https://github.com/madler/zlib.git	commit	99623ef7097352da7993ba614161fd6a311e046e	# from:tag:v1.4
 git	zstd-nginx-module	https://github.com/tokers/zstd-nginx-module.git	commit	057a7d339af1111d04b5a9ac5ae9b0250d17cd94	# from:default-branch
