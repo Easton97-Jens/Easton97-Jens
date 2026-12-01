@@ -5,6 +5,7 @@ git	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	commit	eb91
 git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	30a4747a170ad26848ae5112f4c0f8b7ad94156c	# from:default-branch
 git	aws-lc	https://github.com/aws/aws-lc.git	commit	7821a7544c6dce1bb5fc927aa273d4ee7a536988	# from:tag:v5.14.0
 git	boringssl	https://github.com/google/boringssl.git	commit	3dc4b63808921e914a3fb1fa61869abc3938781b	# from:tag:0.20261105.0
+git	curl	https://github.com/curl/curl.git	commit	3163ec065643ba20709f190111f42c3e1fe95273	# from:tag:curl-8_23_0
 git	headers-more-nginx-module	https://github.com/openresty/headers-more-nginx-module.git	commit	21066f7eed72e4de4f6ec47b93e8d5f36c38b84a	# from:default-branch
 git	lua-cjson	https://github.com/openresty/lua-cjson.git	commit	5f53e878d0441e1555f53060178c61d161079e06	# from:default-branch
 git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	e672520a9480524f40ee8f999ef1f182959750a9	# from:tag:v0.10.32rc7

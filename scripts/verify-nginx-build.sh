@@ -9,6 +9,7 @@ PREFIX="${PREFIX:-/opt/nginx}"
 NGINX_BIN="${NGINX_BIN:-$PREFIX/sbin/nginx}"
 OPENSSL_PREFIX="${OPENSSL_PREFIX:-$PREFIX/openssl}"
 OPENSSL_LIBDIR="${OPENSSL_LIBDIR:-$OPENSSL_PREFIX/lib}"
+CURL_PREFIX="${CURL_PREFIX:-$PREFIX/curl}"
 FIPS_MODULE_CONFIG="${FIPS_MODULE_CONFIG:-$OPENSSL_PREFIX/ssl/fipsmodule.cnf}"
 LUAJIT_PREFIX="${LUAJIT_PREFIX:-$PREFIX/luajit}"
 MODSECURITY_PREFIX="${MODSECURITY_PREFIX:-$PREFIX/modsecurity}"
@@ -21,15 +22,18 @@ VERIFY_REPORT_DIR="${VERIFY_REPORT_DIR:-${CI_DIR:-$PWD/ci}/verification}"
 
 usage() {
     cat <<'USAGE'
-Usage: verify-nginx-build.sh [--fips-only | --elf-only EXECUTABLE [SHARED_LIBRARY ...]]
+Usage: verify-nginx-build.sh [--fips-only | --elf-only EXECUTABLE [SHARED_LIBRARY ...]
+                             | --dependencies-only ARTIFACT ...]
 
 With no arguments, check NGINX, the private openssl executable, and the selected
 components' shared libraries; then check operational FIPS and a
 temporary NGINX TLS configuration. No downloads, installation, or listening
 sockets are involved. --elf-only is useful for a focused artifact check.
+--dependencies-only checks resolved transitive dependencies against private
+OpenSSL, without running FIPS or NGINX configuration tests.
 
 Paths can be supplied through PREFIX, NGINX_BIN, OPENSSL_PREFIX,
-OPENSSL_LIBDIR, FIPS_MODULE_CONFIG, LUAJIT_PREFIX, MODSECURITY_PREFIX,
+OPENSSL_LIBDIR, FIPS_MODULE_CONFIG, CURL_PREFIX, LUAJIT_PREFIX, MODSECURITY_PREFIX,
 OPENAPPSEC_PREFIX (or APPSEC_PREFIX), and VERIFY_REPORT_DIR.
 ENABLE_FIPS=0 explicitly skips FIPS checks. CC selects the verifier compiler.
 ENABLE_HTTP_LUA, ENABLE_MODSECURITY and ENABLE_OPENAPPSEC default to 1;
@@ -42,8 +46,8 @@ elf_arguments=()
 case "${1:-}" in
     "") ;;
     --fips-only) mode=fips; shift ;;
-    --elf-only)
-        mode=elf
+    --elf-only|--dependencies-only)
+        if [[ "$1" == --elf-only ]]; then mode=elf; else mode=dependencies; fi
         shift
         (($# > 0)) || { usage >&2; exit 2; }
         elf_arguments=("$@")
@@ -155,6 +159,7 @@ verify_elf() {
 
 report_dependencies() {
     local artifact="$1" output canonical
+    local library arrow resolved _ expected expected_soname
     [[ -f "$artifact" ]] || return 0
     canonical="$(realpath -- "$artifact")"
     [[ -z "${seen_dependencies[$canonical]+present}" ]] || return 0
@@ -173,10 +178,57 @@ report_dependencies() {
     if [[ "$output" == *"not found"* ]]; then
         fail "Unresolved runtime library for $artifact (see dependencies.log)"
     fi
-    if [[ "$output" == *libcrypto.so.3* && "$output" == *libcrypto.so.4* ]]; then
-        warn "$artifact loads both libcrypto 3 and 4; private-provider checks do not cover distro-library crypto"
-    fi
+    # Check every transitive OpenSSL dependency, including a DSO which loads
+    # only distro crypto. A mixed-major warning misses that case entirely.
+    while read -r library arrow resolved _; do
+        if [[ "$library" == /* && "$arrow" != '=>' ]]; then
+            resolved="$library"
+        fi
+        library="${library##*/}"
+        case "$library" in
+            libssl.so|libssl.so.*|libcrypto.so|libcrypto.so.*) ;;
+            *) continue ;;
+        esac
+        expected="$OPENSSL_LIBDIR/${library%%.so*}.so"
+        if [[ ! -f "$expected" ]]; then
+            fail "Private OpenSSL library missing for $artifact: $expected"
+            continue
+        fi
+        expected="$(realpath -- "$expected")"
+        expected_soname="$(readelf -dW -- "$expected" | awk '/\(SONAME\)/ {sub(/^.*\[/, ""); sub(/\].*$/, ""); print}')"
+        if [[ -z "$expected_soname" || "$library" != "$expected_soname" \
+            || ! -f "$resolved" ]]; then
+            fail "$artifact loads foreign OpenSSL dependency $library => $resolved"
+        elif [[ "$(realpath -- "$resolved")" != "$expected" ]]; then
+            fail "$artifact loads foreign OpenSSL dependency $library => $resolved"
+        else
+            pass "$artifact uses private transitive dependency $library"
+        fi
+    done <<< "$output"
     # ldd -r is intentionally not used: NGINX DSOs resolve ngx_* in the host.
+}
+
+verify_private_curl_linkage() {
+    local artifact="$MODSECURITY_PREFIX/lib/libmodsecurity.so"
+    local expected="$CURL_PREFIX/lib/libcurl.so" output soname line resolved dynamic
+    [[ -f "$artifact" && -f "$expected" ]] || return 0
+    expected="$(realpath -- "$expected")"
+    soname="$(readelf -dW -- "$expected" | awk '/\(SONAME\)/ {sub(/^.*\[/, ""); sub(/\].*$/, ""); print}')"
+    dynamic="$(readelf -dW -- "$artifact")"
+    if ! output="$(clean_crypto_env ldd -- "$artifact" 2>&1)"; then
+        fail "Cannot verify ModSecurity's private libcurl linkage"
+        return
+    fi
+    line="$(awk -v name="$soname" '$1 == name {print; exit}' <<< "$output")"
+    resolved="${line#*=> }"
+    resolved="${resolved% (*}"
+    if [[ -z "$soname" || "$dynamic" != *"[$soname]"* || ! -f "$resolved" ]]; then
+        fail "ModSecurity must link directly to private libcurl"
+    elif [[ "$(realpath -- "$resolved")" != "$expected" ]]; then
+        fail "ModSecurity resolves libcurl outside the private prefix: $resolved"
+    else
+        pass "ModSecurity resolves $soname to $expected"
+    fi
 }
 
 verify_private_openssl_linkage() {
@@ -330,7 +382,15 @@ BROKEN
     fi
 }
 
-if [[ "$mode" == elf ]]; then
+if [[ "$mode" == dependencies ]]; then
+    for artifact in "${elf_arguments[@]}"; do
+        if [[ -f "$artifact" ]]; then
+            report_dependencies "$artifact"
+        else
+            fail "Dependency artifact missing: $artifact"
+        fi
+    done
+elif [[ "$mode" == elf ]]; then
     verify_elf "${elf_arguments[0]}" executable
     for artifact in "${elf_arguments[@]:1}"; do
         verify_elf "$artifact" shared
@@ -355,9 +415,13 @@ elif [[ "$mode" == all ]]; then
         done
     fi
     if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
-        required_prefixes+=("$MODSECURITY_PREFIX")
-        shared_directories+=("$MODSECURITY_PREFIX/lib")
-        required_shared+=("$MODSECURITY_PREFIX/lib/libmodsecurity.so")
+        required_prefixes+=("$MODSECURITY_PREFIX" "$CURL_PREFIX")
+        shared_directories+=("$MODSECURITY_PREFIX/lib" "$CURL_PREFIX/lib")
+        required_shared+=("$MODSECURITY_PREFIX/lib/libmodsecurity.so" "$CURL_PREFIX/lib/libcurl.so")
+        verify_elf "$CURL_PREFIX/bin/curl" executable
+        report_dependencies "$CURL_PREFIX/bin/curl"
+        verify_private_openssl_linkage "$CURL_PREFIX/lib/libcurl.so"
+        verify_private_curl_linkage
     fi
     if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then
         required_prefixes+=("$OPENAPPSEC_PREFIX")
@@ -393,7 +457,7 @@ elif [[ "$mode" == all ]]; then
     verify_private_openssl_linkage "$OPENSSL_PREFIX/bin/openssl"
 fi
 
-if [[ "$mode" != elf ]]; then
+if [[ "$mode" == all || "$mode" == fips ]]; then
     if [[ "$ENABLE_FIPS" == 1 ]]; then
         verify_fips
     else

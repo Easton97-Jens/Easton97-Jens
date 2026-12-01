@@ -31,7 +31,7 @@ jobs:
   official-source-build:
     name: pinned-source (${{ matrix.language }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -61,7 +61,8 @@ jobs:
             ca-certificates git bash build-essential clang lld make \
             pkgconf perl zlib1g-dev libssl-dev libbz2-dev liblzma-dev \
             libsqlite3-dev libreadline-dev libffi-dev libncurses-dev \
-            libgdbm-dev uuid-dev tk-dev libexpat1-dev
+            libgdbm-dev libgdbm-compat-dev libmpdec-dev libzstd-dev \
+            uuid-dev tk-dev libexpat1-dev xvfb xauth locales-all
 
       # Go's official source guide requires an existing compiler bootstrap.
       - name: Bootstrap Go compiler
@@ -79,29 +80,40 @@ jobs:
           bash -n scripts/lib/build-flags.sh
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
 
-      - name: Build pinned official source and run smoke test
+      - name: Build pinned official source and run upstream test suite
         env:
           TOOL: ${{ matrix.language }}
           SOURCE_BUILD_DIR: ${{ runner.temp }}/official-source-${{ matrix.language }}
         run: |
           set -euo pipefail
+          mkdir -p "$SOURCE_BUILD_DIR"
           if [[ "$TOOL" == go ]]; then
-            bash scripts/build-go-official.sh --workdir "$SOURCE_BUILD_DIR"
+            bash scripts/build-go-official.sh --workdir "$SOURCE_BUILD_DIR" --full-tests \
+              2>&1 | tee "$SOURCE_BUILD_DIR/build.log"
           else
-            bash scripts/build-python-official.sh --workdir "$SOURCE_BUILD_DIR"
+            # A virtual display permits the upstream Tk/GUI tests on this runner.
+            xvfb-run -a bash scripts/build-python-official.sh \
+              --workdir "$SOURCE_BUILD_DIR" --full-tests \
+              2>&1 | tee "$SOURCE_BUILD_DIR/build.log"
           fi
           python3 -m json.tool "$SOURCE_BUILD_DIR/build-evidence.json"
           echo "### Official ${TOOL} source build" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Build and smoke test completed; full upstream test suite not run.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Build, module/smoke checks and the upstream host test suite passed. Commands, resource scope and remaining upstream skips are recorded in the evidence and logs.' >> "$GITHUB_STEP_SUMMARY"
           echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
           cat "$SOURCE_BUILD_DIR/build-evidence.json" >> "$GITHUB_STEP_SUMMARY"
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload actual source-build evidence
-        if: success()
+      - name: Upload source-build evidence and diagnostic logs
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: official-source-${{ matrix.language }}-${{ github.sha }}
-          path: ${{ runner.temp }}/official-source-${{ matrix.language }}/build-evidence.json
-          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/build-evidence.json
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/build.log
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.log
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.xml
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/*-modules.json
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/build/config.log
+          if-no-files-found: warn
           retention-days: 7

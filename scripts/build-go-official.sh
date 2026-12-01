@@ -15,6 +15,7 @@ usage() {
 Usage: scripts/build-go-official.sh [--commit SHA40] [--workdir ABS_PATH]
                                      [--bootstrap-root ABS_PATH|auto] [--full-tests]
 Official build: git pinned source -> src/make.bash -> go version + smoke test.
+--full-tests uses src/all.bash with GO_TEST_SHORT=false for upstream long tests.
 Official guide: https://go.dev/doc/install/source
 The Go distribution stays inside WORKDIR/source; no system installation.
 USAGE
@@ -59,6 +60,9 @@ fi
 [[ "$bootstrap" == /* && -x "$bootstrap/bin/go" ]] ||
   die "GOROOT_BOOTSTRAP must contain bin/go"
 source="$workdir/source"
+mkdir -p "$workdir"
+# Do not retain successful evidence if this build or its tests fail.
+rm -f -- "$workdir/build-evidence.json" "$workdir/full-tests.log"
 toolchain_clone_pinned go https://go.googlesource.com/go "$commit" "$source" ||
   die "Official Go source checkout/pin verification failed"
 # Source release requirements: version 1.N needs 1.(N-2 rounded to even) bootstrap.
@@ -73,11 +77,18 @@ required_minor=$(( (target_minor - 2) / 2 * 2 ))
   die "Go 1.$target_minor requires bootstrap Go >= 1.$required_minor"
 printf 'Go pinned SHA: %s\nGo release: %s\nBootstrap: %s\n' \
   "$commit" "$target_version" "$bootstrap_version"
-mkdir -p "$workdir"
 (
   cd "$source/src"
-  env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
-    GOPROXY=off GOSUMDB=off bash ./make.bash
+  if ((full_tests)); then
+    # all.bash also builds Go. Its upstream default is short mode, so explicitly
+    # enable long tests without filters. Keep upstream per-test deadlines finite.
+    env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
+      GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 \
+      bash ./all.bash 2>&1 | tee "$workdir/full-tests.log"
+  else
+    env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
+      GOPROXY=off GOSUMDB=off bash ./make.bash
+  fi
 )
 binary="$source/bin/go"
 [[ -x "$binary" ]] || die "Go compiler was not produced"
@@ -96,15 +107,18 @@ smoke="$(cd "$workdir/smoke" && env GOROOT="$source" GOTOOLCHAIN=local \
   GOPROXY=off GOSUMDB=off GO111MODULE=off "$binary" run hello.go)" ||
   die "Official Go smoke program failed"
 [[ "$smoke" == official-go-build-ok ]] || die "Unexpected Go smoke output"
-if ((full_tests)); then
-  (cd "$source/src" && env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" \
-      GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off bash ./all.bash) ||
-    die "Official Go full tests failed"
-fi
 config_sha="$(sha256sum "$REPO_ROOT/.deps/build-flags.conf")"
 config_sha="${config_sha%% *}"
 binary_sha="$(sha256sum "$binary")"
 binary_sha="${binary_sha%% *}"
+test_command=""
+test_scope=""
+test_log=""
+if ((full_tests)); then
+  test_command="GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 bash ./all.bash"
+  test_scope="upstream dist host tests in long mode; linux/amd64; upstream conditional skips remain visible"
+  test_log="$workdir/full-tests.log"
+fi
 cat > "$workdir/build-evidence.json" <<EOF
 {
   "component": "go",
@@ -115,9 +129,12 @@ cat > "$workdir/build-evidence.json" <<EOF
   "binary_path": "$binary",
   "binary_sha256": "$binary_sha",
   "release": "$target_version",
-  "build": "src/make.bash",
+  "build": "$(if ((full_tests)); then printf src/all.bash; else printf src/make.bash; fi)",
   "smoke_test": "passed",
   "full_test": "$(if ((full_tests)); then printf passed; else printf not_run; fi)",
+  "full_test_command": "$test_command",
+  "full_test_scope": "$test_scope",
+  "full_test_log": "$test_log",
   "result": "passed"
 }
 EOF

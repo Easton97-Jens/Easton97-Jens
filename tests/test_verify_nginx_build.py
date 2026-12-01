@@ -100,6 +100,89 @@ class ArtifactVerificationTests(unittest.TestCase):
         self.assertIn("default properties do not require fips=yes", result.stderr)
 
 
+@unittest.skipUnless(shutil.which("gcc") and shutil.which("ldd") and shutil.which("readelf"),
+                     "gcc/ldd/readelf required")
+class CryptoDependencyTests(unittest.TestCase):
+    """Use actual SONAMEs and loader resolution, including a transitive DSO."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="nginx-crypto-deps-")
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        self.private = self.work / "private"
+        self.foreign = self.work / "foreign"
+        self.private.mkdir()
+        self.foreign.mkdir()
+        self.build_library(self.private / "libcrypto.so.4", "libcrypto.so.4",
+                           "int private_crypto(void) { return 1; }")
+        (self.private / "libcrypto.so").symlink_to("libcrypto.so.4")
+
+    def build_library(self, output, soname, source, *link):
+        source_file = output.with_suffix(".c")
+        source_file.write_text(source)
+        subprocess.run(
+            ["gcc", "-shared", "-fPIC", f"-Wl,-soname,{soname}", str(source_file),
+             "-o", str(output), *link], check=True, capture_output=True, text=True,
+        )
+        return output
+
+    def verify(self, artifact):
+        environment = os.environ.copy()
+        environment.update({
+            "OPENSSL_LIBDIR": str(self.private),
+            "VERIFY_REPORT_DIR": str(self.work / "report"),
+        })
+        return subprocess.run(
+            ["bash", str(VERIFY), "--dependencies-only", str(artifact)],
+            env=environment, text=True, capture_output=True, check=False,
+        )
+
+    def test_private_transitive_crypto_passes(self):
+        module = self.build_library(
+            self.work / "module.so", "module.so",
+            "int private_crypto(void); int use_crypto(void) { return private_crypto(); }",
+            f"-L{self.private}", "-lcrypto", f"-Wl,-rpath,{self.private}",
+        )
+        result = self.verify(module)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("uses private transitive dependency libcrypto.so.4", result.stdout)
+
+    def foreign_module(self, major):
+        name = f"libcrypto.so.{major}"
+        self.build_library(self.foreign / name, name, "int foreign_crypto(void) { return 2; }")
+        return self.build_library(
+            self.foreign / "bridge.so", "bridge.so",
+            "int foreign_crypto(void); int bridge(void) { return foreign_crypto(); }",
+            f"-L{self.foreign}", f"-l:{name}", f"-Wl,-rpath,{self.foreign}",
+        )
+
+    def test_distro_only_crypto_chain_fails_without_private_major_present(self):
+        result = self.verify(self.foreign_module(3))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("foreign OpenSSL dependency libcrypto.so.3", result.stderr)
+
+    def test_same_major_outside_private_prefix_fails(self):
+        result = self.verify(self.foreign_module(4))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("foreign OpenSSL dependency libcrypto.so.4", result.stderr)
+
+    def test_mixed_majors_through_indirect_dependency_fail(self):
+        self.foreign_module(3)
+        module = self.build_library(
+            self.work / "module.so", "module.so",
+            "int private_crypto(void); int bridge(void); "
+            "int use_crypto(void) { return private_crypto() + bridge(); }",
+            f"-L{self.private}", "-lcrypto", f"-L{self.foreign}", "-l:bridge.so",
+            f"-Wl,-rpath,{self.private}:{self.foreign}",
+        )
+        result = self.verify(module)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("foreign OpenSSL dependency libcrypto.so.3", result.stderr)
+        log = (self.work / "report/dependencies.log").read_text()
+        self.assertIn("libcrypto.so.4", log)
+        self.assertIn("libcrypto.so.3", log)
+
+
 class SelectedComponentTests(unittest.TestCase):
     """Test selection/configuration only; real ELF gates are covered above."""
 
@@ -140,6 +223,8 @@ case "$1" in
         case "${@: -1}" in
             */libssl.so) printf ' (SONAME) [libssl.so.4]\\n' ;;
             */libcrypto.so) printf ' (SONAME) [libcrypto.so.4]\\n' ;;
+            */libcurl.so) printf ' (SONAME) [libcurl.so.4]\\n' ;;
+            */libmodsecurity.so) printf ' (NEEDED) [libcurl.so.4]\\n' ;;
         esac
         ;;
     *) exit 1 ;;
@@ -150,6 +235,9 @@ esac
         ldd.write_text("""#!/bin/bash
 printf 'libssl.so.4 => %s/libssl.so (0x0)\\n' "$OPENSSL_LIBDIR"
 printf 'libcrypto.so.4 => %s/libcrypto.so (0x0)\\n' "$OPENSSL_LIBDIR"
+case "${@: -1}" in
+    */libmodsecurity.so) printf 'libcurl.so.4 => %s/curl/lib/libcurl.so (0x0)\\n' "$PREFIX" ;;
+esac
 """)
         ldd.chmod(0o755)
 
@@ -172,6 +260,11 @@ printf 'libcrypto.so.4 => %s/libcrypto.so (0x0)\\n' "$OPENSSL_LIBDIR"
         self.write("modules/libngx_module.so")
         for name in ("shmem_ipc_2", "osrc_compression_utils", "osrc_nginx_attachment_util"):
             self.write(f"openappsec/lib/lib{name}.so")
+
+    def install_modsecurity(self):
+        self.write("modsecurity/lib/libmodsecurity.so")
+        self.write("curl/lib/libcurl.so")
+        self.write("curl/bin/curl", "#!/bin/bash\nexit 0\n", executable=True)
 
     def verify(self, **settings):
         environment = os.environ.copy()
@@ -213,7 +306,7 @@ printf 'libcrypto.so.4 => %s/libcrypto.so (0x0)\\n' "$OPENSSL_LIBDIR"
     def test_enabled_components_are_checked_and_appsec_is_loaded(self):
         self.install_lua()
         self.install_appsec()
-        self.write("modsecurity/lib/libmodsecurity.so")
+        self.install_modsecurity()
         result = self.verify(ENABLE_HTTP_LUA="1", ENABLE_MODSECURITY="1", ENABLE_OPENAPPSEC="1")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         config = (self.report / "captured-nginx.conf").read_text()
@@ -222,7 +315,24 @@ printf 'libcrypto.so.4 => %s/libcrypto.so (0x0)\\n' "$OPENSSL_LIBDIR"
         self.assertIn("lua_package_cpath", config)
         elf_report = (self.report / "elf.tsv").read_text()
         self.assertIn("libmodsecurity.so", elf_report)
+        self.assertIn("curl/lib/libcurl.so", elf_report)
         self.assertIn("libosrc_nginx_attachment_util.so", elf_report)
+
+    def test_modsecurity_cannot_fall_back_to_system_curl(self):
+        self.install_modsecurity()
+        foreign = self.write("foreign/libcurl.so")
+        ldd = self.commands / "ldd"
+        ldd.write_text(ldd.read_text().replace(
+            '%s/curl/lib/libcurl.so (0x0)', str(foreign) + ' (0x0)'))
+        result = self.verify(ENABLE_MODSECURITY="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("resolves libcurl outside the private prefix", result.stderr)
+
+    def test_modsecurity_requires_private_curl(self):
+        self.write("modsecurity/lib/libmodsecurity.so")
+        result = self.verify(ENABLE_MODSECURITY="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("curl/lib/libcurl.so", result.stderr)
 
     def test_appsec_cannot_pass_with_a_missing_required_helper(self):
         self.install_appsec()

@@ -39,7 +39,7 @@ load_build_flags() {
           [[ "$value" =~ ^[A-Za-z0-9_./-]+$ ]] ||
             { build_flags_error "$file:$number: unsafe scalar $key"; return 1; }
           printf -v "$key" '%s' "$value"
-          export "$key"
+          export "${key?}"
           seen_scalar["$key"]=1
           current=""
           ;;
@@ -100,7 +100,7 @@ load_build_flags() {
   for key in "${required[@]}"; do
     [[ -v "seen_group[$key]" ]] ||
       { build_flags_error "$file: missing group $key"; return 1; }
-    export "$key"
+    export "${key?}"
   done
   for key in GO_MODE GO_CUSTOM_BIN GO_SOURCE_COMMIT GO_BOOTSTRAP_ROOT \
              PYTHON_MODE PYTHON_CUSTOM_BIN PYTHON_SOURCE_COMMIT; do
@@ -121,8 +121,8 @@ build_flags_words() {
   if [[ -n "${!key-}" ]]; then
     read -r -a words <<< "${!key}"
   fi
-  local -n target="$array"
-  target+=("${words[@]}")
+  local -n flag_words_target="$array"
+  flag_words_target+=("${words[@]}")
 }
 
 build_flags_selected() {

@@ -581,7 +581,7 @@ fi
 # Basic query test with retry
 log "Query test: example.com A"
 OK=0
-for i in {1..5}; do
+for ((i = 1; i <= 5; i++)); do
   if dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 >/dev/null 2>&1; then
     OK=1
     break

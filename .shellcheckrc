@@ -1,0 +1,3 @@
+# Follow the repository's source annotations relative to each script.
+external-sources=true
+source-path=SCRIPTDIR

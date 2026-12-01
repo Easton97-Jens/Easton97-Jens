@@ -27,7 +27,7 @@ OUT="${2:-.deps/deps.lock}"
 BACKUP_DIR="${BACKUP_DIR:-.deps/backups}"
 KEEP_DAYS="${KEEP_DAYS:-365}"
 DEFAULT_REF_MODE="${DEFAULT_REF_MODE:-branch}"  # branch|latest
-readonly AWK_FIRST_FIELD='{print $1}'
+first_field() { awk '{print $1}'; }
 
 need() {
   local cmd="$1"
@@ -107,16 +107,16 @@ gh_latest_release_tag() {
 resolve_tag_to_commit() {
   local url="$1" tag="$2"
   local sha
-  sha="$(git ls-remote --tags "$url" "refs/tags/${tag}^{}" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
+  sha="$(git ls-remote --tags "$url" "refs/tags/${tag}^{}" | first_field | head -n1 || true)"
   if [[ -z "$sha" ]]; then
-    sha="$(git ls-remote --tags "$url" "refs/tags/${tag}" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
+    sha="$(git ls-remote --tags "$url" "refs/tags/${tag}" | first_field | head -n1 || true)"
   fi
   echo "$sha"
 }
 
 resolve_branch_to_commit() {
   local url="$1" branch="$2"
-  git ls-remote --heads "$url" "refs/heads/${branch}" | awk "$AWK_FIRST_FIELD" | head -n1 || true
+  git ls-remote --heads "$url" "refs/heads/${branch}" | first_field | head -n1 || true
 }
 
 default_branch_ref() {
@@ -129,12 +129,12 @@ resolve_default_branch_head() {
   local head_ref sha
   head_ref="$(default_branch_ref "$url")"
   if [[ -n "$head_ref" ]]; then
-    sha="$(git ls-remote "$url" "$head_ref" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
+    sha="$(git ls-remote "$url" "$head_ref" | first_field | head -n1 || true)"
     [[ -n "$sha" ]] && { echo "$sha"; return 0; }
   fi
-  sha="$(git ls-remote --heads "$url" "refs/heads/main" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
+  sha="$(git ls-remote --heads "$url" "refs/heads/main" | first_field | head -n1 || true)"
   [[ -n "$sha" ]] && { echo "$sha"; return 0; }
-  sha="$(git ls-remote --heads "$url" "refs/heads/master" | awk "$AWK_FIRST_FIELD" | head -n1 || true)"
+  sha="$(git ls-remote --heads "$url" "refs/heads/master" | first_field | head -n1 || true)"
   echo "$sha"
 }
 
@@ -219,7 +219,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   line="$(echo "$line" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
   [[ -z "$line" ]] && continue
 
-  name="$(echo "$line" | awk "$AWK_FIRST_FIELD")"
+  name="$(echo "$line" | first_field)"
   url="$(echo "$line"  | awk '{print $2}')"
   ref="$(echo "$line"  | awk '{print $3}')"
 
@@ -304,7 +304,7 @@ prune_old_backups
 
 # ---------------- Write new lock + sha256 ----------------
 mv -f "$newtmp" "$OUT"
-sha256sum "$OUT" | awk "$AWK_FIRST_FIELD" > "${OUT}.sha256"
+sha256sum "$OUT" | first_field > "${OUT}.sha256"
 
 echo "Wrote $OUT"
 echo "Wrote ${OUT}.sha256"

@@ -36,12 +36,12 @@ load_native_config() {
     }
     if [[ "$value" == *'$'* || "$value" == *'`'* || "$value" == *';'* ||
           "$value" == *'&'* || "$value" == *'|'* || "$value" == *'<'* ||
-          "$value" == *'>'* || "$value" == *'\'* || "$value" == *'"'* ||
+          "$value" == *'>'* || "$value" == *\\* || "$value" == *'"'* ||
           "$value" == *"'"* || "$value" =~ [[:cntrl:]] ]]; then
       native_config_error "$file:$number: use literal, unquoted values"; return 1
     fi
     printf -v "$key" '%s' "$value"
-    export "$key"
+    export "${key?}"
     seen["$key"]=1
   done < "$file"
 }
@@ -50,7 +50,7 @@ native_ask() {
   printf '%s [%s]: ' "$prompt" "${!variable-}" >&2
   IFS= read -r answer || return 1
   if [[ -n "$answer" ]]; then printf -v "$variable" '%s' "$answer"; fi
-  export "$variable"
+  export "${variable?}"
 }
 native_ask_bool() {
   local variable="$1" prompt="$2" answer
@@ -59,7 +59,7 @@ native_ask_bool() {
     IFS= read -r answer || return 1
     [[ -n "$answer" ]] || answer="${!variable}"
     case "$answer" in
-      0|1) printf -v "$variable" '%s' "$answer"; export "$variable"; return 0 ;;
+      0|1) printf -v "$variable" '%s' "$answer"; export "${variable?}"; return 0 ;;
       *) printf 'Bitte 0 oder 1 eingeben.\n' >&2 ;;
     esac
   done

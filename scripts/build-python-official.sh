@@ -16,9 +16,48 @@ usage() {
 Usage: scripts/build-python-official.sh [--commit SHA40] [--workdir ABS_PATH]
                                          [--jobs N] [--full-tests]
 Official build: pinned python/cpython -> configure -> make -> make altinstall.
+--full-tests runs every discovered regression module with all resource categories.
 Docs: https://docs.python.org/3/using/unix.html
 Installs only inside WORKDIR/install; never modifies /usr/bin/python3.
 USAGE
+}
+verify_python_modules() {
+  "$1" -I - <<'PY'
+import _dbm
+import _decimal
+import bz2
+import dbm.ndbm
+import decimal
+import hashlib
+import json
+import lzma
+from pathlib import Path
+import sqlite3
+import ssl
+import sys
+import tempfile
+import zlib
+
+if decimal.Decimal is not _decimal.Decimal:
+    raise SystemExit("decimal silently selected the pure-Python fallback")
+if decimal.Decimal("0.1") + decimal.Decimal("0.2") != decimal.Decimal("0.3"):
+    raise SystemExit("C decimal arithmetic failed")
+with tempfile.TemporaryDirectory() as directory:
+    database = str(Path(directory) / "module-probe")
+    with _dbm.open(database, "n") as handle:
+        handle[b"official-source"] = b"round-trip"
+    with dbm.ndbm.open(database, "r") as handle:
+        if handle[b"official-source"] != b"round-trip":
+            raise SystemExit("ndbm persistent round-trip failed")
+print(json.dumps({
+    "python_version": sys.version.split()[0],
+    "required_extensions": ["_dbm", "_decimal"],
+    "decimal_backend": "_decimal",
+    "mpdecimal_version": _decimal.__libmpdec_version__,
+    "dbm_backend": _dbm.library,
+    "result": "passed",
+}, sort_keys=True))
+PY
 }
 load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || die "Cannot load flags"
 commit="$PYTHON_SOURCE_COMMIT"
@@ -57,6 +96,10 @@ fi
 source="$workdir/source"
 build="$workdir/build"
 install="$workdir/install"
+mkdir -p "$workdir"
+# A failed new attempt must not leave a previous success certificate behind.
+rm -f -- "$workdir/build-evidence.json" "$workdir/built-modules.json" \
+  "$workdir/installed-modules.json" "$workdir/full-tests.log" "$workdir/full-tests.xml"
 toolchain_clone_pinned python https://github.com/python/cpython.git "$commit" "$source" ||
   die "Official CPython checkout or SHA validation failed"
 mkdir -p "$build" "$install"
@@ -65,11 +108,15 @@ printf 'CPython pinned source SHA: %s\n' "$commit"
   cd "$build"
   # Out-of-tree build, with the same hardened compiler and linker profile.
   env CFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT" \
-    "$source/configure" "--prefix=$install" --with-ensurepip=no
+    "$source/configure" "--prefix=$install" --with-ensurepip=no --with-system-libmpdec
   make -j"$jobs"
-  ./python -c 'import sys, ssl, sqlite3, zlib, bz2, lzma, hashlib; assert sys.version_info >= (3, 10)'
+  verify_python_modules ./python | tee "$workdir/built-modules.json"
   if ((full_tests)); then
-    ./python -m test -j"$jobs"
+    # No test-name filter, retry-to-pass, or resource exclusions. Upstream skips
+    # for the host, devices, optional tools and default big-memory limits remain
+    # visible in both the text log and the JUnit report.
+    ./python -m test -j"$jobs" -u all --timeout=1200 --fail-env-changed \
+      --junit-xml "$workdir/full-tests.xml" 2>&1 | tee "$workdir/full-tests.log"
   fi
   # Official docs recommend altinstall to protect the system's python3.
   make altinstall
@@ -79,8 +126,7 @@ version="$("$build/python" -c 'import sys; print(f"{sys.version_info.major}.{sys
 [[ "$version" =~ ^3\.[0-9]+$ ]] || die "Unexpected interpreter version: $version"
 binary="$install/bin/python$version"
 [[ -x "$binary" ]] || die "make altinstall did not create $binary"
-"$binary" -c 'import ssl, sqlite3, zlib, bz2, lzma, hashlib; print("official-python-build-ok")' ||
-  die "Installed CPython lacks required modules (inspect build dependencies)"
+verify_python_modules "$binary" | tee "$workdir/installed-modules.json"
 # A private convenience symlink. No global installation or replacement.
 if [[ -e "$install/bin/python3" && ! -L "$install/bin/python3" ]]; then
   die "Refusing to replace unmanaged $install/bin/python3"
@@ -91,6 +137,16 @@ config_sha="$(sha256sum "$REPO_ROOT/.deps/build-flags.conf")"
 config_sha="${config_sha%% *}"
 binary_sha="$(sha256sum "$binary")"
 binary_sha="${binary_sha%% *}"
+test_command=""
+test_scope=""
+test_log=""
+test_report=""
+if ((full_tests)); then
+  test_command="./python -m test -j$jobs -u all --timeout=1200 --fail-env-changed --junit-xml $workdir/full-tests.xml"
+  test_scope="all discovered regression modules; all resource categories; host platform and default big-memory limits"
+  test_log="$workdir/full-tests.log"
+  test_report="$workdir/full-tests.xml"
+fi
 cat > "$workdir/build-evidence.json" <<EOF
 {
   "component": "python",
@@ -103,7 +159,14 @@ cat > "$workdir/build-evidence.json" <<EOF
   "python_version": "$version",
   "build": "configure; make; make altinstall",
   "smoke_test": "passed",
+  "required_extensions": ["_dbm", "_decimal"],
+  "built_modules_report": "$workdir/built-modules.json",
+  "installed_modules_report": "$workdir/installed-modules.json",
   "full_test": "$(if ((full_tests)); then printf passed; else printf not_run; fi)",
+  "full_test_command": "$test_command",
+  "full_test_scope": "$test_scope",
+  "full_test_log": "$test_log",
+  "full_test_report": "$test_report",
   "result": "passed"
 }
 EOF

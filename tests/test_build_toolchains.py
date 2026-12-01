@@ -1,6 +1,13 @@
+import contextlib
+import json
+import os
 import pathlib
+import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -10,6 +17,178 @@ CONFIG = ROOT / ".deps/build-flags.conf"
 
 
 class ToolchainConfigTests(unittest.TestCase):
+    @contextlib.contextmanager
+    def source_build_fixture(self, component):
+        """Exercise the real orchestration with local stand-ins for upstream builds."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            repository = root / "repository"
+            scripts = repository / "scripts"
+            libraries = scripts / "lib"
+            libraries.mkdir(parents=True)
+            (repository / ".deps").mkdir()
+            (repository / ".deps/build-flags.conf").write_text("fixture configuration\n")
+            script = scripts / f"build-{component}-official.sh"
+            shutil.copyfile(ROOT / "scripts" / script.name, script)
+            (libraries / "build-flags.sh").write_text(textwrap.dedent("""\
+                load_build_flags() {
+                  GO_SOURCE_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  PYTHON_SOURCE_COMMIT=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+                  GO_BOOTSTRAP_ROOT=auto
+                  BUILD_CC_OPT=
+                  BUILD_LD_OPT=
+                }
+                """))
+            (libraries / "build-toolchains.sh").write_text(textwrap.dedent("""\
+                toolchain_clone_pinned() {
+                  mkdir -p "$4"
+                  cp -R "$FIXTURE_SOURCE/." "$4/"
+                }
+                """))
+            source = root / "upstream-fixture"
+            source.mkdir()
+            commands = root / "commands"
+            commands.mkdir()
+            work = root / "work"
+            work.mkdir()
+            trace = root / "trace"
+            environment = dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}",
+                               FIXTURE_SOURCE=str(source), FIXTURE_WORK=str(work),
+                               FIXTURE_TRACE=str(trace), FIXTURE_REAL_PYTHON=sys.executable,
+                               FIXTURE_SUITE_STATUS="0", FIXTURE_BLOCK_STAGE="",
+                               FIXTURE_BLOCK_MODULE="")
+
+            def executable(path, body):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("#!/usr/bin/env bash\nset -eu\n" + textwrap.dedent(body))
+                path.chmod(0o755)
+
+            for name in ("git", "gcc"):
+                executable(commands / name, "exit 0\n")
+            if component == "go":
+                (source / "VERSION").write_text("go1.27.4\n")
+                executable(source / "bin/go", """\
+                    case "$1" in
+                      version) echo 'go version go1.27.4 linux/amd64' ;;
+                      run) echo 'official-go-build-ok' ;;
+                      *) exit 99 ;;
+                    esac
+                    """)
+                executable(source / "src/make.bash", "echo make >> \"$FIXTURE_TRACE\"\n")
+                executable(source / "src/all.bash", """\
+                    printf 'all short=%s timeout_scale=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" >> "$FIXTURE_TRACE"
+                    echo 'fixture upstream Go suite'
+                    exit "$FIXTURE_SUITE_STATUS"
+                    """)
+                bootstrap = root / "bootstrap"
+                executable(bootstrap / "bin/go", "echo 'go version go1.26.0 linux/amd64'\n")
+                arguments = ["--bootstrap-root", str(bootstrap)]
+                executable(commands / "make", "exit 0\n")
+            else:
+                wrapper = root / "python-wrapper"
+                environment["FIXTURE_PYTHON_WRAPPER"] = str(wrapper)
+                executable(wrapper, """\
+                    if [[ "$1" == -I ]]; then shift; fi
+                    case "$1" in
+                      -)
+                        stage=built
+                        if [[ "$0" == */install/* ]]; then stage=installed; fi
+                        echo "$stage" >> "$FIXTURE_TRACE"
+                        if [[ "$FIXTURE_BLOCK_STAGE" == "$stage" ]]; then
+                          exec "$FIXTURE_REAL_PYTHON" -I -c '
+                import builtins, sys
+                source = sys.stdin.read()
+                original_import = builtins.__import__
+                def checked_import(name, *args, **kwargs):
+                    if name == sys.argv[1]:
+                        raise ModuleNotFoundError("fixture missing " + name)
+                    return original_import(name, *args, **kwargs)
+                builtins.__import__ = checked_import
+                exec(compile(source, "module-probe", "exec"))
+                ' "$FIXTURE_BLOCK_MODULE"
+                        fi
+                        exec "$FIXTURE_REAL_PYTHON" -I - ;;
+                      -m)
+                        printf '%s\\n' "$*" >> "$FIXTURE_TRACE"
+                        echo 'fixture upstream CPython suite'
+                        echo '<testsuites/>' > "$FIXTURE_WORK/full-tests.xml"
+                        exit "$FIXTURE_SUITE_STATUS" ;;
+                      -c) echo 3.15 ;;
+                      *) exit 99 ;;
+                    esac
+                    """)
+                executable(source / "configure", """\
+                    cp "$FIXTURE_PYTHON_WRAPPER" ./python
+                    chmod +x ./python
+                    """)
+                executable(commands / "make", """\
+                    if [[ "$1" == altinstall ]]; then
+                      mkdir -p "$FIXTURE_WORK/install/bin"
+                      cp "$FIXTURE_PYTHON_WRAPPER" "$FIXTURE_WORK/install/bin/python3.15"
+                      chmod +x "$FIXTURE_WORK/install/bin/python3.15"
+                    fi
+                    """)
+                arguments = ["--jobs", "2"]
+            command = ["bash", str(script), "--workdir", str(work), *arguments]
+            yield command, environment, work, trace
+
+    def test_upstream_suites_are_executed_and_recorded_without_shortcuts(self):
+        for component in ("go", "python"):
+            with self.subTest(component=component), self.source_build_fixture(component) as fixture:
+                command, environment, work, trace = fixture
+                result = subprocess.run(command + ["--full-tests"], env=environment,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                proof = json.loads((work / "build-evidence.json").read_text())
+                self.assertEqual(proof["full_test"], "passed")
+                self.assertIn("fixture upstream", (work / "full-tests.log").read_text())
+                if component == "go":
+                    self.assertEqual(trace.read_text(), "all short=false timeout_scale=2\n")
+                    self.assertEqual(proof["build"], "src/all.bash")
+                else:
+                    calls = trace.read_text().splitlines()
+                    self.assertEqual((calls[0], calls[-1]), ("built", "installed"))
+                    self.assertIn("-m test -j2 -u all --timeout=1200 --fail-env-changed", calls[1])
+                    for report in ("built-modules.json", "installed-modules.json"):
+                        self.assertEqual(json.loads((work / report).read_text())["decimal_backend"],
+                                         "_decimal")
+
+    def test_failed_upstream_suite_cannot_leave_success_evidence(self):
+        for component in ("go", "python"):
+            with self.subTest(component=component), self.source_build_fixture(component) as fixture:
+                command, environment, work, _ = fixture
+                (work / "build-evidence.json").write_text('{"result":"passed"}')
+                environment["FIXTURE_SUITE_STATUS"] = "19"
+                result = subprocess.run(command + ["--full-tests"], env=environment,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((work / "build-evidence.json").exists())
+                self.assertIn("fixture upstream", (work / "full-tests.log").read_text())
+
+    def test_smoke_only_build_does_not_reuse_prior_full_test_reports(self):
+        for component in ("go", "python"):
+            with self.subTest(component=component), self.source_build_fixture(component) as fixture:
+                command, environment, work, _ = fixture
+                (work / "full-tests.log").write_text("old passing suite\n")
+                result = subprocess.run(command, env=environment, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                proof = json.loads((work / "build-evidence.json").read_text())
+                self.assertEqual(proof["full_test"], "not_run")
+                self.assertEqual(proof["full_test_command"], "")
+                self.assertEqual(proof["full_test_log"], "")
+                self.assertFalse((work / "full-tests.log").exists())
+
+    def test_missing_python_extensions_fail_before_success_for_both_interpreters(self):
+        for stage in ("built", "installed"):
+            for module in ("_dbm", "_decimal"):
+                with self.subTest(stage=stage, module=module), self.source_build_fixture("python") as fixture:
+                    command, environment, work, _ = fixture
+                    environment.update(FIXTURE_BLOCK_STAGE=stage, FIXTURE_BLOCK_MODULE=module)
+                    result = subprocess.run(command, env=environment, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("fixture missing " + module, result.stderr)
+                    self.assertFalse((work / "build-evidence.json").exists())
+
     def run_mode(self, **settings):
         import re
         with tempfile.TemporaryDirectory() as tmp:
@@ -83,7 +262,7 @@ class ToolchainConfigTests(unittest.TestCase):
             install = root / "install" / "bin"
             install.mkdir(parents=True)
             executable = install / "python3.15"
-            executable.write_bytes(b"versioned-python-executable")
+            executable.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
             executable.chmod(0o755)
             shortcut = install / "python3"
             shortcut.symlink_to("python3.15")
@@ -107,6 +286,42 @@ class ToolchainConfigTests(unittest.TestCase):
             shortcut.symlink_to("/usr/bin/python3")
             bad = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(bad.returncode, 0)
+
+    def test_cached_python_missing_required_extension_is_rejected(self):
+        import hashlib
+        for module in ("_dbm", "_decimal"):
+            with self.subTest(module=module), tempfile.TemporaryDirectory() as temporary:
+                root = pathlib.Path(temporary)
+                binary = root / "python3.15"
+                binary.write_text(f"#!{sys.executable}\n" + textwrap.dedent(f"""\
+                    import builtins
+                    import sys
+                    original_import = builtins.__import__
+                    def checked_import(name, *args, **kwargs):
+                        if name == {module!r}:
+                            raise ModuleNotFoundError("fixture missing " + name)
+                        return original_import(name, *args, **kwargs)
+                    builtins.__import__ = checked_import
+                    exec(compile(sys.stdin.read(), "cache-module-probe", "exec"))
+                    """))
+                binary.chmod(0o755)
+                evidence = root / "build-evidence.json"
+                evidence.write_text(json.dumps({
+                    "component": "python",
+                    "source_url": "https://github.com/python/cpython.git",
+                    "source_commit": "a" * 40,
+                    "binary_path": str(binary),
+                    "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+                    "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+                    "result": "passed", "smoke_test": "passed",
+                }))
+                result = subprocess.run([
+                    "bash", "-c", 'set -eu; source "$1"; '
+                    'toolchain_verify_cache "$2" python "$3" "$4" "$5"',
+                    "_", str(HELPER), str(evidence), "a" * 40, str(binary), str(CONFIG),
+                ], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("fixture missing " + module, result.stderr)
 
     def test_system_python(self):
         result = self.run_mode()

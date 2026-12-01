@@ -8,6 +8,7 @@ OPENSSL_PREFIX="${OPENSSL_PREFIX:-$PREFIX/openssl}"
 CI_DIR="${CI_DIR:-${WORKDIR:-$PWD/.build/nginx}/ci}"
 ENABLE_HTTP_LUA="${ENABLE_HTTP_LUA:-1}"
 ENABLE_OPENAPPSEC="${ENABLE_OPENAPPSEC:-1}"
+ENABLE_MODSECURITY="${ENABLE_MODSECURITY:-1}"
 mkdir -p "$CI_DIR"
 runtime="$(mktemp -d "$CI_DIR/runtime.XXXXXX")"
 nginx_pid=""
@@ -16,7 +17,7 @@ cleanup() {
     kill -QUIT "$nginx_pid" 2>/dev/null || true
     wait "$nginx_pid" 2>/dev/null || true
   fi
-  rm -f "$runtime/key.pem"
+  rm -f "$runtime/key.pem" "$runtime/untrusted-key.pem"
 }
 trap cleanup EXIT
 [[ -z "${OPENSSL_CONF:-}" && -z "${OPENSSL_MODULES:-}" && -z "${LD_LIBRARY_PATH:-}" ]] ||
@@ -89,7 +90,7 @@ fi
 "$NGINX_BIN" -p "$runtime/" -c "$runtime/nginx.conf" > "$runtime/process.log" 2>&1 &
 nginx_pid=$!
 ready=0
-for attempt in {1..30}; do
+for ((attempt = 0; attempt < 30; attempt++)); do
   if curl --silent --show-error --fail --max-time 1 "http://127.0.0.1:$http_port/" > "$runtime/http.txt" 2>/dev/null; then
     ready=1; break
   fi
@@ -109,5 +110,29 @@ for protocol in 1.2 1.3; do
     "https://localhost:$tls_port/" > "$runtime/tls-$protocol.txt"
   [[ "$(cat "$runtime/tls-$protocol.txt")" == native-nginx-ok ]]
 done
+if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
+  private_curl="$PREFIX/curl/bin/curl"
+  [[ -x "$private_curl" ]] || { echo "Private ModSecurity curl is missing" >&2; exit 1; }
+  for protocol in 1.2 1.3; do
+    "$private_curl" --fail --silent --show-error --noproxy '*' --max-time 10 \
+      --cacert "$runtime/cert.pem" "--tlsv$protocol" --tls-max "$protocol" \
+      --resolve "localhost:$tls_port:127.0.0.1" "https://localhost:$tls_port/" \
+      > "$runtime/private-curl-tls-$protocol.txt"
+    [[ "$(cat "$runtime/private-curl-tls-$protocol.txt")" == native-nginx-ok ]]
+  done
+  "$OPENSSL_PREFIX/bin/openssl" req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+    -sha256 -noenc -days 1 -subj /CN=untrusted-ca \
+    -keyout "$runtime/untrusted-key.pem" -out "$runtime/untrusted-ca.pem" \
+    > "$runtime/untrusted-ca.log" 2>&1
+  curl_status=0
+  "$private_curl" --fail --silent --show-error --noproxy '*' --max-time 10 \
+    --cacert "$runtime/untrusted-ca.pem" --resolve "localhost:$tls_port:127.0.0.1" \
+    "https://localhost:$tls_port/" > "$runtime/private-curl-untrusted.log" 2>&1 || curl_status=$?
+  # curl exit 60 proves certificate verification failed; a connection error
+  # or another unrelated failure must not satisfy this negative test.
+  [[ "$curl_status" == 60 ]] || { echo "Private curl did not reject the untrusted CA correctly ($curl_status)" >&2; exit 1; }
+  printf 'PASS: private curl TLS 1.2/TLS 1.3 and untrusted-CA rejection\n' |
+    tee "$CI_DIR/private-curl-runtime-summary.txt"
+fi
 printf 'PASS: HTTP, stub_status, selected Lua/attachment checks, TLS 1.2 and TLS 1.3\n' |
   tee "$CI_DIR/runtime-summary.txt"

@@ -22,6 +22,7 @@ Standardmäßig liegen die installierten Komponenten unter `/opt/nginx`:
 | NGINX-PID | `/opt/nginx/run/nginx.pid` |
 | NGINX-Temporärdateien | `/opt/nginx/temp` mit getrennten Unterverzeichnissen |
 | Eigenes OpenSSL | `/opt/nginx/openssl` |
+| Eigenes curl/libcurl für ModSecurity | `/opt/nginx/curl` |
 | OpenSSL-Konfiguration | `/opt/nginx/openssl/ssl/openssl.cnf` |
 | LuaJIT | `/opt/nginx/luajit` |
 | ModSecurity | `/opt/nginx/modsecurity` |
@@ -78,7 +79,7 @@ Oder die Entscheidungen vor der Ausführung interaktiv eingeben:
 bash scripts/build-nginx.sh --interactive all
 ```
 
-Die Schritte sind `deps`, `clone`, `rust`, `luajit`, `openssl`, `modsecurity`,
+Die Schritte sind `deps`, `clone`, `rust`, `luajit`, `openssl`, `curl`, `modsecurity`,
 `patches`, `configure`, `build`, `install`, `lua`, `openappsec`, `verify` und
 `manifest`; `all` führt den Build einschließlich Installation und Prüfung aus.
 **`deps` ist kein Bestandteil von `all`** und muss bei noch fehlenden Paketen zuvor
@@ -373,6 +374,10 @@ dabei ein ABI-/Ladetest, keine Prüfung eines aktiven WAF-Agenten. Der Test stop
 seine eigene Instanz wieder und schreibt `CI_DIR/runtime-summary.txt` sowie
 Einzelprotokolle. Er gehört nicht zum `all`-Schritt und verändert keine
 Produktionskonfiguration. Er prüft auch keinen HTTP/3-Handshake.
+Bei aktiviertem ModSecurity prüft er zusätzlich das private curl gegen denselben
+TLS-Endpunkt: TLS 1.2 und TLS 1.3 müssen mit der passenden CA funktionieren;
+eine fremde CA muss den konkreten Zertifikatsfehler 60 auslösen. Die Ergebnisse
+stehen in `CI_DIR/private-curl-runtime-summary.txt` und den Einzelprotokollen.
 
 `scripts/test-nginx-proxy-protocol.py` prüft zusätzlich die native TCP-Ausgabe
 von PROXY Protocol v2 gegen einen eigenen Loopback-Testempfänger: binärer Kopf,
@@ -402,10 +407,32 @@ Das private OpenSSL verwendet sein eingebautes `OPENSSLDIR` unter
 `/opt/nginx/openssl/ssl`. Globale `OPENSSL_CONF`- oder `OPENSSL_MODULES`-Werte für
 den ganzen Host sind hier keine geeignete Lösung: Betriebssystembibliotheken
 oder andere Programme können eine andere OpenSSL-ABI und eigene Kryptokonfiguration
-benutzen. Die eigene OpenSSL-Installation macht beispielsweise die System-`libcurl`
-von ModSecurity nicht automatisch zum Bestandteil desselben Providers oder
-Validierungsbereichs. Auf Updates müssen eigene und systemverwaltete Abhängigkeiten
-getrennt geprüft werden.
+benutzen. ModSecurity verwendet deshalb eine eigene libcurl unter `PREFIX/curl`,
+gebaut aus dem in `.deps/deps.lock` festgelegten offiziellen curl-Commit
+`3163ec065643ba20709f190111f42c3e1fe95273` (curl 8.23.0). Die bisherige Kette
+NGINX → ModSecurity → System-libcurl lud zusätzlich OpenSSL 3. Der neue
+`curl`-Buildschritt liegt zwischen `openssl` und `modsecurity`; explizite
+Bibliothekspfade, private pkg-config-Metadaten und RUNPATH binden libcurl an
+dieselbe private OpenSSL-Installation. Die
+[CMake-Optionen dieses curl-Stands](https://github.com/curl/curl/blob/3163ec065643ba20709f190111f42c3e1fe95273/docs/INSTALL-CMAKE.md)
+schalten LDAP, SSH, GSSAPI und GSASL ab, damit diese optionalen System-Backends
+keine zweite Kryptobibliothek einbringen. HTTP(S), HTTP/2, IDN, Public-Suffix-
+Prüfungen und gzip/Brotli/Zstd bleiben verfügbar. Diese Änderung betrifft nur
+das private curl für ModSecurity; das curl des Betriebssystems bleibt bestehen.
+
+Der Verifier kontrolliert alle durch `ldd` aufgelösten OpenSSL-Abhängigkeiten
+jedes ausgewählten Artefakts. Jede fremde `libssl` oder `libcrypto` ist ein
+Fehler – auch eine allein geladene alte ABI oder dieselbe ABI aus einem anderen
+Pfad. Zusätzlich muss ModSecurity direkt die private libcurl laden. Der
+gezielte Aufruf `verify-nginx-build.sh --dependencies-only ARTEFAKT` prüft diese
+Abhängigkeitsgrenze ohne Listener oder FIPS-Operationstest. Bereits nach der
+curl-Installation läuft diese Prüfung; der abschließende `verify`-Schritt prüft
+den gesamten ausgewählten Artefaktsatz erneut.
+
+Ein einheitlicher OpenSSL-Ladepfad ist noch keine CMVP-Validierung und kein
+Nachweis, dass jede Erweiterung ausschließlich genehmigte Provider-Operationen
+verwendet. Auf Updates müssen eigene und systemverwaltete Abhängigkeiten
+getrennt geprüft werden; die vorhandenen ACME-/QUIC-Grenzen gelten weiterhin.
 
 **Konkrete ACME-Grenze:** Der gepinnte `nginx-acme`-Stand
 `0e2edfb58fca6fa383510e8e274ac46008ef8dcd` verwendet unter anderem
@@ -703,7 +730,7 @@ Die zentrale `.deps/build-flags.conf` ist für diesen nativen Builder die einzig
 
 ### Selbsterstellte Go-/Python-Toolchains
 
-`.deps/build-flags.conf` enthält `GO_MODE`/`PYTHON_MODE` mit `system`, `custom` oder `source`. Bei `custom` verweist `GO_CUSTOM_BIN` bzw. `PYTHON_CUSTOM_BIN` auf ein bereits selbst kompiliertes Programm mit absolutem Pfad. Der Builder prüft die Binärdatei und stellt sie nur im Build-Werkzeugpfad bereit. Bei `source` wird die jeweilige **offizielle Quelle** `golang/go` oder `python/cpython` anhand eines verpflichtenden vollständigen Commits aus derselben Konfigurationsdatei geholt und lokal gebaut. Für Go ist `GO_BOOTSTRAP_ROOT` verpflichtend. Kein stiller Rückfall auf Systemprogramme und keine Veränderung von `/usr/bin`. Source-Modi sind optional und bisher nicht durch die Standard-CI abgedeckt; Go/Python-FIPS-Validierung wird damit nicht zugesichert.
+`.deps/build-flags.conf` enthält `GO_MODE`/`PYTHON_MODE` mit `system`, `custom` oder `source`. Bei `custom` verweist `GO_CUSTOM_BIN` bzw. `PYTHON_CUSTOM_BIN` auf ein bereits selbst kompiliertes Programm mit absolutem Pfad. Der Builder prüft die Binärdatei und stellt sie nur im Build-Werkzeugpfad bereit. Bei `source` wird die jeweilige **offizielle Quelle** `golang/go` oder `python/cpython` anhand eines verpflichtenden vollständigen Commits aus derselben Konfigurationsdatei geholt und lokal gebaut. Für Go ist `GO_BOOTSTRAP_ROOT` verpflichtend. Kein stiller Rückfall auf Systemprogramme und keine Veränderung von `/usr/bin`. Source-Modi bleiben optional. Die eigene `official-toolchains.yml`-CI baut beide gepinnten Quellen und startet mit `--full-tests` die Upstream-Tests auf Linux/x86-64; dies ersetzt weder eine Prüfung aller NGINX-/Unbound-Kombinationen noch eine Go/Python-FIPS-Validierung.
 
 
 ### Tatsächliche Buildoptionen nachweisen
@@ -733,10 +760,10 @@ Aus den Schalterfällen in `auto/options` des **gepinnten offiziellen NGINX 1.31
 
 ### Go und Python nach offizieller Anleitung selbst bauen
 
-- Go (gepinnte Standardquelle `go1.27.4`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Optional `--full-tests` für `all.bash`. Installation verbleibt im eigenen Quellverzeichnis.
-- Python (gepinnte Standardquelle `v3.15.2`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Standardbibliotheks-Smoke-Test mit `ssl`, `sqlite3`, `bz2` und `lzma`; optional vollständige Tests. Private Installation unter `.build/toolchains/python/install`.
+- Go (gepinnte Standardquelle `go1.27.4`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Mit `--full-tests` führt `all.bash` den Build und die Upstream-Tests aus, ausdrücklich mit `GO_TEST_SHORT=false` und endlichen Upstream-Fristen. Diese Auswahl ist in der Toolchain-CI aktiv. Installation verbleibt im eigenen Quellverzeichnis.
+- Python (gepinnte Standardquelle `v3.15.2`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Die gebaute und die installierte Binary prüfen Standardmodule einschließlich `_dbm` und `_decimal`, die C-Decimal-Implementierung und persistente ndbm-Schreib-/Leseoperationen. Dafür installiert Ubuntu 26.04 unter anderem `libgdbm-compat-dev` und `libmpdec-dev`. Mit `--full-tests` läuft `-m test -jN -u all --timeout=1200 --fail-env-changed` mit JUnit-Bericht. Die Toolchain-CI aktiviert diese Auswahl und verwendet Xvfb für GUI-Tests. Private Installation unter `.build/toolchains/python/install`.
 
-Beide Skripte erzeugen **erst nach bestandenem Build und Smoke-Test** ein `build-evidence.json`, das Quell-URL, SHA und Prüfergebnis enthält. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
+Beide Skripte erzeugen **erst nach bestandenem Build und allen angeforderten Prüfungen** ein `build-evidence.json`, das Quell-URL, SHA, Testkommando, Testumfang und Prüfergebnis enthält. Die Toolchain-CI bewahrt Build-/Testlogs und Python-Modulberichte auch bei Fehlern auf. Upstream-bedingte Plattform-/Ressourcen-Skips bleiben sichtbar; die Host-Suites ersetzen keine Tests aller Ports, Sanitizer-Varianten oder unbegrenzt großer Speicherfälle. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
 
 
 ### Nachweis pro Flag: offizielle Herkunft, Kompatibilität, tatsächlich gebaut
@@ -762,7 +789,7 @@ Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Tes
 
 ### Cache-Nachweise und Source-Build-Isolation
 
-Auch beim erneuten Aufruf mit `GO_MODE=source` oder `PYTHON_MODE=source` darf ein vorhandenes Binärfile nur wiederverwendet werden, wenn die offizielle Quelladresse, der festgelegte Commit und die SHA256-Summen der aktiven Flagdatei und des tatsächlich gefundenen Programms zum gespeicherten `build-evidence.json` passen. Die Prüfungen werden **vor** der Aktivierung einer gecachten Toolchain durchgeführt; manipulierte oder unvollständige Caches werden mit einem Fehler abgewiesen. Das reine Vorhandensein einer JSON-Datei ist kein Erfolgsnachweis.
+Auch beim erneuten Aufruf mit `GO_MODE=source` oder `PYTHON_MODE=source` darf ein vorhandenes Binärfile nur wiederverwendet werden, wenn die offizielle Quelladresse, der festgelegte Commit und die SHA256-Summen der aktiven Flagdatei und des tatsächlich gefundenen Programms zum gespeicherten `build-evidence.json` passen. Die Prüfungen werden **vor** der Aktivierung einer gecachten Toolchain durchgeführt; manipulierte oder unvollständige Caches werden mit einem Fehler abgewiesen. Beim Python-Source-Cache folgt nach erfolgreicher Herkunfts-/Hashprüfung zusätzlich ein tatsächlicher `_dbm`-/`_decimal`-Funktionstest. Ein alter Cache ohne diese Erweiterungen wird zurückgewiesen und muss frisch gebaut werden. Das reine Vorhandensein einer JSON-Datei ist kein Erfolgsnachweis.
 
 
 ### NGINX 1.31.9: dringendes Sicherheitsupdate (18. November 2026)

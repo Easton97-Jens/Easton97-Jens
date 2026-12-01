@@ -249,6 +249,14 @@ class SettingsBoundaryTests(NativeShellTest):
         self.assert_rejected(result)
         self.assertIn("WORKDIR and installed code must be separate", result.stderr)
 
+    def test_components_cannot_overlap_derived_private_curl_prefix(self):
+        curl = self.work / "uncreated-prefix" / "curl"
+        for value in (curl, curl / "openssl"):
+            with self.subTest(openssl_prefix=value):
+                result = self.validate(OPENSSL_PREFIX=str(value))
+                self.assert_rejected(result)
+                self.assertIn("Component prefixes must not overlap", result.stderr)
+
 
 class StagingBoundaryTests(NativeShellTest):
     def test_stage_outside_workdir_is_rejected_before_installation(self):

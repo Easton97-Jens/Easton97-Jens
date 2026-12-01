@@ -35,6 +35,7 @@ setup_defaults() {
   WORKDIR="${WORKDIR:-$REPO_ROOT/.build/nginx}"
   PREFIX="${PREFIX:-/opt/nginx}"
   OPENSSL_PREFIX="${OPENSSL_PREFIX:-$PREFIX/openssl}"
+  CURL_PREFIX="$PREFIX/curl"
   LUAJIT_PREFIX="${LUAJIT_PREFIX:-$PREFIX/luajit}"
   MODSECURITY_PREFIX="${MODSECURITY_PREFIX:-$PREFIX/modsecurity}"
   APPSEC_PREFIX="${APPSEC_PREFIX:-$PREFIX/openappsec}"
@@ -57,7 +58,7 @@ setup_defaults() {
   done
   TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.29.2+.patch}"
   NGINX_BIN="$PREFIX/sbin/nginx"
-  export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX LUAJIT_PREFIX
+  export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX
   export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
 }
 
@@ -126,7 +127,7 @@ render_nginx_option() {
 
 validate_settings() {
   local key value other
-  for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX WORKDIR CI_DIR; do
+  for key in PREFIX OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX WORKDIR CI_DIR; do
     value="${!key}"
     [[ "$value" =~ ^/[a-zA-Z0-9_./+-]+$ && "$value" != / ]] ||
       die "$key must be an absolute path without spaces or shell metacharacters"
@@ -139,7 +140,7 @@ validate_settings() {
   [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "JOBS must be a positive integer"
   [[ "$NGINX_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$NGINX_GROUP" =~ ^[a-z_][a-z0-9_-]*$ ]] ||
     die "Invalid NGINX_USER/NGINX_GROUP"
-  for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+  for key in PREFIX OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
     value="${!key}"
     case "$value" in
       /usr|/usr/local|/opt|/etc|/bin|/lib|/lib64|/sbin|/var|/home|/root)
@@ -149,10 +150,10 @@ validate_settings() {
     [[ "$WORKDIR/" != "$value/"* && "$value/" != "$WORKDIR/"* ]] ||
       die "WORKDIR and installed code must be separate"
   done
-  for key in OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+  for key in OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
     value="${!key}"
     [[ "$PREFIX/" != "$value/"* ]] || die "$key must not contain the NGINX prefix"
-    for other in OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+    for other in OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
       [[ "$key" == "$other" ]] && continue
       [[ "$value/" != "${!other}/"* ]] || die "Component prefixes must not overlap: $key and $other"
     done
@@ -219,8 +220,9 @@ clone_pinned() {
     [[ -d "$dest/.git" ]] || die "Existing non-repository directory: $dest"
     head="$(git -C "$dest" rev-parse HEAD)"
     [[ "$head" == "$sha" ]] || die "$name has another revision; select a fresh WORKDIR"
-    git -C "$dest" diff --quiet && git -C "$dest" diff --cached --quiet ||
+    if ! git -C "$dest" diff --quiet || ! git -C "$dest" diff --cached --quiet; then
       die "$name contains source changes; use its individual build step or a fresh WORKDIR"
+    fi
     [[ "$(git -C "$dest" remote get-url origin)" == "$url" ]] || die "Unexpected origin for $name"
     log "Reuse pinned, unmodified $name $sha"
     return
@@ -239,8 +241,9 @@ assert_root_owned_path() {
     [[ ! -L "$path" ]] || die "Installation path contains symlink: $path"
     if [[ -e "$path" ]]; then
       uid="$(stat -c %u "$path")"; mode="$(stat -c %a "$path")"
-      [[ "$uid" == 0 ]] && (( (8#$mode & 8#022) == 0 )) ||
+      if [[ "$uid" != 0 ]] || (( (8#$mode & 8#022) != 0 )); then
         die "Installed code needs root-owned, non-writable ancestors: $path"
+      fi
     fi
     path="$(dirname "$path")"
   done
@@ -297,33 +300,42 @@ probe_flag() {
   rm -rf -- "$temp"; return "$result"
 }
 setup_hardening_flags() {
-  command -v "$CC" >/dev/null && command -v "$CXX" >/dev/null || die "Install the selected compiler first (deps command)"
+  if ! command -v "$CC" >/dev/null || ! command -v "$CXX" >/dev/null; then
+    die "Install the selected compiler first (deps command)"
+  fi
   local flag
   HARDEN_CC_FLAGS="$BUILD_CC_OPT $NGINX_CC_EXTRA"
   for flag in -fstack-protector-strong -fstack-clash-protection -D_FORTIFY_SOURCE=3; do
-    probe_flag c "$flag" && probe_flag c++ "$flag" || die "Compiler rejects required flag $flag"
+    if ! probe_flag c "$flag" || ! probe_flag c++ "$flag"; then
+      die "Compiler rejects required flag $flag"
+    fi
   done
   # Validate every selected compiler flag against the actual C/C++ compiler.
-  local -a cc_flags=()
-  read -r -a cc_flags <<< "$HARDEN_CC_FLAGS"
-  for flag in "${cc_flags[@]}"; do
-    probe_flag c "$flag" && probe_flag c++ "$flag" ||
+  local -a selected_cc=()
+  read -r -a selected_cc <<< "$HARDEN_CC_FLAGS"
+  for flag in "${selected_cc[@]}"; do
+    if ! probe_flag c "$flag" || ! probe_flag c++ "$flag"; then
       die "Unsupported selected compiler flag: $flag"
+    fi
   done
   if [[ "$ENABLE_CET" == 1 ]]; then
-    probe_flag c -fcf-protection=full && probe_flag c++ -fcf-protection=full ||
+    if ! probe_flag c -fcf-protection=full || ! probe_flag c++ -fcf-protection=full; then
       die "Compiler rejects requested CET flag"
+    fi
     HARDEN_CC_FLAGS+=" -fcf-protection=full"
   fi
   HARDEN_LD_FLAGS="$BUILD_LD_OPT"
   local -a selected_ld=()
   read -r -a selected_ld <<< "$HARDEN_LD_FLAGS"
   for flag in "${selected_ld[@]}"; do
-    probe_flag c "$flag" && probe_flag c++ "$flag" ||
+    if ! probe_flag c "$flag" || ! probe_flag c++ "$flag"; then
       die "Unsupported selected linker flag: $flag"
+    fi
   done
   if [[ "$ENABLE_LTO" == 1 ]]; then
-    probe_flag c -flto && probe_flag c++ -flto || die "Requested LTO compiler/linker probe failed"
+    if ! probe_flag c -flto || ! probe_flag c++ -flto; then
+      die "Requested LTO compiler/linker probe failed"
+    fi
     HARDEN_CC_FLAGS+=" -flto"; HARDEN_LD_FLAGS+=" -flto"
   fi
   LIB_CC_FLAGS="$HARDEN_CC_FLAGS -fPIC"
@@ -378,7 +390,7 @@ PY
   fi
   candidate="$(mktemp "$WORKDIR/profile.XXXXXX")"
   {
-    for key in PREFIX OPENSSL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX \
+    for key in PREFIX OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX \
       CC CXX HARDEN_CC_FLAGS HARDEN_LD_FLAGS RUST_TOOLCHAIN NGINX_USER NGINX_GROUP \
       ENABLE_FIPS ENABLE_HTTP3 ENABLE_BROTLI ENABLE_ZSTD ENABLE_GEOIP2 ENABLE_ACME \
       ENABLE_HTTP_LUA ENABLE_MODSECURITY ENABLE_OPENAPPSEC ENABLE_VTS ENABLE_STS \
@@ -416,7 +428,7 @@ build_environment() {
   export OPENSSL_INCLUDE_DIR="$OPENSSL_PREFIX/include" OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=0
   unset X86_64_UNKNOWN_LINUX_GNU_OPENSSL_DIR X86_64_UNKNOWN_LINUX_GNU_OPENSSL_LIB_DIR
   unset X86_64_UNKNOWN_LINUX_GNU_OPENSSL_INCLUDE_DIR X86_64_UNKNOWN_LINUX_GNU_OPENSSL_STATIC
-  export PKG_CONFIG_PATH="$OPENSSL_PREFIX/lib/pkgconfig:$LUAJIT_PREFIX/lib/pkgconfig:$MODSECURITY_PREFIX/lib/pkgconfig"
+  export PKG_CONFIG_PATH="$OPENSSL_PREFIX/lib/pkgconfig:$CURL_PREFIX/lib/pkgconfig:$LUAJIT_PREFIX/lib/pkgconfig:$MODSECURITY_PREFIX/lib/pkgconfig"
   export CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" LDFLAGS="$HARDEN_LD_FLAGS"
   export RUSTFLAGS="-C relocation-model=pic -C force-frame-pointers=yes -C overflow-checks=yes"
   export NGX_RUSTC_OPT=--locked
@@ -433,7 +445,7 @@ step_deps() {
     build-essential clang lld libclang-dev cmake ninja-build git ca-certificates \
     curl python3 perl pkgconf autoconf automake libtool libtool-bin patch \
     binutils file rustc cargo zlib1g-dev libpcre2-dev libbrotli-dev libzstd-dev \
-    libmaxminddb-dev libyajl-dev libxml2-dev libcurl4-openssl-dev liblmdb-dev \
+    libmaxminddb-dev libyajl-dev libxml2-dev liblmdb-dev libpsl-dev libidn2-dev libnghttp2-dev \
     libgd-dev libxslt1-dev libldap2-dev libsasl2-dev libatomic-ops-dev
 }
 step_rust() {
@@ -444,8 +456,9 @@ step_rust() {
     command -v rustup >/dev/null || die "Install the selected Rust toolchain separately"
     rustup run "$RUST_TOOLCHAIN" rustc --version >/dev/null || die "Requested Rust toolchain is not installed"
     export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
-    export NGX_CARGO="$(rustup which --toolchain "$RUST_TOOLCHAIN" cargo)"
-    export RUSTC="$(rustup which --toolchain "$RUST_TOOLCHAIN" rustc)"
+    NGX_CARGO="$(rustup which --toolchain "$RUST_TOOLCHAIN" cargo)"
+    RUSTC="$(rustup which --toolchain "$RUST_TOOLCHAIN" rustc)"
+    export NGX_CARGO RUSTC
   else
     export NGX_CARGO=/usr/bin/cargo RUSTC=/usr/bin/rustc
   fi
@@ -472,6 +485,7 @@ step_clone() {
     clone_pinned ngx_devel_kit "$lib/ngx_devel_kit"
   fi
   if [[ "$ENABLE_MODSECURITY" == 1 ]]; then
+    clone_pinned curl "$WORKDIR/deps-src/curl"
     clone_pinned ModSecurity "$WORKDIR/deps-src/ModSecurity"
     clone_pinned ModSecurity-nginx "$lib/ModSecurity-nginx"
   fi
@@ -582,18 +596,62 @@ EOF
     --output "$CI_DIR/openssl-build-evidence.json" ||
     die "OpenSSL build evidence recording failed"
 )
+step_curl() (
+  [[ "$ENABLE_MODSECURITY" == 1 ]] || exit 0
+  local stage build="$WORKDIR/curl-build"
+  stage="$(new_stage curl)"
+  # ModSecurity's HTTPS client must share NGINX's private OpenSSL. Distro
+  # LDAP/SSH/Kerberos backends can transitively pull in a different crypto ABI.
+  cmake -S "$WORKDIR/deps-src/curl" -B "$build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$CURL_PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_C_COMPILER="$CC" \
+    -DCMAKE_C_FLAGS="$LIB_CC_FLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$HARDEN_LD_FLAGS -pie" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$HARDEN_LD_FLAGS" \
+    -DCMAKE_INSTALL_RPATH="$CURL_PREFIX/lib;$OPENSSL_PREFIX/lib" \
+    -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DBUILD_STATIC_CURL=OFF \
+    -DBUILD_CURL_EXE=ON -DBUILD_TESTING=OFF \
+    -DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF \
+    -DCURL_USE_OPENSSL=ON -DOPENSSL_ROOT_DIR="$OPENSSL_PREFIX" \
+    -DOPENSSL_INCLUDE_DIR="$OPENSSL_PREFIX/include" \
+    -DOPENSSL_SSL_LIBRARY="$OPENSSL_PREFIX/lib/libssl.so" \
+    -DOPENSSL_CRYPTO_LIBRARY="$OPENSSL_PREFIX/lib/libcrypto.so" \
+    -DCURL_USE_GNUTLS=OFF -DCURL_USE_MBEDTLS=OFF -DCURL_USE_WOLFSSL=OFF \
+    -DCURL_USE_RUSTLS=OFF -DCURL_DISABLE_LDAP=ON -DCURL_DISABLE_LDAPS=ON \
+    -DCURL_USE_LIBSSH=OFF -DCURL_USE_LIBSSH2=OFF \
+    -DCURL_USE_GSSAPI=OFF -DCURL_USE_GSASL=OFF \
+    -DCURL_USE_LIBPSL=ON -DUSE_LIBIDN2=ON -DUSE_NGHTTP2=ON \
+    -DUSE_NGTCP2=OFF -DUSE_QUICHE=OFF \
+    -DCURL_ZLIB=ON -DCURL_BROTLI=ON -DCURL_ZSTD=ON \
+    -DCURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    -DCURL_CA_PATH=/etc/ssl/certs \
+    2>&1 | tee "$CI_DIR/curl-configure.log"
+  cp "$build/CMakeCache.txt" "$CI_DIR/curl-CMakeCache.txt"
+  cmake --build "$build" --parallel "$JOBS" \
+    2>&1 | tee "$CI_DIR/curl-build.log"
+  DESTDIR="$stage" cmake --install "$build"
+  install_stage "$stage"
+  "$CURL_PREFIX/bin/curl" --version | tee "$CI_DIR/curl-version.txt"
+  env OPENSSL_PREFIX="$OPENSSL_PREFIX" OPENSSL_LIBDIR="$OPENSSL_PREFIX/lib" \
+    VERIFY_REPORT_DIR="$CI_DIR/curl-dependencies" \
+    bash "$SCRIPT_DIR/verify-nginx-build.sh" --dependencies-only "$CURL_PREFIX/lib/libcurl.so"
+)
 step_modsecurity() (
   [[ "$ENABLE_MODSECURITY" == 1 ]] || exit 0
   cd "$WORKDIR/deps-src/ModSecurity"
   local stage
   stage="$(new_stage modsecurity)"
+  [[ -f "$CURL_PREFIX/lib/pkgconfig/libcurl.pc" ]] ||
+    die "Build the private curl dependency first (curl command)"
+  [[ "$(pkg-config --variable=prefix libcurl)" == "$CURL_PREFIX" ]] ||
+    die "ModSecurity must use private libcurl metadata"
   [[ ! -f Makefile ]] || make distclean
   sh build.sh
   # ModSecurity Lua rules are independent of NGINX Lua/CrowdSec.
   env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
-    LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$MODSECURITY_PREFIX/lib" \
+    LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$MODSECURITY_PREFIX/lib -Wl,-rpath,$CURL_PREFIX/lib" \
     ./configure "--prefix=$MODSECURITY_PREFIX" --disable-static --disable-debug-logs \
-      --with-pcre2 --with-lmdb --with-libxml --without-lua --with-curl=/usr/bin/curl-config --with-yajl \
+      --with-pcre2 --with-lmdb --with-libxml --without-lua "--with-curl=$CURL_PREFIX" --with-yajl \
       2>&1 | tee "$CI_DIR/modsecurity-configure.log"
   make -j"$JOBS" 2>&1 | tee "$CI_DIR/modsecurity-build.log"
   make DESTDIR="$stage" install
@@ -862,7 +920,7 @@ step_verify() {
 usage() {
   cat <<'EOF'
 Usage: build-nginx.sh [--config FILE] [--interactive] COMMAND
-Commands: deps clone rust luajit openssl modsecurity patches configure build install
+Commands: deps clone rust luajit openssl curl modsecurity patches configure build install
           lua openappsec verify manifest all
 deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
 it never starts/reloads NGINX or configures external WAF agents.
@@ -894,7 +952,7 @@ main() {
   (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not with sudo"
   [[ "$(uname -m)" == x86_64 ]] || die "This compiler profile targets x86-64"
   mkdir -p "$WORKDIR" "$CI_DIR"
-  for path in "$PREFIX" "$OPENSSL_PREFIX" "$LUAJIT_PREFIX" "$MODSECURITY_PREFIX" "$APPSEC_PREFIX"; do
+  for path in "$PREFIX" "$OPENSSL_PREFIX" "$CURL_PREFIX" "$LUAJIT_PREFIX" "$MODSECURITY_PREFIX" "$APPSEC_PREFIX"; do
     assert_root_owned_path "$path"
   done
   ensure_deps_lock
@@ -913,6 +971,7 @@ main() {
       case "$command" in
         luajit) run_step LuaJIT step_luajit ;;
         openssl) run_step OpenSSL-und-FIPS step_openssl ;;
+        curl) run_step Privates-curl step_curl ;;
         modsecurity) run_step ModSecurity step_modsecurity ;;
         configure) run_step NGINX-Konfiguration step_configure ;;
         build|build-nginx) run_step NGINX-Kompilierung step_build ;;
@@ -926,6 +985,7 @@ main() {
           run_step Patchprüfung step_patches
           run_step LuaJIT step_luajit
           run_step OpenSSL-und-FIPS step_openssl
+          run_step Privates-curl step_curl
           run_step ModSecurity step_modsecurity
           run_step NGINX-Konfiguration step_configure
           run_step NGINX-Kompilierung step_build

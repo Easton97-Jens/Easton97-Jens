@@ -20,14 +20,16 @@ toolchain_clone_pinned() {
   actual="$(git -C "$dest" remote get-url origin)" || return 1
   [[ "$head" == "$sha" && "$actual" == "$origin" ]] ||
     { toolchain_error "$name source revision/origin differs from pinned official code"; return 1; }
-  git -C "$dest" diff --quiet && git -C "$dest" diff --cached --quiet ||
-    { toolchain_error "$name checkout contains unreviewed changes"; return 1; }
+  if ! git -C "$dest" diff --quiet || ! git -C "$dest" diff --cached --quiet; then
+    toolchain_error "$name checkout contains unreviewed changes"
+    return 1
+  fi
 }
 
 # Cached source binaries must still match the pinned source, selected config and digest.
 toolchain_verify_cache() {
   local evidence="$1" component="$2" sha="$3" binary="$4" conf="$5"
-  python3 - "$evidence" "$component" "$sha" "$binary" "$conf" <<'PY'
+  python3 - "$evidence" "$component" "$sha" "$binary" "$conf" <<'PY' || return 1
 import hashlib
 import json
 from pathlib import Path
@@ -58,6 +60,28 @@ if (data.get("component") != component or
     data.get("smoke_test") != "passed"):
     raise SystemExit("Toolchain cache: source/flag/binary proof mismatch")
 PY
+  if [[ "$component" == python ]]; then
+    # A cached binary must also satisfy the current runtime extension contract.
+    "$binary" -I - <<'PY'
+import _dbm
+import _decimal
+import decimal
+from pathlib import Path
+import tempfile
+
+if decimal.Decimal is not _decimal.Decimal:
+    raise SystemExit("Toolchain cache: decimal is not using the native extension")
+if decimal.Decimal("0.1") + decimal.Decimal("0.2") != decimal.Decimal("0.3"):
+    raise SystemExit("Toolchain cache: decimal arithmetic failed")
+with tempfile.TemporaryDirectory(prefix="python-cache-dbm-") as directory:
+    path = str(Path(directory) / "probe")
+    with _dbm.open(path, "c") as database:
+        database[b"probe"] = b"verified"
+    with _dbm.open(path, "r") as database:
+        if database[b"probe"] != b"verified":
+            raise SystemExit("Toolchain cache: DBM roundtrip failed")
+PY
+  fi
 }
 
 toolchain_prepare() {

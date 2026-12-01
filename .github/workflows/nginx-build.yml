@@ -171,6 +171,8 @@ jobs:
         run: bash scripts/build-nginx.sh luajit
       - name: Build, test and install private OpenSSL and FIPS provider
         run: bash scripts/build-nginx.sh openssl
+      - name: Build private curl against the same OpenSSL
+        run: bash scripts/build-nginx.sh curl
       - name: Build ModSecurity
         run: bash scripts/build-nginx.sh modsecurity
       - name: Configure NGINX

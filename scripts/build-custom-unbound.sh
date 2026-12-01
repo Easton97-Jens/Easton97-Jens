@@ -65,10 +65,8 @@ BUILD_LOG=""
 
 DEP_COUNT=0
 DEP_ORDER=()
-declare -A DEP_TYPE=()
 declare -A DEP_URL=()
 declare -A DEP_COMMIT=()
-declare -A DEP_FROM=()
 declare -A DEP_SOURCE_DIR=()
 
 declare -a SELECTED_DEPS=()
@@ -156,18 +154,19 @@ setup_global_tls_env() {
   unset OPENSSL_ROOT_DIR
   export OPENSSL_ROOT_DIR="$TLS_DEP_PREFIX"
 
-  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib/pkgconfig" "${PKG_CONFIG_PATH:-}")"
-  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64/pkgconfig" "$PKG_CONFIG_PATH")"
-  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LD_LIBRARY_PATH:-}")"
-  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LD_LIBRARY_PATH")"
-  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LIBRARY_PATH:-}")"
-  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LIBRARY_PATH")"
-  export C_INCLUDE_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/include" "${C_INCLUDE_PATH:-}")"
-  export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$TLS_DEP_PREFIX/include")"
-  export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$TLS_DEP_PREFIX/lib")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-L$TLS_DEP_PREFIX/lib64")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib64")"
+  PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib/pkgconfig" "${PKG_CONFIG_PATH:-}")" || return 1
+  PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64/pkgconfig" "$PKG_CONFIG_PATH")" || return 1
+  LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LD_LIBRARY_PATH:-}")" || return 1
+  LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LD_LIBRARY_PATH")" || return 1
+  LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LIBRARY_PATH:-}")" || return 1
+  LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LIBRARY_PATH")" || return 1
+  C_INCLUDE_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/include" "${C_INCLUDE_PATH:-}")" || return 1
+  CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$TLS_DEP_PREFIX/include")" || return 1
+  LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$TLS_DEP_PREFIX/lib")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-L$TLS_DEP_PREFIX/lib64")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib64")" || return 1
+  export PKG_CONFIG_PATH LD_LIBRARY_PATH LIBRARY_PATH C_INCLUDE_PATH CPPFLAGS LDFLAGS
 
   resolve_tls_openssl_libraries
 
@@ -261,7 +260,7 @@ verify_target_tls_linkage() {
   local target="$1"
   local dep="$2"
   local context="$3"
-  local out ssl_lines canonical_prefix library arrow resolved remainder canonical_library signature=""
+  local out ssl_lines canonical_prefix library arrow resolved canonical_library signature=""
 
   [[ -e "$target" ]] || die "Validation target missing for dependency '$dep': $target"
   IFS= read -r -N 4 signature < "$target" || true
@@ -291,7 +290,7 @@ verify_target_tls_linkage() {
 
   printf '%s\n' "$ssl_lines"
   canonical_prefix="$(realpath -e "$TLS_DEP_PREFIX")"
-  while read -r library arrow resolved remainder; do
+  while read -r library arrow resolved _; do
     [[ "$arrow" != "=>" || "$resolved" != "not" ]] || die "Unresolved TLS library '$library' in $target"
     [[ "$arrow" == "=>" ]] || resolved="$library"
     canonical_library="$(realpath -e "$resolved")" || die "Cannot resolve TLS library path '$resolved' in $target"
@@ -329,8 +328,6 @@ cleanup() {
     log "Keeping temporary directory because --keep-workdir was set"
   fi
 }
-trap cleanup EXIT
-
 backup_file_or_dir() {
   local path="$1"
   [[ -e "$path" ]] || return 0
@@ -370,7 +367,7 @@ verify_sha256_lockfile() {
 
 parse_deps_lock() {
   local lockfile="$1"
-  local line trimmed content from_ref
+  local line trimmed content
   local -a fields
 
   DEP_COUNT=0
@@ -381,15 +378,7 @@ parse_deps_lock() {
     [[ "$trimmed" =~ ^[[:space:]]*$ ]] && continue
     [[ "$trimmed" =~ ^[[:space:]]*# ]] && continue
 
-    from_ref=""
-    content="$trimmed"
-
-    if [[ "$trimmed" == *"#"* ]]; then
-      if [[ "$trimmed" =~ \#[[:space:]]*from:([^[:space:]]+) ]]; then
-        from_ref="${BASH_REMATCH[1]}"
-      fi
-      content="${trimmed%%#*}"
-    fi
+    content="${trimmed%%#*}"
 
     read -r -a fields <<<"$content"
     [[ ${#fields[@]} -ge 5 ]] || die "Invalid deps.lock line: $line"
@@ -397,10 +386,8 @@ parse_deps_lock() {
     [[ "${fields[3]}" == "commit" ]] || die "Invalid deps.lock entry (expected column 4 to be 'commit'): $line"
     [[ "${fields[4]}" =~ ^[0-9a-fA-F]{7,64}$ ]] || die "Invalid commit hash in deps.lock entry: $line"
 
-    DEP_TYPE["${fields[1]}"]="${fields[0]}"
     DEP_URL["${fields[1]}"]="${fields[2]}"
     DEP_COMMIT["${fields[1]}"]="${fields[4]}"
-    DEP_FROM["${fields[1]}"]="$from_ref"
     DEP_ORDER+=("${fields[1]}")
     DEP_COUNT=$((DEP_COUNT + 1))
   done <"$lockfile"
@@ -601,14 +588,16 @@ build_dependency_if_needed() {
       ;;
     nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
       local dep_rpath="$dep_prefix/lib;$dep_prefix/lib64;$TLS_DEP_PREFIX/lib;$TLS_DEP_PREFIX/lib64"
+      # Only this dependency's child commands receive these extra runtime paths.
+      local LDFLAGS="${LDFLAGS:-}" runtime_dir
+      for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
+        LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$runtime_dir")" || return 1
+      done
+      export LDFLAGS
       mkdir -p "$dep_build" "$dep_prefix"
       log "Building optional dependency: $dep"
       (
         cd "$src"
-        local runtime_dir
-        for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
-          export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-Wl,-rpath,$runtime_dir")"
-        done
         if [[ -x ./autogen.sh ]]; then
           ./autogen.sh
         fi
@@ -697,21 +686,24 @@ configure_unbound() {
   if [[ ${#pkg_paths[@]} -gt 0 ]]; then
     local p
     for p in "${pkg_paths[@]}"; do
-      export PKG_CONFIG_PATH="$(prepend_colon_path_once "$p" "${PKG_CONFIG_PATH:-}")"
+      PKG_CONFIG_PATH="$(prepend_colon_path_once "$p" "${PKG_CONFIG_PATH:-}")" || return 1
     done
+    export PKG_CONFIG_PATH
   fi
   if [[ ${#include_paths[@]} -gt 0 ]]; then
     local i
     for i in "${include_paths[@]}"; do
-      export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$i")"
+      CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$i")" || return 1
     done
+    export CPPFLAGS
   fi
   if [[ ${#lib_paths[@]} -gt 0 ]]; then
     local l
     for l in "${lib_paths[@]}"; do
-      export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")"
-      export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")"
+      LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")" || return 1
+      LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")" || return 1
     done
+    export LDFLAGS
   fi
 
   cfg=(
@@ -801,6 +793,7 @@ summarize() {
 }
 
 main() {
+  trap cleanup EXIT
   local option
   while [[ $# -gt 0 ]]; do
     option="$1"
@@ -942,4 +935,6 @@ main() {
   summarize
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

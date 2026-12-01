@@ -27,7 +27,7 @@ jobs:
 
       - name: Run ShellCheck
         run: |
-          find scripts -type f -name "*.sh" -print0 | xargs -0 shellcheck || true
+          find scripts -type f -name "*.sh" -print0 | xargs -0 shellcheck
 
   python-tests:
     runs-on: ubuntu-26.04
