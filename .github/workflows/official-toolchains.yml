@@ -94,21 +94,21 @@ jobs:
             exit 1
           fi
           {
-            echo 'Resources before adding the dedicated 12 GiB Go CI swap file:'
+            echo 'Resources before adding the dedicated 10 GiB Go CI swap file:'
             free -h
             df -h "$SOURCE_BUILD_DIR"
             swapon --show --bytes
           } | tee "$SOURCE_BUILD_DIR/resources.log"
           available="$(df -B1 --output=avail "$SOURCE_BUILD_DIR" | tail -n 1)"
           # Keep 6 GiB free for the checkout, compiler, cache and test files.
-          required=$((18 * 1024 * 1024 * 1024))
+          required=$((16 * 1024 * 1024 * 1024))
           if ((available < required)); then
-            echo "::error::Full Go suite needs 12 GiB temporary swap plus 6 GiB free disk; available bytes: $available"
+            echo "::error::Full Go suite needs 10 GiB temporary swap plus 6 GiB free disk; available bytes: $available"
             exit 1
           fi
           sudo install -m 0600 /dev/null "$swap_file"
           echo 'swap_created=true' >> "$GITHUB_OUTPUT"
-          sudo fallocate -l 12GiB "$swap_file"
+          sudo fallocate -l 10GiB "$swap_file"
           sudo mkswap "$swap_file"
           sudo swapon "$swap_file"
           swapon --show --bytes | tee -a "$SOURCE_BUILD_DIR/resources.log"
