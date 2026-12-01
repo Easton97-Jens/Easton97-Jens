@@ -96,7 +96,8 @@ jobs:
             swapon --show --bytes
           } | tee "$SOURCE_BUILD_DIR/resources.log"
           target_swap=$((10 * 1024 * 1024 * 1024))
-          reserve=$((6 * 1024 * 1024 * 1024))
+          # Capacity budget for the full source build, cache and upstream tests.
+          reserve=$((20 * 1024 * 1024 * 1024))
           swap_free_kib="$(awk '$1 == "SwapFree:" { print $2 }' /proc/meminfo)"
           page_size="$(getconf PAGESIZE)"
           [[ "$swap_free_kib" =~ ^[0-9]+$ && "$page_size" =~ ^[1-9][0-9]*$ ]] || {
@@ -114,21 +115,54 @@ jobs:
           printf 'Go swap bytes: target_free=%s existing_free=%s deficit=%s allocation=%s page_size=%s\n' \
             "$target_swap" "$swap_free" "$deficit" "$allocation" "$page_size" \
             | tee -a "$SOURCE_BUILD_DIR/resources.log"
+          if ((allocation > 0)) && [[ -e "$swap_file" || -L "$swap_file" ]]; then
+            echo '::error::Refusing to replace an existing Go CI swap path.'
+            exit 1
+          fi
           available="$(df -B1 --output=avail "$SOURCE_BUILD_DIR" | tail -n 1)"
-          # Keep 6 GiB free for the checkout, compiler, cache and test files.
           required=$((allocation + reserve))
           if ((available < required)); then
-            echo "::error::Full Go suite needs $allocation bytes extra swap plus 6 GiB free disk; available bytes: $available"
+            if [[ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
+              echo '::error::Insufficient disk for Go swap plus 20 GiB reserve; SDK cleanup is restricted to GitHub-hosted runners.'
+              exit 1
+            fi
+            # Only these unrelated SDK trees may be reclaimed on this disposable job.
+            for sdk in /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/local/.ghcup; do
+              if ((available >= required)); then break; fi
+              if ! sudo test -e "$sdk" && ! sudo test -L "$sdk"; then
+                printf 'Unused SDK path is absent: %s\n' "$sdk" | tee -a "$SOURCE_BUILD_DIR/resources.log"
+                continue
+              fi
+              if ! sudo test -d "$sdk" || sudo test -L "$sdk" || \
+                  [[ "$(sudo realpath -e -- "$sdk")" != "$sdk" ]]; then
+                echo "::error::Refusing unsafe SDK cleanup path: $sdk"
+                exit 1
+              fi
+              {
+                printf 'Reclaiming unused hosted SDK: %s\n' "$sdk"
+                sudo du -B1 -sx -- "$sdk"
+                df -B1 "$SOURCE_BUILD_DIR"
+              } | tee -a "$SOURCE_BUILD_DIR/resources.log"
+              sudo rm -rf --one-file-system -- "$sdk"
+              previous_available="$available"
+              available="$(df -B1 --output=avail "$SOURCE_BUILD_DIR" | tail -n 1)"
+              {
+                printf 'Removed SDK %s; reclaimed bytes=%s; available bytes=%s\n' \
+                  "$sdk" "$((available - previous_available))" "$available"
+                df -B1 "$SOURCE_BUILD_DIR"
+              } | tee -a "$SOURCE_BUILD_DIR/resources.log"
+            done
+          fi
+          printf 'Go disk bytes: available=%s required=%s post_swap_reserve=%s\n' \
+            "$available" "$required" "$reserve" | tee -a "$SOURCE_BUILD_DIR/resources.log"
+          if ((available < required)); then
+            echo "::error::Full Go suite needs $allocation bytes extra swap plus 20 GiB free disk; available bytes after allowed cleanup: $available"
             exit 1
           fi
           if ((allocation == 0)); then
             echo 'Existing free swap meets the target; no swap file will be created.' \
               | tee -a "$SOURCE_BUILD_DIR/resources.log"
             exit 0
-          fi
-          if [[ -e "$swap_file" || -L "$swap_file" ]]; then
-            echo '::error::Refusing to replace an existing Go CI swap path.'
-            exit 1
           fi
           sudo install -m 0600 /dev/null "$swap_file"
           echo 'swap_created=true' >> "$GITHUB_OUTPUT"

@@ -216,75 +216,184 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
                     self.assertIsNone(proof["full_test_resources"])
 
-    def test_go_ci_swap_preparation_handles_runner_layouts(self):
-        """Run the actual CI arithmetic with fake sensors and no real swap changes."""
+    def run_go_ci_resource_preparation(self, disk, free_swap, *, sdks=None,
+                                       runner="github-hosted", existing_path=False):
+        """Execute the actual CI block without deleting SDKs or allocating real swap."""
         workflow = (ROOT / ".github/workflows/official-toolchains.yml").read_text()
         step = workflow.split("      - name: Prepare temporary swap for the full Go suite\n", 1)[1]
         step = step.split("\n      - name:", 1)[0]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        cases = (
-            ("runner_without_swap", 17829273600, 0, False, 10737422336, 0),
-            ("runner_with_3gib_swap", 14149464064, 3221221376, False, 7516200960, 0),
-            ("already_sufficient", 8589934592, 10737418240, True, None, 0),
-            ("insufficient_disk", 14149464064, 0, False, None, 1),
-            ("existing_path", 17829273600, 0, True, None, 1),
-        )
-        for name, disk, free_swap, existing_path, allocation, status in cases:
-            with self.subTest(layout=name), tempfile.TemporaryDirectory() as temporary:
-                root = pathlib.Path(temporary)
-                commands = root / "commands"
-                commands.mkdir()
-                work = root / "work"
-                work.mkdir()
-                swap_file = work / "ci-go.swap"
-                if existing_path:
-                    swap_file.write_text("existing file must remain untouched\n")
-                environment = dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}",
-                                   SOURCE_BUILD_DIR=str(work), GITHUB_OUTPUT=str(root / "outputs"),
-                                   FIXTURE_DISK_BYTES=str(disk), FIXTURE_SWAP_FREE_KIB=str(free_swap // 1024),
-                                   FIXTURE_ALLOCATION=str(root / "allocation"))
-                stand_ins = {
-                    "df": """\
-                        if [[ "$1" == -B1 ]]; then
-                          printf 'Avail\\n%s\\n' "$FIXTURE_DISK_BYTES"
-                        else
-                          echo 'fixture disk inventory'
-                        fi
-                        """,
-                    "free": "echo 'fixture memory inventory'\n",
-                    "swapon": "echo 'fixture existing swap inventory'\n",
-                    "awk": "printf '%s\\n' \"$FIXTURE_SWAP_FREE_KIB\"\n",
-                    "getconf": "echo 4096\n",
-                    "sudo": """\
-                        case "$1" in
-                          install) shift; exec install "$@" ;;
-                          fallocate) printf '%s\\n' "$3" > "$FIXTURE_ALLOCATION" ;;
-                          mkswap|swapon) exit 0 ;;
-                          *) exit 99 ;;
-                        esac
-                        """,
-                }
-                for program, body in stand_ins.items():
-                    path = commands / program
-                    path.write_text("#!/usr/bin/env bash\nset -eu\n" + textwrap.dedent(body))
-                    path.chmod(0o755)
-                result = subprocess.run(["bash", "-c", script], env=environment,
-                                        capture_output=True, text=True)
-                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                outputs = root / "outputs"
-                output_text = outputs.read_text() if outputs.exists() else ""
-                if allocation is None:
-                    self.assertFalse((root / "allocation").exists())
-                    self.assertNotIn("swap_created=true", output_text)
-                    self.assertEqual(swap_file.exists(), existing_path)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            commands = root / "commands"
+            commands.mkdir()
+            work = root / "work"
+            work.mkdir()
+            swap_file = work / "ci-go.swap"
+            if existing_path:
+                swap_file.write_text("existing file must remain untouched\n")
+            state_path = root / "state.json"
+            state_path.write_text(json.dumps({
+                "disk": disk, "swap_free_kib": free_swap // 1024, "sdks": sdks or {},
+                "removed": [], "calls": [], "allocation": None,
+            }))
+            environment = dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}",
+                               SOURCE_BUILD_DIR=str(work), GITHUB_OUTPUT=str(root / "outputs"),
+                               FIXTURE_STATE=str(state_path))
+            environment.pop("RUNNER_ENVIRONMENT", None)
+            if runner is not None:
+                environment["RUNNER_ENVIRONMENT"] = runner
+            stand_in = f"#!{sys.executable}\n" + textwrap.dedent("""\
+                import json
+                import os
+                from pathlib import Path
+                import sys
+
+                program = Path(sys.argv[0]).name
+                args = sys.argv[1:]
+                state_path = Path(os.environ["FIXTURE_STATE"])
+                state = json.loads(state_path.read_text())
+                state["calls"].append([program, *args])
+                state_path.write_text(json.dumps(state))
+                if program == "df":
+                    print("Avail\\n" + str(state["disk"]) if "--output=avail" in args
+                          else "fixture available disk bytes: " + str(state["disk"]))
+                elif program in ("free", "swapon"):
+                    print("fixture resource inventory")
+                elif program == "awk":
+                    print(state["swap_free_kib"])
+                elif program == "getconf":
+                    assert args == ["PAGESIZE"]
+                    print(4096)
+                elif program == "sudo":
+                    operation, args = args[0], args[1:]
+                    path = args[-1]
+                    sdk = state["sdks"].get(path, {})
+                    kind = sdk.get("kind", "missing")
+                    if operation == "test":
+                        assert len(args) == 2
+                        present = {"-e": kind not in ("missing", "dangling_symlink"),
+                                   "-d": kind in ("directory", "symlink"),
+                                   "-L": kind in ("symlink", "dangling_symlink")}
+                        sys.exit(0 if present[args[0]] else 1)
+                    elif operation == "realpath":
+                        assert args == ["-e", "--", path]
+                        print(sdk.get("canonical", path))
+                    elif operation == "du":
+                        assert args == ["-B1", "-sx", "--", path]
+                        print(str(sdk["bytes"]) + "\\t" + path)
+                    elif operation == "rm":
+                        # Model only the exact SDK deletion request; never remove a real SDK.
+                        assert args == ["-rf", "--one-file-system", "--", path]
+                        assert kind == "directory" and path in state["sdks"]
+                        state["disk"] += sdk["bytes"]
+                        state["removed"].append(path)
+                        sdk["kind"] = "missing"
+                    elif operation == "install":
+                        assert args == ["-m", "0600", "/dev/null", path]
+                        assert path == os.environ["SOURCE_BUILD_DIR"] + "/ci-go.swap"
+                        Path(path).write_bytes(b"")
+                        Path(path).chmod(0o600)
+                    elif operation == "fallocate":
+                        assert args[:1] == ["-l"] and len(args) == 3
+                        assert path == os.environ["SOURCE_BUILD_DIR"] + "/ci-go.swap"
+                        state["allocation"] = int(args[1])
+                        state["disk"] -= int(args[1])
+                    elif operation not in ("mkswap", "swapon"):
+                        raise AssertionError("unexpected sudo command: " + operation)
                 else:
-                    self.assertEqual(int((root / "allocation").read_text()), allocation)
-                    self.assertIn("swap_created=true", output_text)
-                    self.assertEqual(swap_file.stat().st_mode & 0o777, 0o600)
-                    self.assertGreaterEqual(free_swap + allocation - 4096, 10737418240)
-                    self.assertGreaterEqual(disk - allocation, 6442450944)
+                    raise AssertionError("unexpected command: " + program)
+                state_path.write_text(json.dumps(state))
+                """)
+            for program in ("df", "free", "swapon", "awk", "getconf", "sudo"):
+                path = commands / program
+                path.write_text(stand_in)
+                path.chmod(0o755)
+            result = subprocess.run(["bash", "-c", script], env=environment,
+                                    capture_output=True, text=True)
+            outputs = root / "outputs"
+            return result, json.loads(state_path.read_text()), {
+                "outputs": outputs.read_text() if outputs.exists() else "",
+                "swap_contents": swap_file.read_text() if swap_file.exists() else None,
+                "swap_mode": swap_file.stat().st_mode & 0o777 if swap_file.exists() else None,
+                "resources": (work / "resources.log").read_text(),
+            }
+
+    def test_go_ci_swap_preparation_handles_runner_layouts(self):
+        gib = 1024 ** 3
+        sdks = {path: {"kind": "directory", "bytes": 8 * gib} for path in (
+            "/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup")}
+        cases = (
+            ("runner_without_swap", 17829273600, 0, False, 10737422336, 0, 2),
+            ("runner_with_3gib_swap", 14149464064, 3221221376, False, 7516200960, 0, 2),
+            ("already_sufficient", 24 * gib, 10 * gib, True, None, 0, 0),
+            ("sufficient_disk", 40 * gib, 0, False, 10737422336, 0, 0),
+            ("existing_path", 17829273600, 0, True, None, 1, 0),
+        )
+        for name, disk, free_swap, existing_path, allocation, status, removals in cases:
+            with self.subTest(layout=name):
+                result, state, files = self.run_go_ci_resource_preparation(
+                    disk, free_swap, sdks=sdks, existing_path=existing_path)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertEqual(state["allocation"], allocation)
+                self.assertEqual(state["removed"], list(sdks)[:removals])
+                if allocation is None:
+                    self.assertNotIn("swap_created=true", files["outputs"])
+                    self.assertEqual(files["swap_contents"] is not None, existing_path)
+                else:
+                    self.assertIn("swap_created=true", files["outputs"])
+                    self.assertEqual(files["swap_mode"], 0o600)
+                    self.assertGreaterEqual(free_swap + allocation - 4096, 10 * gib)
+                    self.assertGreaterEqual(state["disk"], 20 * gib)
                 if existing_path:
-                    self.assertEqual(swap_file.read_text(), "existing file must remain untouched\n")
+                    self.assertEqual(files["swap_contents"], "existing file must remain untouched\n")
+                if removals:
+                    self.assertIn("reclaimed bytes=", files["resources"])
+
+    def test_go_ci_disk_cleanup_is_hosted_only_and_bounded(self):
+        gib = 1024 ** 3
+        allowed = ("/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup")
+        cases = (
+            ("self_hosted", "self-hosted", (20, 20, 20), 1, ()),
+            ("unset_runner", None, (20, 20, 20), 1, ()),
+            ("unknown_runner", "other", (20, 20, 20), 1, ()),
+            ("stop_after_first", "github-hosted", (20, 20, 20), 0, allowed[:1]),
+            ("use_last_candidate", "github-hosted", (6, 6, 6), 0, allowed),
+            ("still_insufficient", "github-hosted", (1, 1, 1), 1, allowed),
+            ("missing_first", "github-hosted", (None, 20, 20), 0, allowed[1:2]),
+        )
+        for name, runner, sizes, status, removed in cases:
+            with self.subTest(case=name):
+                sdks = {path: {"kind": "directory", "bytes": size * gib}
+                        for path, size in zip(allowed, sizes) if size is not None}
+                result, state, files = self.run_go_ci_resource_preparation(
+                    16 * gib, 0, sdks=sdks, runner=runner)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertEqual(state["removed"], list(removed))
+                measured = [call[-1] for call in state["calls"] if call[:2] == ["sudo", "du"]]
+                self.assertEqual(measured, list(removed))
+                if status:
+                    self.assertIsNone(state["allocation"])
+                    self.assertNotIn("swap_created=true", files["outputs"])
+                    self.assertIsNone(files["swap_contents"])
+                    self.assertIn("20 GiB", result.stdout)
+                else:
+                    self.assertGreaterEqual(state["disk"], 20 * gib)
+
+    def test_go_ci_disk_cleanup_rejects_unsafe_sdk_paths(self):
+        for kind, canonical in (("symlink", None), ("dangling_symlink", None),
+                                ("file", None), ("directory", "/another/CodeQL")):
+            with self.subTest(kind=kind, canonical=canonical):
+                sdk = {"kind": kind, "bytes": 20 * 1024 ** 3}
+                if canonical:
+                    sdk["canonical"] = canonical
+                result, state, files = self.run_go_ci_resource_preparation(
+                    16 * 1024 ** 3, 0, sdks={"/opt/hostedtoolcache/CodeQL": sdk})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unsafe SDK cleanup path", result.stdout)
+                self.assertEqual(state["removed"], [])
+                self.assertIsNone(state["allocation"])
+                self.assertNotIn("swap_created=true", files["outputs"])
 
     def test_smoke_only_build_does_not_reuse_prior_full_test_reports(self):
         for component in ("go", "python"):
