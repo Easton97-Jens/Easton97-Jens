@@ -127,7 +127,7 @@ jobs:
               exit 1
             fi
             # Only these unrelated SDK trees may be reclaimed on this disposable job.
-            for sdk in /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/local/.ghcup; do
+            for sdk in /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/local/.ghcup /usr/share/swift; do
               if ((available >= required)); then break; fi
               if ! sudo test -e "$sdk" && ! sudo test -L "$sdk"; then
                 printf 'Unused SDK path is absent: %s\n' "$sdk" | tee -a "$SOURCE_BUILD_DIR/resources.log"

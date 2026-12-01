@@ -322,7 +322,7 @@ class ToolchainConfigTests(unittest.TestCase):
     def test_go_ci_swap_preparation_handles_runner_layouts(self):
         gib = 1024 ** 3
         sdks = {path: {"kind": "directory", "bytes": 8 * gib} for path in (
-            "/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup")}
+            "/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup", "/usr/share/swift")}
         cases = (
             ("runner_without_swap", 17829273600, 0, False, 10737422336, 0, 2),
             ("runner_with_3gib_swap", 14149464064, 3221221376, False, 7516200960, 0, 2),
@@ -352,15 +352,15 @@ class ToolchainConfigTests(unittest.TestCase):
 
     def test_go_ci_disk_cleanup_is_hosted_only_and_bounded(self):
         gib = 1024 ** 3
-        allowed = ("/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup")
+        allowed = ("/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup", "/usr/share/swift")
         cases = (
-            ("self_hosted", "self-hosted", (20, 20, 20), 1, ()),
-            ("unset_runner", None, (20, 20, 20), 1, ()),
-            ("unknown_runner", "other", (20, 20, 20), 1, ()),
-            ("stop_after_first", "github-hosted", (20, 20, 20), 0, allowed[:1]),
-            ("use_last_candidate", "github-hosted", (6, 6, 6), 0, allowed),
-            ("still_insufficient", "github-hosted", (1, 1, 1), 1, allowed),
-            ("missing_first", "github-hosted", (None, 20, 20), 0, allowed[1:2]),
+            ("self_hosted", "self-hosted", (20, 20, 20, 20), 1, ()),
+            ("unset_runner", None, (20, 20, 20, 20), 1, ()),
+            ("unknown_runner", "other", (20, 20, 20, 20), 1, ()),
+            ("stop_after_first", "github-hosted", (20, 20, 20, 20), 0, allowed[:1]),
+            ("use_last_candidate", "github-hosted", (4, 4, 4, 4), 0, allowed),
+            ("still_insufficient", "github-hosted", (1, 1, 1, 1), 1, allowed),
+            ("missing_first", "github-hosted", (None, 20, 20, 20), 0, allowed[1:2]),
         )
         for name, runner, sizes, status, removed in cases:
             with self.subTest(case=name):
@@ -379,6 +379,31 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertIn("20 GiB", result.stdout)
                 else:
                     self.assertGreaterEqual(state["disk"], 20 * gib)
+
+    def test_go_ci_swift_reclamation_preserves_the_measured_capacity_gate(self):
+        # The three completed deletions left this measured amount of free disk.
+        # Swift sizes below are synthetic boundary cases, not image measurements.
+        after_three_sdks = 26256908288
+        measured_reclaimed = {
+            "/opt/hostedtoolcache/CodeQL": 1439604736,
+            "/usr/share/dotnet": 6742581248,
+            "/usr/local/.ghcup": 3925282816,
+        }
+        for swift_size, status in ((3 * 1024 ** 3, 0), (2 * 1024 ** 3, 1)):
+            with self.subTest(synthetic_swift_bytes=swift_size):
+                sdks = {path: {"kind": "directory", "bytes": size}
+                        for path, size in measured_reclaimed.items()}
+                sdks["/usr/share/swift"] = {"kind": "directory", "bytes": swift_size}
+                result, state, files = self.run_go_ci_resource_preparation(
+                    after_three_sdks - sum(measured_reclaimed.values()), 3221221376, sdks=sdks)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertEqual(state["removed"], list(sdks))
+                if status:
+                    self.assertIsNone(state["allocation"])
+                    self.assertNotIn("swap_created=true", files["outputs"])
+                else:
+                    self.assertEqual(state["allocation"], 7516200960)
+                    self.assertGreaterEqual(state["disk"], 20 * 1024 ** 3)
 
     def test_go_ci_disk_cleanup_rejects_unsafe_sdk_paths(self):
         for kind, canonical in (("symlink", None), ("dangling_symlink", None),
