@@ -89,26 +89,50 @@ jobs:
           set -euo pipefail
           mkdir -p "$SOURCE_BUILD_DIR"
           swap_file="$SOURCE_BUILD_DIR/ci-go.swap"
-          if [[ -e "$swap_file" || -L "$swap_file" ]]; then
-            echo '::error::Refusing to replace an existing Go CI swap path.'
-            exit 1
-          fi
           {
-            echo 'Resources before adding the dedicated 10 GiB Go CI swap file:'
+            echo 'Resources before ensuring 10 GiB available total swap for Go:'
             free -h
             df -h "$SOURCE_BUILD_DIR"
             swapon --show --bytes
           } | tee "$SOURCE_BUILD_DIR/resources.log"
+          target_swap=$((10 * 1024 * 1024 * 1024))
+          reserve=$((6 * 1024 * 1024 * 1024))
+          swap_free_kib="$(awk '$1 == "SwapFree:" { print $2 }' /proc/meminfo)"
+          page_size="$(getconf PAGESIZE)"
+          [[ "$swap_free_kib" =~ ^[0-9]+$ && "$page_size" =~ ^[1-9][0-9]*$ ]] || {
+            echo '::error::Cannot determine free swap and system page size.'
+            exit 1
+          }
+          swap_free=$((swap_free_kib * 1024))
+          deficit=$((target_swap - swap_free))
+          if ((deficit < 0)); then deficit=0; fi
+          allocation=0
+          if ((deficit > 0)); then
+            # Round usable space to whole pages, plus one page for the swap header.
+            allocation=$(( ((deficit + page_size - 1) / page_size + 1) * page_size ))
+          fi
+          printf 'Go swap bytes: target_free=%s existing_free=%s deficit=%s allocation=%s page_size=%s\n' \
+            "$target_swap" "$swap_free" "$deficit" "$allocation" "$page_size" \
+            | tee -a "$SOURCE_BUILD_DIR/resources.log"
           available="$(df -B1 --output=avail "$SOURCE_BUILD_DIR" | tail -n 1)"
           # Keep 6 GiB free for the checkout, compiler, cache and test files.
-          required=$((16 * 1024 * 1024 * 1024))
+          required=$((allocation + reserve))
           if ((available < required)); then
-            echo "::error::Full Go suite needs 10 GiB temporary swap plus 6 GiB free disk; available bytes: $available"
+            echo "::error::Full Go suite needs $allocation bytes extra swap plus 6 GiB free disk; available bytes: $available"
+            exit 1
+          fi
+          if ((allocation == 0)); then
+            echo 'Existing free swap meets the target; no swap file will be created.' \
+              | tee -a "$SOURCE_BUILD_DIR/resources.log"
+            exit 0
+          fi
+          if [[ -e "$swap_file" || -L "$swap_file" ]]; then
+            echo '::error::Refusing to replace an existing Go CI swap path.'
             exit 1
           fi
           sudo install -m 0600 /dev/null "$swap_file"
           echo 'swap_created=true' >> "$GITHUB_OUTPUT"
-          sudo fallocate -l 10GiB "$swap_file"
+          sudo fallocate -l "$allocation" "$swap_file"
           sudo mkswap "$swap_file"
           sudo swapon "$swap_file"
           swapon --show --bytes | tee -a "$SOURCE_BUILD_DIR/resources.log"

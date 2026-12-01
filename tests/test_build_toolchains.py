@@ -216,6 +216,76 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
                     self.assertIsNone(proof["full_test_resources"])
 
+    def test_go_ci_swap_preparation_handles_runner_layouts(self):
+        """Run the actual CI arithmetic with fake sensors and no real swap changes."""
+        workflow = (ROOT / ".github/workflows/official-toolchains.yml").read_text()
+        step = workflow.split("      - name: Prepare temporary swap for the full Go suite\n", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        cases = (
+            ("runner_without_swap", 17829273600, 0, False, 10737422336, 0),
+            ("runner_with_3gib_swap", 14149464064, 3221221376, False, 7516200960, 0),
+            ("already_sufficient", 8589934592, 10737418240, True, None, 0),
+            ("insufficient_disk", 14149464064, 0, False, None, 1),
+            ("existing_path", 17829273600, 0, True, None, 1),
+        )
+        for name, disk, free_swap, existing_path, allocation, status in cases:
+            with self.subTest(layout=name), tempfile.TemporaryDirectory() as temporary:
+                root = pathlib.Path(temporary)
+                commands = root / "commands"
+                commands.mkdir()
+                work = root / "work"
+                work.mkdir()
+                swap_file = work / "ci-go.swap"
+                if existing_path:
+                    swap_file.write_text("existing file must remain untouched\n")
+                environment = dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}",
+                                   SOURCE_BUILD_DIR=str(work), GITHUB_OUTPUT=str(root / "outputs"),
+                                   FIXTURE_DISK_BYTES=str(disk), FIXTURE_SWAP_FREE_KIB=str(free_swap // 1024),
+                                   FIXTURE_ALLOCATION=str(root / "allocation"))
+                stand_ins = {
+                    "df": """\
+                        if [[ "$1" == -B1 ]]; then
+                          printf 'Avail\\n%s\\n' "$FIXTURE_DISK_BYTES"
+                        else
+                          echo 'fixture disk inventory'
+                        fi
+                        """,
+                    "free": "echo 'fixture memory inventory'\n",
+                    "swapon": "echo 'fixture existing swap inventory'\n",
+                    "awk": "printf '%s\\n' \"$FIXTURE_SWAP_FREE_KIB\"\n",
+                    "getconf": "echo 4096\n",
+                    "sudo": """\
+                        case "$1" in
+                          install) shift; exec install "$@" ;;
+                          fallocate) printf '%s\\n' "$3" > "$FIXTURE_ALLOCATION" ;;
+                          mkswap|swapon) exit 0 ;;
+                          *) exit 99 ;;
+                        esac
+                        """,
+                }
+                for program, body in stand_ins.items():
+                    path = commands / program
+                    path.write_text("#!/usr/bin/env bash\nset -eu\n" + textwrap.dedent(body))
+                    path.chmod(0o755)
+                result = subprocess.run(["bash", "-c", script], env=environment,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                outputs = root / "outputs"
+                output_text = outputs.read_text() if outputs.exists() else ""
+                if allocation is None:
+                    self.assertFalse((root / "allocation").exists())
+                    self.assertNotIn("swap_created=true", output_text)
+                    self.assertEqual(swap_file.exists(), existing_path)
+                else:
+                    self.assertEqual(int((root / "allocation").read_text()), allocation)
+                    self.assertIn("swap_created=true", output_text)
+                    self.assertEqual(swap_file.stat().st_mode & 0o777, 0o600)
+                    self.assertGreaterEqual(free_swap + allocation - 4096, 10737418240)
+                    self.assertGreaterEqual(disk - allocation, 6442450944)
+                if existing_path:
+                    self.assertEqual(swap_file.read_text(), "existing file must remain untouched\n")
+
     def test_smoke_only_build_does_not_reuse_prior_full_test_reports(self):
         for component in ("go", "python"):
             with self.subTest(component=component), self.source_build_fixture(component) as fixture:
