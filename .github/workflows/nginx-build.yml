@@ -145,10 +145,17 @@ jobs:
         with:
           python-version-file: .python-version
           check-latest: false
-      - name: Verify Python interpreter contract
+      # setup-python exports a global loader path that the private FIPS build rejects.
+      # Verify Python works without it before clearing it for subsequent build steps.
+      - name: Verify Python without global library overrides
         env:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
-        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+        run: |
+          set -euo pipefail
+          unset LD_LIBRARY_PATH
+          python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+          python3 -c 'import bz2, lzma, sqlite3, ssl'
+          printf 'LD_LIBRARY_PATH=\n' >> "$GITHUB_ENV"
       - name: Install native build prerequisites
         run: bash scripts/build-nginx.sh deps
       - name: Protect installation parent on this disposable runner
