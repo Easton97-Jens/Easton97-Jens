@@ -99,9 +99,11 @@ class ToolchainConfigTests(unittest.TestCase):
                       *) exit 99 ;;
                     esac
                     """)
-                executable(source / "src/make.bash", "echo make >> \"$FIXTURE_TRACE\"\n")
+                executable(source / "src/make.bash", """\
+                    printf 'make gomaxprocs=%s gomemlimit=%s\\n' "${GOMAXPROCS-unset}" "${GOMEMLIMIT-unset}" >> "$FIXTURE_TRACE"
+                    """)
                 executable(source / "src/all.bash", """\
-                    printf 'all short=%s timeout_scale=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" >> "$FIXTURE_TRACE"
+                    printf 'all short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "$GOMAXPROCS" "$GOMEMLIMIT" >> "$FIXTURE_TRACE"
                     echo 'fixture upstream Go suite'
                     exit "$FIXTURE_SUITE_STATUS"
                     """)
@@ -171,8 +173,13 @@ class ToolchainConfigTests(unittest.TestCase):
                 self.assertEqual(proof["full_test"], "passed")
                 self.assertIn("fixture upstream", (work / "full-tests.log").read_text())
                 if component == "go":
-                    self.assertEqual(trace.read_text(), "all short=false timeout_scale=2\n")
+                    self.assertEqual(trace.read_text(),
+                                     "all short=false timeout_scale=2 gomaxprocs=1 gomemlimit=10GiB\n")
                     self.assertEqual(proof["build"], "src/all.bash")
+                    self.assertEqual(proof["full_test_resources"], {
+                        "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
+                        "memory_limit_kind": "soft per Go process",
+                    })
                 else:
                     calls = trace.read_text().splitlines()
                     self.assertEqual((calls[0], calls[-1]), ("built", "installed"))
@@ -189,9 +196,25 @@ class ToolchainConfigTests(unittest.TestCase):
                 environment["FIXTURE_SUITE_STATUS"] = "19"
                 result = subprocess.run(command + ["--full-tests"], env=environment,
                                         capture_output=True, text=True)
-                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.returncode, 19, result.stdout + result.stderr)
                 self.assertFalse((work / "build-evidence.json").exists())
                 self.assertIn("fixture upstream", (work / "full-tests.log").read_text())
+
+    def test_go_full_test_resource_profile_preserves_smoke_only_caller_settings(self):
+        for full_tests in (False, True):
+            with self.subTest(full_tests=full_tests), self.source_build_fixture("go") as fixture:
+                command, environment, work, trace = fixture
+                environment.update(GOMAXPROCS="7", GOMEMLIMIT="99GiB")
+                result = subprocess.run(command + (["--full-tests"] if full_tests else []),
+                                        env=environment, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                proof = json.loads((work / "build-evidence.json").read_text())
+                if full_tests:
+                    self.assertIn("gomaxprocs=1 gomemlimit=10GiB", trace.read_text())
+                    self.assertIn("GOMAXPROCS=1 GOMEMLIMIT=10GiB", proof["full_test_command"])
+                else:
+                    self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
+                    self.assertIsNone(proof["full_test_resources"])
 
     def test_smoke_only_build_does_not_reuse_prior_full_test_reports(self):
         for component in ("go", "python"):

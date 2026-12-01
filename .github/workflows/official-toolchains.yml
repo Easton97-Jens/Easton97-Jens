@@ -80,6 +80,39 @@ jobs:
           bash -n scripts/lib/build-flags.sh
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
 
+      - name: Prepare temporary swap for the full Go suite
+        if: matrix.language == 'go'
+        id: go_resources
+        env:
+          SOURCE_BUILD_DIR: ${{ runner.temp }}/official-source-go
+        run: |
+          set -euo pipefail
+          mkdir -p "$SOURCE_BUILD_DIR"
+          swap_file="$SOURCE_BUILD_DIR/ci-go.swap"
+          if [[ -e "$swap_file" || -L "$swap_file" ]]; then
+            echo '::error::Refusing to replace an existing Go CI swap path.'
+            exit 1
+          fi
+          {
+            echo 'Resources before adding the dedicated 12 GiB Go CI swap file:'
+            free -h
+            df -h "$SOURCE_BUILD_DIR"
+            swapon --show --bytes
+          } | tee "$SOURCE_BUILD_DIR/resources.log"
+          available="$(df -B1 --output=avail "$SOURCE_BUILD_DIR" | tail -n 1)"
+          # Keep 6 GiB free for the checkout, compiler, cache and test files.
+          required=$((18 * 1024 * 1024 * 1024))
+          if ((available < required)); then
+            echo "::error::Full Go suite needs 12 GiB temporary swap plus 6 GiB free disk; available bytes: $available"
+            exit 1
+          fi
+          sudo install -m 0600 /dev/null "$swap_file"
+          echo 'swap_created=true' >> "$GITHUB_OUTPUT"
+          sudo fallocate -l 12GiB "$swap_file"
+          sudo mkswap "$swap_file"
+          sudo swapon "$swap_file"
+          swapon --show --bytes | tee -a "$SOURCE_BUILD_DIR/resources.log"
+
       - name: Build pinned official source and run upstream test suite
         env:
           TOOL: ${{ matrix.language }}
@@ -87,9 +120,86 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$SOURCE_BUILD_DIR"
+          monitor_pid=
+          stop_monitor() {
+            if [[ -n "$monitor_pid" ]]; then
+              # Already-exited monitors and the expected SIGTERM wait status
+              # must not replace the build/test pipeline's exit status.
+              kill "$monitor_pid" 2>/dev/null || :
+              wait "$monitor_pid" 2>/dev/null || :
+              monitor_pid=
+            fi
+          }
+          trap stop_monitor EXIT
           if [[ "$TOOL" == go ]]; then
+            # One process, with no background sleep subprocesses to leave behind.
+            python3 -u - "$SOURCE_BUILD_DIR" <<'PY' &
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import subprocess
+          import sys
+          import time
+
+          directory = Path(sys.argv[1])
+          memory_fields = {"MemTotal", "MemAvailable", "Cached", "SwapCached",
+                           "SwapTotal", "SwapFree", "Committed_AS"}
+          with (directory / "resources.log").open("a", encoding="utf-8", buffering=1) as log:
+              def emit(label, content):
+                  message = f"[resources] {label}\n{content.rstrip()}\n"
+                  print(message, end="", flush=True)
+                  log.write(message)
+
+              def read(path):
+                  try:
+                      return Path(path).read_text()
+                  except OSError as error:
+                      return f"Unavailable: {error}"
+
+              membership = read("/proc/self/cgroup")
+              emit("/proc/self/cgroup", membership)
+              cgroup_root = Path("/sys/fs/cgroup")
+              cgroup = cgroup_root
+              for entry in membership.splitlines():
+                  if entry.startswith("0::"):
+                      candidate = (cgroup_root / entry[3:].lstrip("/")).resolve()
+                      if candidate.is_relative_to(cgroup_root) and candidate.is_dir():
+                          cgroup = candidate
+                      else:
+                          emit("cgroup path", "Process path unavailable in this mount; reporting mount root")
+              # Ancestor limits also constrain the job; record them initially.
+              for group in (cgroup, *cgroup.parents):
+                  if not group.is_relative_to(cgroup_root):
+                      break
+                  emit(str(group), "; ".join(
+                      f"{name}={read(group / name).strip()}" for name in
+                      ("memory.max", "memory.high", "memory.swap.max")))
+
+              while True:
+                  emit(datetime.now(timezone.utc).isoformat(), "\n".join(
+                      line for line in read("/proc/meminfo").splitlines()
+                      if line.partition(":")[0] in memory_fields))
+                  for path in ("/proc/swaps", "/proc/pressure/memory",
+                               cgroup / "memory.current", cgroup / "memory.swap.current",
+                               cgroup / "memory.events"):
+                      emit(path, read(path))
+                  disk = subprocess.run(["df", "-B1", "--", str(directory)],
+                                        check=True, capture_output=True, text=True)
+                  emit("disk", disk.stdout)
+                  # comm/RSS/VSZ only: never record command arguments or environment.
+                  processes = subprocess.run(
+                      ["ps", "-eo", "pid,ppid,comm,rss,vsz", "--sort=-rss"],
+                      check=True, capture_output=True, text=True)
+                  emit("largest resident processes", "\n".join(processes.stdout.splitlines()[:12]))
+                  time.sleep(30)
+          PY
+            monitor_pid=$!
             bash scripts/build-go-official.sh --workdir "$SOURCE_BUILD_DIR" --full-tests \
               2>&1 | tee "$SOURCE_BUILD_DIR/build.log"
+            if ! kill -0 "$monitor_pid" 2>/dev/null; then
+              echo '::error::Go resource monitor exited unexpectedly.'
+              exit 1
+            fi
+            stop_monitor
           else
             # A virtual display permits the upstream Tk/GUI tests on this runner.
             xvfb-run -a bash scripts/build-python-official.sh \
@@ -97,11 +207,30 @@ jobs:
               2>&1 | tee "$SOURCE_BUILD_DIR/build.log"
           fi
           python3 -m json.tool "$SOURCE_BUILD_DIR/build-evidence.json"
-          echo "### Official ${TOOL} source build" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Build, module/smoke checks and the upstream host test suite passed. Commands, resource scope and remaining upstream skips are recorded in the evidence and logs.' >> "$GITHUB_STEP_SUMMARY"
-          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
-          cat "$SOURCE_BUILD_DIR/build-evidence.json" >> "$GITHUB_STEP_SUMMARY"
-          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Official ${TOOL} source build"
+            echo 'Build, module/smoke checks and the upstream host test suite passed. Commands, resource scope and remaining upstream skips are recorded in the evidence and logs.'
+            echo '~~~json'
+            cat "$SOURCE_BUILD_DIR/build-evidence.json"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove this job's temporary Go swap
+        if: always() && matrix.language == 'go' && steps.go_resources.outputs.swap_created == 'true'
+        env:
+          SOURCE_BUILD_DIR: ${{ runner.temp }}/official-source-go
+        run: |
+          set -euo pipefail
+          swap_file="$SOURCE_BUILD_DIR/ci-go.swap"
+          if awk -v target="$swap_file" '$1 == target { found = 1 } END { exit !found }' /proc/swaps; then
+            sudo swapoff "$swap_file"
+          fi
+          sudo rm -f -- "$swap_file"
+          {
+            echo 'Resources after removing this job-owned swap file:'
+            free -h
+            swapon --show --bytes
+          } | tee -a "$SOURCE_BUILD_DIR/resources.log"
 
       - name: Upload source-build evidence and diagnostic logs
         if: always()
@@ -113,6 +242,7 @@ jobs:
             ${{ runner.temp }}/official-source-${{ matrix.language }}/build.log
             ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.log
             ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.xml
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/resources.log
             ${{ runner.temp }}/official-source-${{ matrix.language }}/*-modules.json
             ${{ runner.temp }}/official-source-${{ matrix.language }}/build/config.log
           if-no-files-found: warn

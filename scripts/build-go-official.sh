@@ -16,6 +16,7 @@ Usage: scripts/build-go-official.sh [--commit SHA40] [--workdir ABS_PATH]
                                      [--bootstrap-root ABS_PATH|auto] [--full-tests]
 Official build: git pinned source -> src/make.bash -> go version + smoke test.
 --full-tests uses src/all.bash with GO_TEST_SHORT=false for upstream long tests.
+Its resource profile is GOMAXPROCS=1 and a per-process soft GOMEMLIMIT=10GiB.
 Official guide: https://go.dev/doc/install/source
 The Go distribution stays inside WORKDIR/source; no system installation.
 USAGE
@@ -82,8 +83,11 @@ printf 'Go pinned SHA: %s\nGo release: %s\nBootstrap: %s\n' \
   if ((full_tests)); then
     # all.bash also builds Go. Its upstream default is short mode, so explicitly
     # enable long tests without filters. Keep upstream per-test deadlines finite.
+    # Serial scheduling and a soft GC limit reduce simultaneous long-test heaps;
+    # the CI separately supplies swap for Zip64 tests with large live allocations.
     env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
       GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 \
+      GOMAXPROCS=1 GOMEMLIMIT=10GiB \
       bash ./all.bash 2>&1 | tee "$workdir/full-tests.log"
   else
     env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
@@ -114,10 +118,12 @@ binary_sha="${binary_sha%% *}"
 test_command=""
 test_scope=""
 test_log=""
+test_resources="null"
 if ((full_tests)); then
-  test_command="GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 bash ./all.bash"
-  test_scope="upstream dist host tests in long mode; linux/amd64; upstream conditional skips remain visible"
+  test_command="env -u GOROOT GOROOT_BOOTSTRAP=$bootstrap GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 GOMAXPROCS=1 GOMEMLIMIT=10GiB bash ./all.bash"
+  test_scope="upstream dist host tests in long mode; linux/amd64; serial default scheduling; upstream conditional skips remain visible"
   test_log="$workdir/full-tests.log"
+  test_resources='{"GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB", "memory_limit_kind": "soft per Go process"}'
 fi
 cat > "$workdir/build-evidence.json" <<EOF
 {
@@ -135,6 +141,7 @@ cat > "$workdir/build-evidence.json" <<EOF
   "full_test_command": "$test_command",
   "full_test_scope": "$test_scope",
   "full_test_log": "$test_log",
+  "full_test_resources": $test_resources,
   "result": "passed"
 }
 EOF
