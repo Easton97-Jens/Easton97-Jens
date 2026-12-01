@@ -8,6 +8,8 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - 'deps/nginx-patches.conf'
       - '.deps/nginx-patches.conf'
       - '.deps/nginx-patches.conf.sha256'
@@ -45,6 +47,11 @@ jobs:
         with:
           python-version-file: .python-version
           check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
 
       - name: Test patch source verification
         run: python3 -m unittest discover -s tests -p 'test*patch*.py' -v

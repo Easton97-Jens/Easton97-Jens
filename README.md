@@ -1,5 +1,22 @@
 # Repository maintenance checks
 
+## Python version and patch updates
+
+`.python-version` pins the Python interpreter used by the maintenance CI jobs to
+Python 3.15.2. The interpreter contract verifies the exact version, executable
+identity and `python -m pip` availability after `actions/setup-python`.
+
+The scheduled/manual `.github/workflows/update-python-version.yml` workflow
+checks published stable Python **3.15.x** releases from the official Python.org
+API. It validates each newer patch before proposing a draft pull request from
+`automation/update-python-315`; it excludes prereleases and other minor versions,
+rejects downgrades, and does not merge automatically. The updater runs only from
+the default branch, so this policy takes effect after the containing PR is merged.
+
+The optional CPython source build in `.deps/build-flags.conf` is separately pinned
+to the official `v3.15.2` commit. Future maintenance-interpreter patch updates only
+change `.python-version`; source-build pins remain explicit reviewable inputs.
+
 ## Native NGINX for Ubuntu 26.04
 
 The native build supports a declarative configuration file or interactive prompts.

@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
       - '.deps/build-flags.conf'
@@ -14,6 +16,8 @@ on:
       - '.github/workflows/build-custom-unbound.yml'
   pull_request:
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
       - '.deps/build-flags.conf'
@@ -70,6 +74,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
 
       - name: Show matrix variant
         run: |

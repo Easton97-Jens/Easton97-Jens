@@ -46,7 +46,7 @@ class PythonVersionUpdaterTests(unittest.TestCase):
                 self.request, self.timeout = request, timeout
                 return self.response
 
-        metadata = [release("3.14.7")]
+        metadata = [release("3.15.7")]
         opener = Opener(Response(json.dumps(metadata).encode("utf-8")))
         self.assertEqual(updater.fetch_release_metadata(opener), metadata)
         self.assertEqual(opener.request.full_url, updater.CANONICAL_RELEASE_API_URL)
@@ -75,38 +75,51 @@ class PythonVersionUpdaterTests(unittest.TestCase):
             updater.fetch_release_metadata(opener)
 
     def test_selects_latest_stable_patch_only(self):
-        metadata = [release("3.15.0"), release("3.14.9"), release("3.14.10"),
-                    release("3.14.11rc1", pre_release=True)]
-        self.assertEqual(str(updater.select_latest_stable_version(metadata)), "3.14.10")
+        metadata = [release("3.14.99"), release("3.16.0"),
+                    release("3.15.9"), release("3.15.10"),
+                    release("3.15.11rc1", pre_release=True)]
+        self.assertEqual(str(updater.select_latest_stable_version(metadata)), "3.15.10")
+
+    def test_accepts_exact_stable_versions_in_the_selected_minor(self):
+        for value in ("3.15.0", "3.15.2", "3.15.10"):
+            with self.subTest(value=value):
+                self.assertEqual(str(updater.parse_stable_version(value)), value)
+
+    def test_resolver_rejects_metadata_without_a_stable_selected_minor(self):
+        for metadata in ([release("3.14.99")], [release("3.16.0")],
+                         [release("3.15.3rc1", pre_release=True)]):
+            with self.subTest(metadata=metadata), self.assertRaises(updater.MetadataError):
+                updater.resolve_latest_stable_version(metadata=metadata)
 
     def test_rejects_invalid_versions_and_metadata(self):
-        for value in ("3.15.0", "3.14.01", "3.14.1rc1", "3x14x1", "3.14.1\n", 3141):
+        for value in ("3.14.10", "3.16.0", "3.15.01", "3.15.1rc1",
+                      "3.15.1a1", "3.15.1b1", "3x15x1", "3.15.1\n", 3151):
             with self.subTest(value=value), self.assertRaises(updater.VersionError):
                 updater.parse_stable_version(value)
         with self.assertRaises(updater.MetadataError):
-            updater.select_latest_stable_version([{"name": "Python 3.14.9"}])
+            updater.select_latest_stable_version([{"name": "Python 3.15.9"}])
 
     def test_check_is_read_only_and_update_changes_only_version(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / ".python-version"
-            target.write_bytes(b"3.14.6\n")
-            metadata = [release("3.14.7")]
+            target.write_bytes(b"3.15.6\n")
+            metadata = [release("3.15.7")]
             result = updater.execute(root=root, metadata=metadata)
             self.assertEqual(result["status"], "update_available")
             self.assertTrue(result["update_available"])
-            self.assertEqual(target.read_text(encoding="utf-8"), "3.14.6\n")
+            self.assertEqual(target.read_text(encoding="utf-8"), "3.15.6\n")
             result = updater.execute(root=root, metadata=metadata, update=True,
-                                     expected_version="3.14.7")
+                                     expected_version="3.15.7")
             self.assertTrue(result["changed"])
-            self.assertEqual(target.read_text(encoding="utf-8"), "3.14.7\n")
+            self.assertEqual(target.read_text(encoding="utf-8"), "3.15.7\n")
             self.assertEqual(list(root.iterdir()), [target])
 
     def test_current_version_does_not_change(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".python-version").write_bytes(b"3.14.6\n")
-            result = updater.execute(root=root, metadata=[release("3.14.6")], update=True)
+            (root / ".python-version").write_bytes(b"3.15.6\n")
+            result = updater.execute(root=root, metadata=[release("3.15.6")], update=True)
             self.assertEqual(result["status"], "current")
             self.assertFalse(result["update_available"])
             self.assertFalse(result["changed"])
@@ -115,26 +128,26 @@ class PythonVersionUpdaterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / ".python-version"
-            target.write_bytes(b"3.14.6\n")
-            for metadata, expected in (([release("3.14.7")], "3.14.8"),
-                                       ([release("3.14.5")], None)):
+            target.write_bytes(b"3.15.6\n")
+            for metadata, expected in (([release("3.15.7")], "3.15.8"),
+                                       ([release("3.15.5")], None)):
                 with self.subTest(expected=expected), self.assertRaises(updater.VersionError):
                     updater.execute(root=root, metadata=metadata, update=True,
                                     expected_version=expected)
-                self.assertEqual(target.read_text(encoding="utf-8"), "3.14.6\n")
+                self.assertEqual(target.read_text(encoding="utf-8"), "3.15.6\n")
 
     def test_rejects_file_modified_during_metadata_resolution(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / ".python-version"
-            target.write_bytes(b"3.14.6\n")
+            target.write_bytes(b"3.15.6\n")
             def resolve(**kwargs):
-                target.write_bytes(b"3.14.100\n")
+                target.write_bytes(b"3.15.100\n")
                 return updater.PythonVersion(7)
             with patch.object(updater, "resolve_latest_stable_version", side_effect=resolve), \
                     self.assertRaises(updater.VersionError):
                 updater.execute(root=root, update=True)
-            self.assertEqual(target.read_bytes(), b"3.14.100\n")
+            self.assertEqual(target.read_bytes(), b"3.15.100\n")
             self.assertEqual(list(root.iterdir()), [target])
 
     @unittest.skipUnless(hasattr(os, "symlink"), "symlinks unavailable")
@@ -142,7 +155,7 @@ class PythonVersionUpdaterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             real = root / "real-version"
-            real.write_bytes(b"3.14.6\n")
+            real.write_bytes(b"3.15.6\n")
             try:
                 (root / ".python-version").symlink_to(real)
             except OSError as exc:
@@ -161,7 +174,7 @@ class PythonVersionUpdaterTests(unittest.TestCase):
             self.assertEqual(updater.main(["--check", "--json"]), 1)
         self.assertEqual(json.loads(errors.getvalue())["status"], "error")
 
-    def test_workflow_output_validator_accepts_exact_stable_versions(self):
+    def workflow_output_validator(self, report):
         workflow = (ROOT / ".github" / "workflows" / "update-python-version.yml").read_text(
             encoding="utf-8"
         )
@@ -170,13 +183,28 @@ class PythonVersionUpdaterTests(unittest.TestCase):
         source = "import json\n" + "\n".join(
             line.removeprefix("          ") for line in body.group(1).splitlines()
         )
-        report = {"current_version": "3.14.6", "latest_version": "3.14.7",
-                  "update_available": True, "status": "update_available"}
-        with patch.dict(os.environ, {"REPORT": json.dumps(report)}), \
-                contextlib.redirect_stdout(io.StringIO()) as output:
+        with patch.dict(os.environ, {"REPORT": json.dumps(report)}):
             exec(compile(source, "workflow-output-validator", "exec"), {})
+
+    def test_workflow_output_validator_accepts_exact_stable_versions(self):
+        report = {"current_version": "3.15.1", "latest_version": "3.15.2",
+                  "update_available": True, "status": "update_available"}
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.workflow_output_validator(report)
         self.assertEqual(output.getvalue(),
-                         "current_version=3.14.6\nversion=3.14.7\nupdate_available=true\n")
+                         "current_version=3.15.1\nversion=3.15.2\nupdate_available=true\n")
+
+    def test_workflow_output_validator_rejects_other_minors_and_prereleases(self):
+        for field in ("current_version", "latest_version"):
+            for version in ("3.14.10", "3.16.0", "3.15.3rc1", "3.15.3a1", "3.15.3b1"):
+                report = {"current_version": "3.15.1", "latest_version": "3.15.2",
+                          "update_available": True, "status": "update_available"}
+                report[field] = version
+                with self.subTest(field=field, version=version), \
+                        contextlib.redirect_stdout(io.StringIO()) as output:
+                    with self.assertRaises(SystemExit):
+                        self.workflow_output_validator(report)
+                    self.assertEqual(output.getvalue(), "")
 
 
 if __name__ == "__main__":
