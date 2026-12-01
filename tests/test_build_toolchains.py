@@ -2,7 +2,6 @@ import contextlib
 import json
 import os
 import pathlib
-import shlex
 import shutil
 import subprocess
 import sys
@@ -14,6 +13,32 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FLAGS = ROOT / "scripts/lib/build-flags.sh"
 HELPER = ROOT / "scripts/lib/build-toolchains.sh"
 CONFIG = ROOT / ".deps/build-flags.conf"
+
+# These orchestration fixtures do not build native extensions. Model their
+# interfaces explicitly so they also work on setup-python hosts without _decimal
+# or _dbm. The actual source-build jobs execute the unchanged probes against both
+# real interpreters, and the negative fixtures below still reject missing modules.
+MODULE_PROBE_FIXTURE = textwrap.dedent("""\
+    import sys
+    import types
+    import _pydecimal
+    import dbm
+    import dbm.dumb
+
+    decimal_fixture = types.ModuleType("_decimal")
+    decimal_fixture.Decimal = _pydecimal.Decimal
+    decimal_fixture.__libmpdec_version__ = "unit-test fixture"
+    sys.modules["_decimal"] = decimal_fixture
+    sys.modules["decimal"] = _pydecimal
+
+    dbm_fixture = types.ModuleType("_dbm")
+    dbm_fixture.open = dbm.dumb.open
+    dbm_fixture.library = "unit-test fixture"
+    sys.modules["_dbm"] = dbm_fixture
+    dbm.ndbm = types.ModuleType("dbm.ndbm")
+    dbm.ndbm.open = dbm.dumb.open
+    sys.modules["dbm.ndbm"] = dbm.ndbm
+    """)
 
 
 class ToolchainConfigTests(unittest.TestCase):
@@ -87,6 +112,18 @@ class ToolchainConfigTests(unittest.TestCase):
             else:
                 wrapper = root / "python-wrapper"
                 environment["FIXTURE_PYTHON_WRAPPER"] = str(wrapper)
+                module_runner = root / "module-probe-fixture.py"
+                module_runner.write_text(MODULE_PROBE_FIXTURE + textwrap.dedent("""\
+                    import builtins
+                    original_import = builtins.__import__
+                    def checked_import(name, *args, **kwargs):
+                        if name == sys.argv[1]:
+                            raise ModuleNotFoundError("fixture missing " + name)
+                        return original_import(name, *args, **kwargs)
+                    builtins.__import__ = checked_import
+                    exec(compile(sys.stdin.read(), "module-probe", "exec"))
+                    """))
+                environment["FIXTURE_MODULE_RUNNER"] = str(module_runner)
                 executable(wrapper, """\
                     if [[ "$1" == -I ]]; then shift; fi
                     case "$1" in
@@ -94,20 +131,11 @@ class ToolchainConfigTests(unittest.TestCase):
                         stage=built
                         if [[ "$0" == */install/* ]]; then stage=installed; fi
                         echo "$stage" >> "$FIXTURE_TRACE"
+                        blocked_module=
                         if [[ "$FIXTURE_BLOCK_STAGE" == "$stage" ]]; then
-                          exec "$FIXTURE_REAL_PYTHON" -I -c '
-                import builtins, sys
-                source = sys.stdin.read()
-                original_import = builtins.__import__
-                def checked_import(name, *args, **kwargs):
-                    if name == sys.argv[1]:
-                        raise ModuleNotFoundError("fixture missing " + name)
-                    return original_import(name, *args, **kwargs)
-                builtins.__import__ = checked_import
-                exec(compile(source, "module-probe", "exec"))
-                ' "$FIXTURE_BLOCK_MODULE"
+                          blocked_module="$FIXTURE_BLOCK_MODULE"
                         fi
-                        exec "$FIXTURE_REAL_PYTHON" -I - ;;
+                        exec "$FIXTURE_REAL_PYTHON" -I "$FIXTURE_MODULE_RUNNER" "$blocked_module" ;;
                       -m)
                         printf '%s\\n' "$*" >> "$FIXTURE_TRACE"
                         echo 'fixture upstream CPython suite'
@@ -262,7 +290,8 @@ class ToolchainConfigTests(unittest.TestCase):
             install = root / "install" / "bin"
             install.mkdir(parents=True)
             executable = install / "python3.15"
-            executable.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
+            executable.write_text(f"#!{sys.executable}\n" + MODULE_PROBE_FIXTURE +
+                                  'exec(compile(sys.stdin.read(), "cache-module-probe", "exec"))\n')
             executable.chmod(0o755)
             shortcut = install / "python3"
             shortcut.symlink_to("python3.15")
@@ -293,7 +322,7 @@ class ToolchainConfigTests(unittest.TestCase):
             with self.subTest(module=module), tempfile.TemporaryDirectory() as temporary:
                 root = pathlib.Path(temporary)
                 binary = root / "python3.15"
-                binary.write_text(f"#!{sys.executable}\n" + textwrap.dedent(f"""\
+                binary.write_text(f"#!{sys.executable}\n" + MODULE_PROBE_FIXTURE + textwrap.dedent(f"""\
                     import builtins
                     import sys
                     original_import = builtins.__import__
