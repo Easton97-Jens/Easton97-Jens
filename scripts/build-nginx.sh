@@ -648,8 +648,10 @@ step_modsecurity() (
   [[ ! -f Makefile ]] || make distclean
   sh build.sh
   # ModSecurity Lua rules are independent of NGINX Lua/CrowdSec.
+  # Auxiliary upstream targets do not all propagate CURL_LDFLAGS from pkg-config.
+  # Keep the private search path in the global flags as well as the RUNPATH.
   env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
-    LDFLAGS="$HARDEN_LD_FLAGS -Wl,-rpath,$MODSECURITY_PREFIX/lib -Wl,-rpath,$CURL_PREFIX/lib" \
+    LDFLAGS="$HARDEN_LD_FLAGS -L$CURL_PREFIX/lib -Wl,-rpath,$MODSECURITY_PREFIX/lib -Wl,-rpath,$CURL_PREFIX/lib" \
     ./configure "--prefix=$MODSECURITY_PREFIX" --disable-static --disable-debug-logs \
       --with-pcre2 --with-lmdb --with-libxml --without-lua "--with-curl=$CURL_PREFIX" --with-yajl \
       2>&1 | tee "$CI_DIR/modsecurity-configure.log"

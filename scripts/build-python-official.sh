@@ -16,7 +16,9 @@ usage() {
 Usage: scripts/build-python-official.sh [--commit SHA40] [--workdir ABS_PATH]
                                          [--jobs N] [--full-tests]
 Official build: pinned python/cpython -> configure -> make -> make altinstall.
---full-tests runs every discovered regression module with all resource categories.
+--full-tests discovers all regression modules and uses upstream -u all resources.
+Upstream all omits extralargefile, tzdata, xpickle and wantobjects; platform,
+build, tool and memory-limit skips remain visible in the test reports.
 Docs: https://docs.python.org/3/using/unix.html
 Installs only inside WORKDIR/install; never modifies /usr/bin/python3.
 USAGE
@@ -112,9 +114,9 @@ printf 'CPython pinned source SHA: %s\n' "$commit"
   make -j"$jobs"
   verify_python_modules ./python | tee "$workdir/built-modules.json"
   if ((full_tests)); then
-    # No test-name filter, retry-to-pass, or resource exclusions. Upstream skips
-    # for the host, devices, optional tools and default big-memory limits remain
-    # visible in both the text log and the JUnit report.
+    # No test-name filter or retry-to-pass. Upstream -u all leaves extralargefile,
+    # tzdata, xpickle and wantobjects opt-in; its platform, build, tool and
+    # memory-limit skips remain visible in the text log and JUnit report.
     ./python -m test -j"$jobs" -u all --timeout=1200 --fail-env-changed \
       --junit-xml "$workdir/full-tests.xml" 2>&1 | tee "$workdir/full-tests.log"
   fi
@@ -143,7 +145,7 @@ test_log=""
 test_report=""
 if ((full_tests)); then
   test_command="./python -m test -j$jobs -u all --timeout=1200 --fail-env-changed --junit-xml $workdir/full-tests.xml"
-  test_scope="all discovered regression modules; all resource categories; host platform and default big-memory limits"
+  test_scope="all discovered regression modules; upstream -u all excludes extralargefile, tzdata, xpickle, wantobjects; host/build/tool skips and default big-memory limits"
   test_log="$workdir/full-tests.log"
   test_report="$workdir/full-tests.xml"
 fi

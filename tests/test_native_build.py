@@ -606,6 +606,59 @@ class NativePatchOverrideBoundaryTests(NativePatchTest):
         self.assertEqual(outside_patch.read_bytes(), self.replacement.read_bytes())
 
 
+@unittest.skipUnless(shutil.which("gcc") and shutil.which("make"), "gcc/make required")
+class ModSecurityPrivateCurlLinkTests(NativeShellTest):
+    def test_auxiliary_executable_links_and_loads_private_curl_from_global_flags(self):
+        source = self.work / "uncreated-work/deps-src/ModSecurity"
+        source.mkdir(parents=True)
+        (self.work / "uncreated-ci").mkdir()
+        curl = self.work / "uncreated-prefix/curl"
+        (curl / "lib/pkgconfig").mkdir(parents=True)
+        (curl / "lib/pkgconfig/libcurl.pc").write_text("fixture metadata\n")
+        fixture = self.work / "private-curl.c"
+        fixture.write_text("int private_curl_fixture(void) { return 42; }\n")
+        subprocess.run(
+            ["gcc", "-shared", "-fPIC", str(fixture), "-o", str(curl / "lib/libcurl.so")],
+            check=True, capture_output=True, text=True,
+        )
+        (source / "probe.c").write_text(
+            "int private_curl_fixture(void);\n"
+            "int main(void) { return private_curl_fixture() != 42; }\n"
+        )
+        (source / "build.sh").write_text("#!/bin/sh\nexit 0\n")
+        configure = source / "configure"
+        configure.write_text(
+            '#!/bin/sh\nprintf "LDFLAGS = %s\\n" "$LDFLAGS" > configured.mk\n'
+        )
+        configure.chmod(0o755)
+        # Reproduce upstream auxiliary targets: -lcurl is present, but only
+        # the global LDFLAGS are propagated, not pkg-config's CURL_LDFLAGS.
+        (source / "Makefile").write_text(
+            "-include configured.mk\n.PHONY: all install distclean\n"
+            "all:\n\tgcc probe.c $(LDFLAGS) -lcurl -o curl-probe\n"
+            "install: all\n\t./curl-probe\n"
+            "distclean:\n\trm -f configured.mk curl-probe\n"
+        )
+        result = self.run_shell(
+            r'''
+unset -f make mkdir
+setup_defaults
+LIB_CC_FLAGS='-O2 -fPIC'
+HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now'
+pkg-config() {
+    [[ "$*" == '--variable=prefix libcurl' ]] || return 98
+    printf '%s\n' "$CURL_PREFIX"
+}
+install_stage() { :; }
+step_modsecurity
+''', overrides={"CC": "gcc", "CXX": "g++", "JOBS": "1"},
+        )
+        self.assert_success(result)
+        self.assertTrue((source / "curl-probe").is_file())
+        # Successful execution also proves RUNPATH locates the private DSO.
+        subprocess.run([str(source / "curl-probe")], check=True, capture_output=True)
+
+
 @unittest.skipUnless(shutil.which("git") and shutil.which("gcc") and shutil.which("true"),
                      "git/gcc and an existing ELF executable required")
 class NativeArtifactFixtureTests(NativeShellTest):

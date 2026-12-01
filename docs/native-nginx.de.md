@@ -409,7 +409,14 @@ den ganzen Host sind hier keine geeignete Lösung: Betriebssystembibliotheken
 oder andere Programme können eine andere OpenSSL-ABI und eigene Kryptokonfiguration
 benutzen. ModSecurity verwendet deshalb eine eigene libcurl unter `PREFIX/curl`,
 gebaut aus dem in `.deps/deps.lock` festgelegten offiziellen curl-Commit
-`3163ec065643ba20709f190111f42c3e1fe95273` (curl 8.23.0). Die bisherige Kette
+`3163ec065643ba20709f190111f42c3e1fe95273` (offizieller Release-Tag `curl-8_23_0`).
+Dieser unveränderte Git-Quellstand meldet beim Build **`8.23.0-DEV`**:
+[curlver.h](https://github.com/curl/curl/blob/3163ec065643ba20709f190111f42c3e1fe95273/include/curl/curlver.h)
+enthält genau diese Zeichenfolge; erst die Upstream-Erstellung der Release-Archive
+setzt sie über
+[scripts/maketgz](https://github.com/curl/curl/blob/3163ec065643ba20709f190111f42c3e1fe95273/scripts/maketgz)
+auf die Archivversion. Der Build ändert oder verdeckt diese Kennzeichnung nicht.
+Die bisherige Kette
 NGINX → ModSecurity → System-libcurl lud zusätzlich OpenSSL 3. Der neue
 `curl`-Buildschritt liegt zwischen `openssl` und `modsecurity`; explizite
 Bibliothekspfade, private pkg-config-Metadaten und RUNPATH binden libcurl an
@@ -763,7 +770,7 @@ Aus den Schalterfällen in `auto/options` des **gepinnten offiziellen NGINX 1.31
 - Go (gepinnte Standardquelle `go1.27.4`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Mit `--full-tests` führt `all.bash` den Build und die Upstream-Tests aus, ausdrücklich mit `GO_TEST_SHORT=false` und endlichen Upstream-Fristen. Diese Auswahl ist in der Toolchain-CI aktiv. Installation verbleibt im eigenen Quellverzeichnis.
 - Python (gepinnte Standardquelle `v3.15.2`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Die gebaute und die installierte Binary prüfen Standardmodule einschließlich `_dbm` und `_decimal`, die C-Decimal-Implementierung und persistente ndbm-Schreib-/Leseoperationen. Dafür installiert Ubuntu 26.04 unter anderem `libgdbm-compat-dev` und `libmpdec-dev`. Mit `--full-tests` läuft `-m test -jN -u all --timeout=1200 --fail-env-changed` mit JUnit-Bericht. Die Toolchain-CI aktiviert diese Auswahl und verwendet Xvfb für GUI-Tests. Private Installation unter `.build/toolchains/python/install`.
 
-Beide Skripte erzeugen **erst nach bestandenem Build und allen angeforderten Prüfungen** ein `build-evidence.json`, das Quell-URL, SHA, Testkommando, Testumfang und Prüfergebnis enthält. Die Toolchain-CI bewahrt Build-/Testlogs und Python-Modulberichte auch bei Fehlern auf. Upstream-bedingte Plattform-/Ressourcen-Skips bleiben sichtbar; die Host-Suites ersetzen keine Tests aller Ports, Sanitizer-Varianten oder unbegrenzt großer Speicherfälle. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
+Beide Skripte erzeugen **erst nach bestandenem Build und allen angeforderten Prüfungen** ein `build-evidence.json`, das Quell-URL, SHA, Testkommando, Testumfang und Prüfergebnis enthält. Die Toolchain-CI bewahrt Build-/Testlogs und Python-Modulberichte auch bei Fehlern auf. CPythons Upstream-Auswahl `-u all` lässt `extralargefile`, `tzdata`, `xpickle` und `wantobjects` ausgeschaltet; [Ressourcenumfang und typische Skips](build-flags-quellen.de.md) sind gesondert dokumentiert. Upstream-bedingte Plattform-, Buildprofil-, Werkzeug- und Ressourcen-Skips bleiben sichtbar; die Host-Suites ersetzen keine Tests aller Ports, Sanitizer-Varianten oder unbegrenzt großer Speicherfälle. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
 
 
 ### Nachweis pro Flag: offizielle Herkunft, Kompatibilität, tatsächlich gebaut
@@ -784,7 +791,7 @@ Der native OpenSSL-Builder legt `openssl-configure-options.txt`, `openssl-tests.
 
 ### Provenienzprüfung der Go-/Python-Quellbuildnachweise
 
-Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Test zusätzlich **SHA256 des ausführbaren Ergebnisses und der aktiven `.deps/build-flags.conf`** in `build-evidence.json`. `scripts/audit-build-flags.py` akzeptiert diesen Nachweis nur, wenn die offizielle Quelladresse, der festgelegte Commit, die Konfigurations-Prüfsumme und der tatsächlich vorhandene Binärinhalt übereinstimmen. Bei Änderungen oder abweichender Version wird kein Build-Erfolg ausgewiesen. Der vollständige Upstream-Testsatz wird nur dann als bestanden ausgewiesen, wenn er tatsächlich ausgeführt wurde.
+Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Test zusätzlich **SHA256 des ausführbaren Ergebnisses und der aktiven `.deps/build-flags.conf`** in `build-evidence.json`. `scripts/audit-build-flags.py` akzeptiert diesen Nachweis nur, wenn die offizielle Quelladresse, der festgelegte Commit, die Konfigurations-Prüfsumme und der tatsächlich vorhandene Binärinhalt übereinstimmen. Bei Änderungen oder abweichender Version wird kein Build-Erfolg ausgewiesen. Der mit `--full-tests` angeforderte Upstream-Host-Testsatz wird nur dann als bestanden ausgewiesen, wenn er tatsächlich ausgeführt wurde.
 
 
 ### Cache-Nachweise und Source-Build-Isolation
