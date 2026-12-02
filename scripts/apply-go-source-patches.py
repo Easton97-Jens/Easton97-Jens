@@ -87,12 +87,12 @@ def checked_git_arguments(arguments):
             "Git arguments must be strings")
     for fixed in GIT_FIXED_ARGUMENTS:
         if arguments == fixed:
-            return fixed
+            return list(fixed)
     if len(arguments) == 5 and arguments[:4] == ("ls-tree", "-z", "HEAD", "--"):
-        return ("ls-tree", "-z", "HEAD", "--", str(relative_path(arguments[4])))
+        return ["ls-tree", "-z", "HEAD", "--", str(relative_path(arguments[4]))]
     if len(arguments) == 3 and arguments[:2] == ("cat-file", "blob"):
         require(COMMIT.fullmatch(arguments[2]), "Git blob operand must be a full lowercase SHA")
-        return ("cat-file", "blob", arguments[2])
+        return ["cat-file", "blob", arguments[2]]
     raise PatchError("Unsupported Git command arguments")
 
 
