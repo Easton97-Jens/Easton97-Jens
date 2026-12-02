@@ -69,6 +69,9 @@ class ToolchainConfigTests(unittest.TestCase):
                   mkdir -p "$4"
                   cp -R "$FIXTURE_SOURCE/." "$4/"
                 }
+                toolchain_go_source_provenance() {
+                  printf '{"schema_version":1,"base_commit":"%s","patches":[]}\\n' "$3"
+                }
                 """))
             source = root / "upstream-fixture"
             source.mkdir()
@@ -81,7 +84,9 @@ class ToolchainConfigTests(unittest.TestCase):
                                FIXTURE_SOURCE=str(source), FIXTURE_WORK=str(work),
                                FIXTURE_TRACE=str(trace), FIXTURE_REAL_PYTHON=sys.executable,
                                FIXTURE_SUITE_STATUS="0", FIXTURE_BLOCK_STAGE="",
-                               FIXTURE_BLOCK_MODULE="")
+                               FIXTURE_BLOCK_MODULE="", FIXTURE_GO_MAKE_STATUS="0",
+                               FIXTURE_GO_ENV_STATUS="0", FIXTURE_GO_GOB_STATUS="0",
+                               FIXTURE_GO_REGRESSION_STATUS="0")
 
             def executable(path, body):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,20 +97,80 @@ class ToolchainConfigTests(unittest.TestCase):
                 executable(commands / name, "exit 0\n")
             if component == "go":
                 (source / "VERSION").write_text("go1.27.4\n")
+                profile_recorder = root / "record-go-profile.py"
+                profile_recorder.write_text(textwrap.dedent("""\
+                    import json
+                    import os
+                    import pathlib
+                    import sys
+
+                    path = pathlib.Path(os.environ["FIXTURE_WORK"]) / "go-test-invocations.json"
+                    calls = json.loads(path.read_text()) if path.exists() else []
+                    keys = (
+                        "GOENV", "GOWORK", "GOTOOLCHAIN", "GOPROXY", "GOSUMDB",
+                        "GOPRIVATE", "GONOPROXY", "GONOSUMDB", "GOINSECURE",
+                        "GOPATH", "GOMODCACHE", "GOCACHE", "GOFLAGS", "GOROOT",
+                        "GOHOSTOS", "GO_TEST_SHORT", "GO_TEST_TIMEOUT_SCALE",
+                        "GOMAXPROCS", "GOMEMLIMIT",
+                    )
+                    calls.append({"arguments": sys.argv[1:], "cwd": os.getcwd(),
+                                  "environment": {key: os.environ.get(key) for key in keys}})
+                    path.write_text(json.dumps(calls))
+                    """))
+                environment["FIXTURE_GO_PROFILE_RECORDER"] = str(profile_recorder)
                 executable(source / "bin/go", """\
                     case "$1" in
                       version) echo 'go version go1.27.4 linux/amd64' ;;
-                      run) echo 'official-go-build-ok' ;;
+                      run)
+                        [[ "$GOPROXY" == off && "$GOSUMDB" == off ]]
+                        echo 'official-go-build-ok' ;;
+                      test)
+                        "$FIXTURE_REAL_PYTHON" "$FIXTURE_GO_PROFILE_RECORDER" "$@"
+                        if [[ "$*" == 'test -count=1 -short=false -run ^TestCountDecodeMallocs$ -v encoding/gob' ]]; then
+                          echo 'gob preflight' >> "$FIXTURE_TRACE"
+                          echo 'fixture Gob allocation preflight'
+                          exit "$FIXTURE_GO_GOB_STATUS"
+                        elif [[ "$#" == 4 && "$2" == -count=1 && "$3" == -v && "$4" == */tests/go/gob_byte_slice_regression_test.go ]]; then
+                          echo 'local Gob regression' >> "$FIXTURE_TRACE"
+                          echo 'fixture local Gob regression'
+                          exit "$FIXTURE_GO_REGRESSION_STATUS"
+                        fi
+                        exit 99 ;;
+                      tool)
+                        [[ "$2" == dist ]]
+                        case "$3" in
+                          env)
+                            echo 'dist env' >> "$FIXTURE_TRACE"
+                            printf 'GOENV=off; GOFLAGS=""; GOWORK=off; GOHOSTOS=linux;\\n'
+                            exit "$FIXTURE_GO_ENV_STATUS" ;;
+                          test)
+                            "$FIXTURE_REAL_PYTHON" "$FIXTURE_GO_PROFILE_RECORDER" "$@"
+                            [[ "$#" == 4 && "$4" == --no-rebuild ]]
+                            for cache in "$GOPATH" "$GOMODCACHE" "$GOCACHE"; do
+                              [[ -d "$cache" ]]
+                              touch "$cache/fixture-cache-write"
+                            done
+                            mkdir -p "$GOPATH/pkg/sumdb/sum.golang.org"
+                            echo 'fixture sumdb checkpoint' > "$GOPATH/pkg/sumdb/sum.golang.org/latest"
+                            printf 'dist short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "$GOMAXPROCS" "$GOMEMLIMIT" >> "$FIXTURE_TRACE"
+                            echo 'fixture upstream Go suite'
+                            exit "$FIXTURE_SUITE_STATUS" ;;
+                          banner) echo 'dist banner' >> "$FIXTURE_TRACE" ;;
+                          *) exit 99 ;;
+                        esac ;;
                       *) exit 99 ;;
                     esac
                     """)
                 executable(source / "src/make.bash", """\
                     printf 'make gomaxprocs=%s gomemlimit=%s\\n' "${GOMAXPROCS-unset}" "${GOMEMLIMIT-unset}" >> "$FIXTURE_TRACE"
+                    [[ "$GOPROXY" == off && "$GOSUMDB" == off ]]
+                    if [[ "$FIXTURE_GO_MAKE_STATUS" != 0 ]]; then exit "$FIXTURE_GO_MAKE_STATUS"; fi
+                    export GOROOT="$(cd .. && pwd)"
+                    export PATH="$GOROOT/bin:$PATH"
                     """)
                 executable(source / "src/all.bash", """\
-                    printf 'all short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "$GOMAXPROCS" "$GOMEMLIMIT" >> "$FIXTURE_TRACE"
-                    echo 'fixture upstream Go suite'
-                    exit "$FIXTURE_SUITE_STATUS"
+                    echo 'all.bash would discard the writable GOPATH' >&2
+                    exit 97
                     """)
                 bootstrap = root / "bootstrap"
                 executable(bootstrap / "bin/go", "echo 'go version go1.26.0 linux/amd64'\n")
@@ -173,9 +238,25 @@ class ToolchainConfigTests(unittest.TestCase):
                 self.assertEqual(proof["full_test"], "passed")
                 self.assertIn("fixture upstream", (work / "full-tests.log").read_text())
                 if component == "go":
+                    self.assertEqual(proof["source_patches"], {
+                        "schema_version": 1, "base_commit": "a" * 40, "patches": [],
+                    })
+                    self.assertEqual(json.loads((work / "source-patches.json").read_text()),
+                                     proof["source_patches"])
                     self.assertEqual(trace.read_text(),
-                                     "all short=false timeout_scale=2 gomaxprocs=1 gomemlimit=10GiB\n")
-                    self.assertEqual(proof["build"], "src/all.bash")
+                                     "make gomaxprocs=1 gomemlimit=10GiB\n"
+                                     "dist env\ngob preflight\nlocal Gob regression\n"
+                                     "dist short=false timeout_scale=2 gomaxprocs=1 gomemlimit=10GiB\n"
+                                     "dist banner\n")
+                    self.assertEqual(proof["build"], "src/make.bash --no-banner")
+                    self.assertEqual(proof["full_test_command"],
+                                     "../bin/go tool dist test --no-rebuild")
+                    self.assertEqual(proof["full_test_working_directory"],
+                                     str(work / "source/src"))
+                    self.assertIn("source ./make.bash --no-banner (GOPROXY=off GOSUMDB=off)",
+                                  proof["full_test_steps"])
+                    self.assertIn("../bin/go test -count=1 -short=false -run '^TestCountDecodeMallocs$' -v encoding/gob",
+                                  proof["full_test_steps"])
                     self.assertEqual(proof["full_test_resources"], {
                         "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
                         "memory_limit_kind": "soft per Go process",
@@ -211,10 +292,85 @@ class ToolchainConfigTests(unittest.TestCase):
                 proof = json.loads((work / "build-evidence.json").read_text())
                 if full_tests:
                     self.assertIn("gomaxprocs=1 gomemlimit=10GiB", trace.read_text())
-                    self.assertIn("GOMAXPROCS=1 GOMEMLIMIT=10GiB", proof["full_test_command"])
+                    self.assertEqual(proof["full_test_environment"]["GOMAXPROCS"], "1")
+                    self.assertEqual(proof["full_test_environment"]["GOMEMLIMIT"], "10GiB")
                 else:
                     self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
                     self.assertIsNone(proof["full_test_resources"])
+                    self.assertIsNone(proof["full_test_environment"])
+
+    def test_go_long_tests_use_verified_downloads_and_isolated_writable_caches(self):
+        with self.source_build_fixture("go") as fixture:
+            command, environment, work, _ = fixture
+            environment.update(
+                GOENV="/unrelated/go/env", GOWORK="/unrelated/go.work",
+                GOTOOLCHAIN="auto", GOPROXY="off", GOSUMDB="off",
+                GOPRIVATE="*", GONOPROXY="*", GONOSUMDB="*", GOINSECURE="*",
+                GOPATH="/nonexist-gopath", GOMODCACHE="/unrelated/modules",
+                GOCACHE="/unrelated/build-cache", GOFLAGS="-trimpath",
+            )
+            result = subprocess.run(command + ["--full-tests"], env=environment,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            calls = json.loads((work / "go-test-invocations.json").read_text())
+            self.assertEqual([call["arguments"] for call in calls], [
+                ["test", "-count=1", "-short=false", "-run", "^TestCountDecodeMallocs$",
+                 "-v", "encoding/gob"],
+                ["test", "-count=1", "-v",
+                 str(pathlib.Path(command[1]).parents[1] / "tests/go/gob_byte_slice_regression_test.go")],
+                ["tool", "dist", "test", "--no-rebuild"],
+            ])
+            proof = json.loads((work / "build-evidence.json").read_text())
+            expected = {
+                "GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "",
+                "GOPROXY": "https://proxy.golang.org,direct", "GOSUMDB": "sum.golang.org",
+                "GOPRIVATE": "", "GONOPROXY": "", "GONOSUMDB": "", "GOINSECURE": "",
+                "GOPATH": str(work / "test-gopath"),
+                "GOMODCACHE": str(work / "test-gopath/pkg/mod"),
+                "GOCACHE": str(work / "test-build-cache"),
+                "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "2",
+                "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB",
+            }
+            self.assertEqual(proof["full_test_environment"], expected)
+            for call in calls:
+                self.assertEqual(call["cwd"], str(work / "source/src"))
+                self.assertEqual(call["environment"], dict(expected, GOFLAGS="",
+                                                          GOROOT=str(work / "source"),
+                                                          GOHOSTOS="linux"))
+            for cache in (work / "test-gopath", work / "test-gopath/pkg/mod",
+                          work / "test-build-cache"):
+                self.assertTrue((cache / "fixture-cache-write").is_file())
+            self.assertTrue((work / "test-gopath/pkg/sumdb/sum.golang.org/latest").is_file())
+
+    def test_go_cache_preparation_failure_cannot_leave_success_evidence(self):
+        with self.source_build_fixture("go") as fixture:
+            command, environment, work, trace = fixture
+            (work / "build-evidence.json").write_text('{"result":"passed"}')
+            (work / "test-gopath").write_text("blocks creation of the isolated cache\n")
+            result = subprocess.run(command + ["--full-tests"], env=environment,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse((work / "build-evidence.json").exists())
+            self.assertFalse(trace.exists())
+
+    def test_go_preflight_failures_stop_before_full_suite_and_success_evidence(self):
+        for variable, status, last_call in (
+            ("FIXTURE_GO_MAKE_STATUS", 17, "make gomaxprocs=1 gomemlimit=10GiB"),
+            ("FIXTURE_GO_ENV_STATUS", 23, "dist env"),
+            ("FIXTURE_GO_GOB_STATUS", 29, "gob preflight"),
+            ("FIXTURE_GO_REGRESSION_STATUS", 31, "local Gob regression"),
+        ):
+            with self.subTest(stage=variable), self.source_build_fixture("go") as fixture:
+                command, environment, work, trace = fixture
+                (work / "build-evidence.json").write_text('{"result":"passed"}')
+                environment[variable] = str(status)
+                result = subprocess.run(command + ["--full-tests"], env=environment,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertFalse((work / "build-evidence.json").exists())
+                self.assertTrue((work / "full-tests.log").exists())
+                self.assertEqual(trace.read_text().splitlines()[-1], last_call)
+                self.assertNotIn("dist short=", trace.read_text())
 
     def run_go_ci_resource_preparation(self, disk, free_swap, *, sdks=None,
                                        runner="github-hosted", existing_path=False):
@@ -508,6 +664,51 @@ class ToolchainConfigTests(unittest.TestCase):
             ], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("proof mismatch", result.stderr)
+
+    def test_cached_go_checks_actual_source_and_patch_proof(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temporary:
+            work = pathlib.Path(temporary)
+            source = work / "source"
+            source.mkdir()
+            (source / "fixture.go").write_text("package fixture\n")
+            (source / ".gitignore").write_text("bin/\n")
+            subprocess.run(["git", "init", "-q", str(source)], check=True)
+            subprocess.run(["git", "-C", str(source), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture",
+                            "-c", "user.email=fixture@example.invalid", "commit", "-qm",
+                            "Pinned cache fixture"], check=True)
+            pin = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"],
+                                 check=True, capture_output=True, text=True).stdout.strip()
+            binary = source / "bin/go"
+            binary.parent.mkdir()
+            binary.write_bytes(b"cached compiler fixture")
+            evidence = work / "build-evidence.json"
+            proof = {
+                "component": "go", "source_url": "https://go.googlesource.com/go",
+                "source_commit": pin,
+                "source_patches": {"schema_version": 1, "base_commit": pin, "patches": []},
+                "binary_path": str(binary),
+                "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+                "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+                "result": "passed", "smoke_test": "passed",
+            }
+            evidence.write_text(json.dumps(proof))
+            command = ["bash", "-c", 'set -eu; source "$1"; '
+                       'toolchain_verify_cache "$2" go "$3" "$4" "$5"',
+                       "_", str(HELPER), str(evidence), pin, str(binary), str(CONFIG)]
+            good = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            (source / "fixture.go").write_text("package changed\n")
+            changed = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(changed.returncode, 0)
+            self.assertIn("Unexpected tracked changes", changed.stderr)
+            (source / "fixture.go").write_text("package fixture\n")
+            del proof["source_patches"]
+            evidence.write_text(json.dumps(proof))
+            stale = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("source-patch proof mismatch", stale.stderr)
 
     def test_cached_python_altinstall_symlink_is_verified(self):
         import hashlib

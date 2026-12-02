@@ -2,6 +2,15 @@
 # Select system tools, verified self-built binaries or pinned official source builds.
 toolchain_error() { printf 'Toolchain error: %s\n' "$*" >&2; return 1; }
 
+# Go carries narrowly pinned source corrections. The helper verifies their
+# complete pre/postimages and rejects every unrelated tracked modification.
+toolchain_go_source_provenance() {
+  local mode="$1" source_dir="$2" sha="$3" helper_dir
+  helper_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || return 1
+  python3 "$helper_dir/apply-go-source-patches.py" \
+    "--$mode" --source "$source_dir" --commit "$sha"
+}
+
 toolchain_clone_pinned() {
   local name="$1" origin="$2" sha="$3" dest="$4" head actual
   [[ "$sha" =~ ^[a-fA-F0-9]{40}$ ]] ||
@@ -20,7 +29,9 @@ toolchain_clone_pinned() {
   actual="$(git -C "$dest" remote get-url origin)" || return 1
   [[ "$head" == "$sha" && "$actual" == "$origin" ]] ||
     { toolchain_error "$name source revision/origin differs from pinned official code"; return 1; }
-  if ! git -C "$dest" diff --quiet || ! git -C "$dest" diff --cached --quiet; then
+  if [[ "$name" == go ]]; then
+    toolchain_go_source_provenance apply "$dest" "$sha" >/dev/null || return 1
+  elif ! git -C "$dest" diff --quiet || ! git -C "$dest" diff --cached --quiet; then
     toolchain_error "$name checkout contains unreviewed changes"
     return 1
   fi
@@ -28,7 +39,7 @@ toolchain_clone_pinned() {
 
 # Cached source binaries must still match the pinned source, selected config and digest.
 toolchain_verify_cache() {
-  local evidence="$1" component="$2" sha="$3" binary="$4" conf="$5"
+  local evidence="$1" component="$2" sha="$3" binary="$4" conf="$5" provenance
   python3 - "$evidence" "$component" "$sha" "$binary" "$conf" <<'PY' || return 1
 import hashlib
 import json
@@ -60,6 +71,19 @@ if (data.get("component") != component or
     data.get("smoke_test") != "passed"):
     raise SystemExit("Toolchain cache: source/flag/binary proof mismatch")
 PY
+  if [[ "$component" == go ]]; then
+    provenance="$(toolchain_go_source_provenance verify \
+      "$(dirname "$evidence")/source" "$sha")" || return 1
+    python3 - "$evidence" "$provenance" <<'PY' || return 1
+import json
+from pathlib import Path
+import sys
+
+data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+if data.get("source_patches") != json.loads(sys.argv[2]):
+    raise SystemExit("Toolchain cache: Go source-patch proof mismatch; rebuild required")
+PY
+  fi
   if [[ "$component" == python ]]; then
     # A cached binary must also satisfy the current runtime extension contract.
     "$binary" -I - <<'PY'

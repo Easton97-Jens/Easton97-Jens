@@ -6,11 +6,16 @@ on:
       - '.python-version'
       - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/build-flags.conf'
+      - '.deps/go-source-patches.json'
+      - 'patches/go/**'
+      - 'scripts/apply-go-source-patches.py'
       - 'scripts/lib/build-flags.sh'
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
       - 'tests/test_build_toolchains.py'
+      - 'tests/test_go_source_patches.py'
+      - 'tests/go/**'
       - '.github/workflows/official-toolchains.yml'
   push:
     branches: [main]
@@ -18,9 +23,14 @@ on:
       - '.python-version'
       - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/build-flags.conf'
+      - '.deps/go-source-patches.json'
+      - 'patches/go/**'
+      - 'scripts/apply-go-source-patches.py'
       - 'scripts/lib/build-toolchains.sh'
       - 'scripts/build-go-official.sh'
       - 'scripts/build-python-official.sh'
+      - 'tests/test_go_source_patches.py'
+      - 'tests/go/**'
       - '.github/workflows/official-toolchains.yml'
   workflow_dispatch: {}
 
@@ -79,6 +89,7 @@ jobs:
           bash -n scripts/lib/build-toolchains.sh
           bash -n scripts/lib/build-flags.sh
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_go_source_patches.py' -v
 
       - name: Prepare temporary swap for the full Go suite
         if: matrix.language == 'go'
@@ -297,6 +308,7 @@ jobs:
           name: official-source-${{ matrix.language }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/official-source-${{ matrix.language }}/build-evidence.json
+            ${{ runner.temp }}/official-source-${{ matrix.language }}/source-patches.json
             ${{ runner.temp }}/official-source-${{ matrix.language }}/build.log
             ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.log
             ${{ runner.temp }}/official-source-${{ matrix.language }}/full-tests.xml

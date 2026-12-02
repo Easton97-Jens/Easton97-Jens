@@ -2,6 +2,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -184,43 +186,69 @@ class BuildAuditTests(unittest.TestCase):
             self.assertIn("https://", tsv.read_text())
 
     def test_toolchain_proof_requires_matching_pinned_commit(self):
-        _, scalars = audit.groups_and_scalars(CONF)
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            build = folder / f"go-{scalars['GO_SOURCE_COMMIT']}-fixture"
-            binary = build / "source/bin/go"
-            binary.parent.mkdir(parents=True)
+            source = folder / "source-fixture"
+            source.mkdir()
+            (source / "fixture.go").write_text("package fixture\n")
+            (source / ".gitignore").write_text("bin/\n")
+            subprocess.run(["git", "init", "-q", str(source)], check=True)
+            subprocess.run(["git", "-C", str(source), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture",
+                            "-c", "user.email=fixture@example.invalid", "commit", "-qm",
+                            "Pinned fixture"], check=True)
+            source_pin = subprocess.run(
+                ["git", "-C", str(source), "rev-parse", "HEAD"],
+                check=True, capture_output=True, text=True).stdout.strip()
+            build = folder / f"go-{source_pin}-fixture"
+            build.mkdir()
+            source = source.rename(build / "source")
+            binary = source / "bin/go"
+            binary.parent.mkdir()
             binary.write_bytes(b"fixture for source-build proof validation")
+            source_patches = json.loads(subprocess.run(
+                [sys.executable, str(ROOT / "scripts/apply-go-source-patches.py"),
+                 "--describe", "--commit", source_pin],
+                check=True, capture_output=True, text=True).stdout)
             evidence = {
                 "component": "go",
                 "source_url": "https://go.googlesource.com/go",
-                "source_commit": scalars["GO_SOURCE_COMMIT"],
+                "source_commit": source_pin,
                 "config_sha256": __import__("hashlib").sha256(CONF.read_bytes()).hexdigest(),
                 "binary_path": str(binary),
                 "binary_sha256": __import__("hashlib").sha256(binary.read_bytes()).hexdigest(),
                 "result": "passed",
                 "smoke_test": "passed",
                 "full_test": "not_run",
+                "source_patches": source_patches,
             }
             (build / "build-evidence.json").write_text(json.dumps(evidence))
-            proof = audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
-                                          folder, evidence["config_sha256"])
+            proof = audit.toolchain_proof("GO", source_pin, folder, evidence["config_sha256"])
             self.assertEqual(proof["result"], "passed")
+            self.assertEqual(proof["source_patches"], source_patches)
+            evidence["source_patches"] = {**source_patches, "base_commit": "f" * 40}
+            (build / "build-evidence.json").write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, "reviewed Go source patches"):
+                audit.toolchain_proof("GO", source_pin, folder)
+            evidence["source_patches"] = source_patches
+            (build / "build-evidence.json").write_text(json.dumps(evidence))
+            (source / "fixture.go").write_text("package tampered\n")
+            with self.assertRaisesRegex(ValueError, "source verification failed"):
+                audit.toolchain_proof("GO", source_pin, folder)
+            (source / "fixture.go").write_text("package fixture\n")
             with self.assertRaises(ValueError):
                 audit.toolchain_proof("GO", "0" * 40, folder)
             with self.assertRaises(ValueError):
-                audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
-                                      folder, "f" * 64)
+                audit.toolchain_proof("GO", source_pin, folder, "f" * 64)
             evidence["binary_path"] = "/etc/passwd"
             (build / "build-evidence.json").write_text(json.dumps(evidence))
             with self.assertRaisesRegex(ValueError, "trusted build layout"):
-                audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"],
-                                      folder, evidence["config_sha256"])
+                audit.toolchain_proof("GO", source_pin, folder, evidence["config_sha256"])
             evidence["binary_path"] = str(binary)
             (build / "build-evidence.json").write_text(json.dumps(evidence))
             binary.write_bytes(b"changed-after-build")
             with self.assertRaises(ValueError):
-                audit.toolchain_proof("GO", scalars["GO_SOURCE_COMMIT"], folder)
+                audit.toolchain_proof("GO", source_pin, folder)
 
 
 if __name__ == "__main__":

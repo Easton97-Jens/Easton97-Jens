@@ -14,6 +14,7 @@ import re
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 
 DEFAULT_CXX = "clang++"
@@ -253,8 +254,20 @@ def toolchain_proof(component, scalar, evidence_dir, config_sha256=None):
             "Toolchain binary changed since successful source build")
     require(data.get("result") == "passed" and data.get("smoke_test") == "passed",
             "Toolchain proof lacks a successful smoke test")
+    source_patches = None
+    if component == "GO":
+        patch_description = subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("apply-go-source-patches.py")),
+             "--verify", "--source", str(path.parent / "source"), "--commit", scalar],
+            check=False, capture_output=True, text=True)
+        require(patch_description.returncode == 0,
+                "Toolchain Go source verification failed: " + patch_description.stderr.strip())
+        source_patches = json.loads(patch_description.stdout)
+        require(data.get("source_patches") == source_patches,
+                "Toolchain proof differs from the reviewed Go source patches")
     return {"type": "source_build_and_smoke", "result": "passed",
             "path": str(path), "binary_sha256": digest,
+            "source_patches": source_patches,
             "full_tests": data.get("full_test", "not_run")}
 
 
