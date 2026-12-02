@@ -24,6 +24,19 @@ COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 RELATIVE = re.compile(r"[A-Za-z0-9._/-]+\Z")
+GIT_FIXED_ARGUMENTS = (
+    ("apply", "--summary", "-"),
+    ("apply", "--numstat", "-z", "-"),
+    ("apply", "--check", "-"),
+    ("apply", "-"),
+    ("rev-parse", "--show-toplevel"),
+    ("rev-parse", "--verify", "HEAD"),
+    ("diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv", "HEAD", "--"),
+    ("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--"),
+    ("ls-files", "-v", "-z"),
+    ("ls-files", "--others", "--exclude-standard", "-z", "--", "src"),
+    ("init", "--quiet"),
+)
 
 
 class PatchError(ValueError):
@@ -68,7 +81,24 @@ def regular_file(root, relative):
     return path
 
 
+def checked_git_arguments(arguments):
+    """Select fixed Git operations; validate the two variable operands."""
+    require(all(isinstance(argument, str) for argument in arguments),
+            "Git arguments must be strings")
+    for fixed in GIT_FIXED_ARGUMENTS:
+        if arguments == fixed:
+            return fixed
+    if len(arguments) == 5 and arguments[:4] == ("ls-tree", "-z", "HEAD", "--"):
+        return ("ls-tree", "-z", "HEAD", "--", str(relative_path(arguments[4])))
+    if len(arguments) == 3 and arguments[:2] == ("cat-file", "blob"):
+        require(COMMIT.fullmatch(arguments[2]), "Git blob operand must be a full lowercase SHA")
+        return ("cat-file", "blob", arguments[2])
+    raise PatchError("Unsupported Git command arguments")
+
+
 def git(directory, *arguments, data=None, check=True):
+    directory = checked_absolute(directory)
+    arguments = checked_git_arguments(arguments)
     # Caller Git overrides must not redirect this operation to another index
     # or work tree. Diff commands never invoke external diff/textconv tools.
     environment = {key: value for key, value in os.environ.items()
@@ -76,10 +106,10 @@ def git(directory, *arguments, data=None, check=True):
     environment.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_OPTIONAL_LOCKS="0", LC_ALL="C")
     result = subprocess.run(
-        ["git", "-C", str(directory), "-c", "core.fsmonitor=false",
+        ["git", "-c", "core.fsmonitor=false",
          "-c", "core.fileMode=true", "-c", "core.autocrlf=false",
          "--literal-pathspecs", *arguments], input=data, capture_output=True,
-        env=environment, check=False,
+        cwd=directory, env=environment, check=False,
     )
     if check and result.returncode:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -93,6 +123,63 @@ def no_duplicate_keys(pairs):
         require(key not in result, f"Duplicate manifest field: {key}")
         result[key] = value
     return result
+
+
+def validate_patch_metadata(patch, base, identifiers):
+    """Validate patch identity and provenance before reading its content."""
+    keys(patch, ("id", "kind", "description", "path", "sha256", "upstream",
+                 "source_urls", "files"), "Patch")
+    identifier = patch["id"]
+    require(isinstance(identifier, str) and IDENTIFIER.fullmatch(identifier)
+            and identifier not in identifiers, "Invalid or duplicate patch id")
+    identifiers.add(identifier)
+    require(patch["kind"] in ("upstream-backport", "local-fix"), "Invalid patch kind")
+    require(isinstance(patch["description"], str) and patch["description"].strip(),
+            "Patch description is required")
+    upstream = patch["upstream"]
+    keys(upstream, ("repository", "commit", "url"), "Upstream provenance")
+    require(upstream["repository"] == "https://github.com/golang/go"
+            and isinstance(upstream["commit"], str) and COMMIT.fullmatch(upstream["commit"])
+            and upstream["url"] == upstream["repository"] + "/commit/" + upstream["commit"],
+            "Invalid official Go source provenance")
+    require(patch["kind"] != "local-fix" or upstream["commit"] == base,
+            "A local fix must cite its official base commit, not an upstream fix")
+    require(isinstance(patch["source_urls"], list) and patch["source_urls"]
+            and all(isinstance(url, str) and url.startswith("https://")
+                    for url in patch["source_urls"]), "source_urls must contain HTTPS sources")
+
+
+def validate_patch_files(patch, targets):
+    """Validate declared file hashes and enforce disjoint targets per set."""
+    require(isinstance(patch["files"], list) and patch["files"], "Patch files are required")
+    declared = set()
+    for entry in patch["files"]:
+        keys(entry, ("path", "pre_sha256", "post_sha256"), "Patched file")
+        relative_path(entry["path"])
+        require(entry["path"] not in targets, "Patches must modify disjoint files")
+        targets.add(entry["path"])
+        declared.add(entry["path"])
+        require(all(isinstance(entry[key], str) and SHA256.fullmatch(entry[key])
+                    for key in ("pre_sha256", "post_sha256"))
+                and entry["pre_sha256"] != entry["post_sha256"], "Invalid file hashes")
+    return declared
+
+
+def validate_patch_paths(root, identifier, content, declared):
+    """Validate the paths reported by Git against the declared targets."""
+    # Renames, modes, binary/add/delete patches are deliberately unsupported
+    # by this text-only backport helper.
+    summary = git(root, "apply", "--summary", "-", data=content).stdout
+    require(not summary, f"Only existing text-file modifications are allowed: {identifier}")
+    actual = []
+    for record in git(root, "apply", "--numstat", "-z", "-", data=content).stdout.split(b"\0"):
+        if record:
+            added, removed, path = record.decode("utf-8").split("\t", 2)
+            require(added.isdecimal() and removed.isdecimal(), "Binary patch is not allowed")
+            relative_path(path)
+            actual.append(path)
+    require(len(actual) == len(set(actual)) and set(actual) == declared,
+            f"Patch paths do not match manifest: {identifier}")
 
 
 def load_manifest(root):
@@ -113,56 +200,15 @@ def load_manifest(root):
         require(isinstance(patch_set["patches"], list), "patches must be a list")
         identifiers, targets = set(), set()
         for patch in patch_set["patches"]:
-            keys(patch, ("id", "kind", "description", "path", "sha256", "upstream",
-                         "source_urls", "files"), "Patch")
+            validate_patch_metadata(patch, base, identifiers)
             identifier = patch["id"]
-            require(isinstance(identifier, str) and IDENTIFIER.fullmatch(identifier)
-                    and identifier not in identifiers, "Invalid or duplicate patch id")
-            identifiers.add(identifier)
-            require(patch["kind"] in ("upstream-backport", "local-fix"), "Invalid patch kind")
-            require(isinstance(patch["description"], str) and patch["description"].strip(),
-                    "Patch description is required")
-            upstream = patch["upstream"]
-            keys(upstream, ("repository", "commit", "url"), "Upstream provenance")
-            require(upstream["repository"] == "https://github.com/golang/go"
-                    and isinstance(upstream["commit"], str) and COMMIT.fullmatch(upstream["commit"])
-                    and upstream["url"] == upstream["repository"] + "/commit/" + upstream["commit"],
-                    "Invalid official Go source provenance")
-            require(patch["kind"] != "local-fix" or upstream["commit"] == base,
-                    "A local fix must cite its official base commit, not an upstream fix")
-            require(isinstance(patch["source_urls"], list) and patch["source_urls"]
-                    and all(isinstance(url, str) and url.startswith("https://")
-                            for url in patch["source_urls"]), "source_urls must contain HTTPS sources")
             patch_path = relative_path(patch["path"])
             require(patch_path.parts[:2] == ("patches", "go"), "Patch must be under patches/go")
             content = regular_file(root, patch["path"]).read_bytes()
             require(isinstance(patch["sha256"], str) and SHA256.fullmatch(patch["sha256"])
                     and sha256(content) == patch["sha256"], f"Patch SHA256 mismatch: {identifier}")
-            require(isinstance(patch["files"], list) and patch["files"], "Patch files are required")
-            declared = set()
-            for entry in patch["files"]:
-                keys(entry, ("path", "pre_sha256", "post_sha256"), "Patched file")
-                relative_path(entry["path"])
-                require(entry["path"] not in targets, "Patches must modify disjoint files")
-                targets.add(entry["path"])
-                declared.add(entry["path"])
-                require(all(isinstance(entry[key], str) and SHA256.fullmatch(entry[key])
-                            for key in ("pre_sha256", "post_sha256"))
-                        and entry["pre_sha256"] != entry["post_sha256"], "Invalid file hashes")
-            # Ask Git which paths the patch actually changes; the manifest must
-            # describe all of them. Renames, modes, binary/add/delete patches
-            # are deliberately unsupported by this text-only backport helper.
-            summary = git(root, "apply", "--summary", "-", data=content).stdout
-            require(not summary, f"Only existing text-file modifications are allowed: {identifier}")
-            actual = []
-            for record in git(root, "apply", "--numstat", "-z", "-", data=content).stdout.split(b"\0"):
-                if record:
-                    added, removed, path = record.decode("utf-8").split("\t", 2)
-                    require(added.isdecimal() and removed.isdecimal(), "Binary patch is not allowed")
-                    relative_path(path)
-                    actual.append(path)
-            require(len(actual) == len(set(actual)) and set(actual) == declared,
-                    f"Patch paths do not match manifest: {identifier}")
+            declared = validate_patch_files(patch, targets)
+            validate_patch_paths(root, identifier, content, declared)
             patch_bytes[(base, identifier)] = content
     return manifest, patch_bytes
 

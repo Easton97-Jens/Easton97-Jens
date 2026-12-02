@@ -101,6 +101,38 @@ class GoSourcePatchTests(unittest.TestCase):
     def assert_original(self, name="src/first.txt"):
         self.assertEqual((self.source / name).read_text(), self.before[name])
 
+    def test_git_rejects_unexpected_operations_and_operands_before_execution(self):
+        attempts = (
+            ("--exec-path=/untrusted", "apply", "-"),
+            ("-c", "alias.untrusted=!unexpected-command", "untrusted"),
+            ("reset", "--hard", "HEAD"),
+            ("apply", "--unsafe-paths", "-"),
+            ("apply", "--directory=../outside", "-"),
+            ("ls-tree", "-z", "HEAD", "--", "src/first.txt", "--output=outside"),
+            ("ls-tree", "-z", "HEAD", "--", "../outside"),
+            ("ls-tree", "-z", "HEAD", "--", ".git/config"),
+            ("cat-file", "blob", "--filters"),
+            ("cat-file", "blob", "HEAD:src/first.txt"),
+        )
+        for arguments in attempts:
+            with self.subTest(arguments=arguments):
+                with mock.patch.object(MODULE.subprocess, "run") as process:
+                    with self.assertRaises(MODULE.PatchError):
+                        MODULE.git(self.source, *arguments)
+                    self.assertFalse(process.called, "Rejected Git arguments reached process execution")
+        self.assert_original()
+
+    def test_git_accepts_literal_worktree_names_with_shell_metacharacters(self):
+        literal = self.directory / "go with spaces; $(touch injected)"
+        self.source.rename(literal)
+        self.source = literal
+        result = self.cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.cli("verify").stdout, result.stdout)
+        self.assertEqual((self.source / "src/first.txt").read_text(), self.after["src/first.txt"])
+        self.assertFalse((self.source / "injected").exists())
+        self.assertFalse((self.directory / "injected").exists())
+
     def test_apply_verify_describe_and_repeats_have_identical_provenance(self):
         expected = self.cli("describe")
         self.assertEqual(expected.returncode, 0, expected.stderr)

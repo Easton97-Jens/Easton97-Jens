@@ -36,28 +36,34 @@ func TestGobByteSliceTypes(t *testing.T) {
 			}
 			for _, destination := range []string{"nil", "undersized", "reusable"} {
 				t.Run(fmt.Sprintf("%s/%d/%s", typ, size, destination), func(t *testing.T) {
-					out := reflect.New(typ)
-					switch destination {
-					case "undersized":
-						out.Elem().Set(reflect.MakeSlice(typ, 1, 1))
-					case "reusable":
-						out.Elem().Set(reflect.MakeSlice(typ, size+8, size+8))
-					}
-					oldPointer := out.Elem().Pointer()
-					oldCapacity := out.Elem().Cap()
-					if err := gob.NewDecoder(bytes.NewReader(wire.Bytes())).Decode(out.Interface()); err != nil {
-						t.Fatal(err)
-					}
-					got := out.Elem()
-					if got.Type() != typ || !bytes.Equal(got.Bytes(), want) {
-						t.Fatalf("decoded type %s, len %d; wanted type %s, len %d with identical bytes", got.Type(), got.Len(), typ, len(want))
-					}
-					if size > 0 && oldCapacity >= size && got.Pointer() != oldPointer {
-						t.Fatal("decode replaced a destination with sufficient capacity")
-					}
+					checkGobByteSliceDestination(t, typ, wire.Bytes(), want, destination)
 				})
 			}
 		}
+	}
+}
+
+func checkGobByteSliceDestination(t *testing.T, typ reflect.Type, wire, want []byte, destination string) {
+	t.Helper()
+	size := len(want)
+	out := reflect.New(typ)
+	switch destination {
+	case "undersized":
+		out.Elem().Set(reflect.MakeSlice(typ, 1, 1))
+	case "reusable":
+		out.Elem().Set(reflect.MakeSlice(typ, size+8, size+8))
+	}
+	oldPointer := out.Elem().Pointer()
+	oldCapacity := out.Elem().Cap()
+	if err := gob.NewDecoder(bytes.NewReader(wire)).Decode(out.Interface()); err != nil {
+		t.Fatal(err)
+	}
+	got := out.Elem()
+	if got.Type() != typ || !bytes.Equal(got.Bytes(), want) {
+		t.Fatalf("decoded type %s, len %d; wanted type %s, len %d with identical bytes", got.Type(), got.Len(), typ, len(want))
+	}
+	if size > 0 && oldCapacity >= size && got.Pointer() != oldPointer {
+		t.Fatal("decode replaced a destination with sufficient capacity")
 	}
 }
 

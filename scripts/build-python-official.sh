@@ -24,7 +24,8 @@ Installs only inside WORKDIR/install; never modifies /usr/bin/python3.
 USAGE
 }
 verify_python_modules() {
-  "$1" -I - <<'PY'
+  local python_binary="$1"
+  "$python_binary" -I - <<'PY'
 import _dbm
 import _decimal
 import bz2
