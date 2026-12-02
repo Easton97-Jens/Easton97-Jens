@@ -29,6 +29,7 @@ on:
       - 'tests/test_build_toolchains.py'
       - 'tests/test_official_build_flags.py'
       - 'tests/test_native_build.py'
+      - 'tests/test_openappsec_adapter.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
       - 'tests/test_patch_order.py'
@@ -61,6 +62,7 @@ on:
       - 'tests/test_build_toolchains.py'
       - 'tests/test_official_build_flags.py'
       - 'tests/test_native_build.py'
+      - 'tests/test_openappsec_adapter.py'
       - 'tests/test_verify_nginx_build.py'
       - 'tests/test_otel_config.py'
       - 'tests/test_patch_order.py'
@@ -97,7 +99,7 @@ jobs:
       - name: Install regression-test prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc libssl-dev binutils python3
+          sudo apt-get install -y --no-install-recommends gcc g++ libssl-dev binutils python3
       - name: Shell syntax and offline regressions
         run: |
           bash -n scripts/build-nginx.sh
@@ -117,6 +119,7 @@ jobs:
           python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
           python3 -B -m unittest discover -s tests -p 'test_official_build_flags.py' -v
           python3 -B -m unittest discover -s tests -p 'test_native_build.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_openappsec_adapter.py' -v
           python3 -B -m unittest discover -s tests -p 'test_verify_nginx_build.py' -v
           python3 -B -m unittest discover -s tests -p 'test_otel_config.py' -v
           python3 -B -m unittest discover -s tests -p 'test_patch_order.py' -v

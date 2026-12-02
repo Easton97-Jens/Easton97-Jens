@@ -354,7 +354,8 @@ $lua_config
     }
 }
 NGINX
-    if clean_crypto_env "$NGINX_BIN" -t -p "$scratch/nginx/" -c "$scratch/nginx.conf" \
+    # Select bootstrap logging before NGINX reads this temporary configuration.
+    if clean_crypto_env "$NGINX_BIN" -e stderr -t -p "$scratch/nginx/" -c "$scratch/nginx.conf" \
         > "$VERIFY_REPORT_DIR/nginx-tls-config.log" 2>&1; then
         pass "NGINX accepts a temporary TLS configuration using private OpenSSL defaults"
     else
@@ -373,7 +374,7 @@ activate = 1
 module = $scratch/provider-must-not-exist.so
 BROKEN
         if clean_crypto_env OPENSSL_CONF="$scratch/broken-openssl.cnf" \
-            "$NGINX_BIN" -t -p "$scratch/nginx/" -c "$scratch/nginx.conf" \
+            "$NGINX_BIN" -e stderr -t -p "$scratch/nginx/" -c "$scratch/nginx.conf" \
             > "$VERIFY_REPORT_DIR/nginx-broken-provider.log" 2>&1; then
             fail "NGINX accepted intentionally broken OpenSSL provider configuration"
         else

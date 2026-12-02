@@ -191,7 +191,8 @@ stream {{
     }}
 }}
 """)
-        args = [str(binary), "-p", str(runtime) + "/", "-c", str(config)]
+        # Bootstrap logging precedes error_log in the temporary configuration.
+        args = [str(binary), "-e", "stderr", "-p", str(runtime) + "/", "-c", str(config)]
         with (runtime / "config-test.log").open("w") as output:
             check = subprocess.run([*args, "-t"], stdout=output,
                                    stderr=subprocess.STDOUT, timeout=10)

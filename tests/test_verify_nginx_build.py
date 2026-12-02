@@ -1,5 +1,6 @@
 """Check the verifier against real ELF artifacts with independent linker controls."""
 
+import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -11,6 +12,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "scripts" / "verify-nginx-build.sh"
 FIPS_HELPER = ROOT / "scripts" / "verify-nginx-fips.c"
+RUNTIME_TEST = ROOT / "scripts" / "test-nginx-runtime.sh"
+PROXY_TEST = ROOT / "scripts" / "test-nginx-proxy-protocol.py"
 SOURCE = """#include <stdio.h>
 int emit(const char *s) {
     char buffer[64];
@@ -184,7 +187,7 @@ class CryptoDependencyTests(unittest.TestCase):
 
 
 class SelectedComponentTests(unittest.TestCase):
-    """Test selection/configuration only; real ELF gates are covered above."""
+    """Test selection/configuration and logging; real ELF gates are covered above."""
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="nginx-verifier-selection-")
@@ -266,6 +269,32 @@ esac
         self.write("curl/lib/libcurl.so")
         self.write("curl/bin/curl", "#!/bin/bash\nexit 0\n", executable=True)
 
+    def install_bootstrap_logging_nginx(self, rejected_config="nginx.conf"):
+        # A directory is an invalid log file even when tests run as root. The
+        # fixture exercises real file I/O before reading the NGINX config, as
+        # ngx_log_init does, and keeps a distinct config error observable.
+        default_log = self.work / "installation-error.log"
+        default_log.mkdir()
+        return self.write("sbin/nginx", f"""#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+config = Path(args[args.index('-c') + 1])
+destination = args[args.index('-e') + 1] if '-e' in args else {str(default_log)!r}
+output = sys.stderr
+if destination != 'stderr':
+    try:
+        output = open(destination, 'a')
+    except OSError as error:
+        print(f'nginx: [alert] could not open error log file: {{error}}', file=sys.stderr)
+print(f'startup diagnostic before reading {{config.name}}', file=output, flush=True)
+config.read_text()
+if config.name == {rejected_config!r}:
+    print(f'nginx: [emerg] fixture configuration error in {{config.name}}', file=sys.stderr)
+    sys.exit(1)
+""", executable=True)
+
     def verify(self, **settings):
         environment = os.environ.copy()
         environment.update({
@@ -341,6 +370,48 @@ esac
         result = self.verify(ENABLE_OPENAPPSEC="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"ELF artifact missing: {missing}", result.stderr)
+
+    def assert_bootstrap_diagnostics(self, log, config="nginx.conf"):
+        self.assertIn(f"startup diagnostic before reading {config}", log)
+        self.assertIn(f"fixture configuration error in {config}", log)
+        self.assertNotIn("could not open error log file", log)
+
+    def test_verifier_keeps_config_error_without_opening_installation_log(self):
+        self.install_bootstrap_logging_nginx()
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("NGINX TLS configuration test failed", result.stderr)
+        self.assert_bootstrap_diagnostics((self.report / "nginx-tls-config.log").read_text())
+
+    def test_runtime_checks_keep_errors_without_opening_installation_log(self):
+        binary = self.install_bootstrap_logging_nginx(rejected_config="attachment.conf")
+        environment = os.environ.copy()
+        for variable in ("OPENSSL_CONF", "OPENSSL_MODULES", "LD_LIBRARY_PATH"):
+            environment.pop(variable, None)
+        environment.update({
+            "PREFIX": str(self.prefix), "NGINX_BIN": str(binary),
+            "OPENSSL_PREFIX": str(self.prefix / "openssl"),
+            "CI_DIR": str(self.report), "ENABLE_HTTP_LUA": "0",
+            "ENABLE_OPENAPPSEC": "1", "ENABLE_MODSECURITY": "0",
+        })
+        result = subprocess.run(
+            ["bash", str(RUNTIME_TEST)], env=environment,
+            text=True, capture_output=True, check=False, timeout=20,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("startup diagnostic before reading nginx.conf", result.stderr)
+        self.assert_bootstrap_diagnostics(result.stderr, config="attachment.conf")
+
+    def test_proxy_check_keeps_config_error_without_opening_installation_log(self):
+        binary = self.install_bootstrap_logging_nginx()
+        spec = importlib.util.spec_from_file_location("proxy_protocol_test", PROXY_TEST)
+        proxy_test = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proxy_test)
+        runtime = self.work / "proxy-runtime"
+        runtime.mkdir()
+        with self.assertRaisesRegex(RuntimeError, "NGINX configuration test failed"):
+            proxy_test.run_test(binary, runtime)
+        self.assert_bootstrap_diagnostics((runtime / "config-test.log").read_text())
 
 
 if __name__ == "__main__":

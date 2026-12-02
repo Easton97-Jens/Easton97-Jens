@@ -33,7 +33,7 @@ step_openappsec() (
   [[ -x "$nginx_bin" ]] || die "Install the matching NGINX binary first: $nginx_bin"
   mkdir -p "$CI_DIR"
 
-  # Apply only reviewed, exact CMake edits. Re-running is harmless, while a
+  # Apply only reviewed, exact source edits. Re-running is harmless, while a
   # changed upstream fragment fails instead of silently skipping an adapter.
   # The configured NGINX headers retain its module ABI and feature selection.
   python3 - "$source_dir" "$HARDEN_LD_FLAGS" <<'PY'
@@ -49,6 +49,10 @@ if re.search(r"(?:^|[\s,])(?:-pie|-static-pie|--no-undefined|-zdefs|defs)(?:$|[\
 
 edits = {
     "CMakeLists.txt": [
+        (
+            'set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -Wno-terminate")\n',
+            'set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC")\n',
+        ),
         (
             "find_package(Brotli REQUIRED MODULE)\n",
             "find_package(Brotli REQUIRED MODULE)\nfind_package(ZLIB REQUIRED)\n",
@@ -110,6 +114,37 @@ set(NGX_INCLUDES
 set(CC_FLAG_LIST "")''',
         ),
     ],
+    "attachments/nginx/ngx_module/ngx_cp_utils.c": [
+        (
+            "initialize_web_response_data()\n{\n"
+            "    char *title_pos = NULL;\n    char *body_pos = NULL;\n    char *uuid_pos = NULL;\n",
+            "initialize_web_response_data()\n{\n"
+            "    const char *title_pos = NULL;\n    const char *body_pos = NULL;\n    const char *uuid_pos = NULL;\n",
+        ),
+    ],
+    "external/cereal/archives/json.hpp": [
+        (
+            "#ifndef CEREAL_RAPIDJSON_ASSERT\n"
+            "#define CEREAL_RAPIDJSON_ASSERT(x) if(!(x)){ \\\n"
+            "  throw ::cereal::RapidJSONException(\"rapidjson internal assertion failure: \" #x); }\n"
+            "#define RAPIDJSON_ASSERT(x) CEREAL_RAPIDJSON_ASSERT(x)\n"
+            "#endif // RAPIDJSON_ASSERT\n",
+            "#ifndef CEREAL_RAPIDJSON_ASSERT\n"
+            "namespace cereal\n{\n"
+            "// Preserve catchable failures; noexcept callers retain C++ termination semantics.\n"
+            "inline void rapidjson_assertion_failure(const char *message)\n"
+            "{ throw RapidJSONException(message); }\n"
+            "}\n"
+            "#define CEREAL_RAPIDJSON_ASSERT(x) \\\n"
+            "  ((!(x)) ? ::cereal::rapidjson_assertion_failure(\"rapidjson internal assertion failure: \" #x) : static_cast<void>(0))\n"
+            "#define RAPIDJSON_ASSERT(x) CEREAL_RAPIDJSON_ASSERT(x)\n"
+            "#ifndef RAPIDJSON_ASSERT_THROWS\n#define RAPIDJSON_ASSERT_THROWS\n#endif\n"
+            "#ifndef RAPIDJSON_NOEXCEPT_ASSERT\n"
+            "// Keep the original assertion checks active even when NDEBUG is defined.\n"
+            "#define RAPIDJSON_NOEXCEPT_ASSERT(x) CEREAL_RAPIDJSON_ASSERT(x)\n"
+            "#endif\n#endif // RAPIDJSON_ASSERT\n",
+        ),
+    ],
 }
 
 updated = {}
@@ -118,11 +153,11 @@ for relative, replacements in edits.items():
     text = path.read_text()
     for before, after in replacements:
         if after in text:
-            if text.count(after) != 1:
-                raise SystemExit(f"Ambiguous native CMake adapter in {relative}")
+            if text.count(after) != 1 or before in text.replace(after, "", 1):
+                raise SystemExit(f"Ambiguous native source adapter in {relative}")
             continue
         if text.count(before) != 1:
-            raise SystemExit(f"Upstream CMake changed in {relative}; review the native adapter before rebuilding")
+            raise SystemExit(f"Upstream source changed in {relative}; review the native adapter before rebuilding")
         text = text.replace(before, after, 1)
     updated[path] = text
 
@@ -133,7 +168,9 @@ PY
 
   git -C "$source_dir" diff -- CMakeLists.txt core/CMakeLists.txt \
     attachments/CMakeLists.txt core/compression/CMakeLists.txt \
-    attachments/nginx/ngx_module/CMakeLists.txt > "$CI_DIR/openappsec-native-adapter.patch"
+    attachments/nginx/ngx_module/CMakeLists.txt attachments/nginx/ngx_module/ngx_cp_utils.c \
+    external/cereal/archives/json.hpp \
+    > "$CI_DIR/openappsec-native-adapter.patch"
 
   # A fresh build directory prevents stale compiler, ABI or cached dependency
   # choices from a previous NGINX/OpenSSL build entering this module.

@@ -93,12 +93,14 @@ printf 'Go pinned SHA: %s\nGo release: %s\nBootstrap: %s\n' \
     # inside this build's workdir and verify public test-module downloads.
     # Serial scheduling and a soft GC limit reduce simultaneous long-test heaps;
     # the CI separately supplies swap for Zip64 tests with large live allocations.
+    # Serialized fuzz scripts share one deadline; allow headroom before
+    # upstream's cleanup window.
     mkdir -p "$workdir/test-gopath/pkg/mod" "$workdir/test-build-cache"
     env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
       GOENV=off GOWORK=off GOPRIVATE= GONOPROXY= GONOSUMDB= GOINSECURE= \
       GOPATH="$workdir/test-gopath" GOMODCACHE="$workdir/test-gopath/pkg/mod" \
       GOCACHE="$workdir/test-build-cache" \
-      GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=2 \
+      GOPROXY=off GOSUMDB=off GO_TEST_SHORT=false GO_TEST_TIMEOUT_SCALE=3 \
       GOMAXPROCS=1 GOMEMLIMIT=10GiB \
       bash -e -o pipefail -c "$(cat <<'GO_FULL_TESTS'
 # all.bash sources make.bash without nounset; upstream reads optional unset vars.
@@ -170,7 +172,7 @@ if ((full_tests)); then
     "GOPRIVATE": "", "GONOPROXY": "", "GONOSUMDB": "", "GOINSECURE": "",
     "GOPATH": "$workdir/test-gopath", "GOMODCACHE": "$workdir/test-gopath/pkg/mod",
     "GOCACHE": "$workdir/test-build-cache",
-    "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "2",
+    "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "3",
     "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB"
   }
 EOF

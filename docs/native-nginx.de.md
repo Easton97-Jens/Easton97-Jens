@@ -811,10 +811,14 @@ Die für NGINX 1.31.9 nötige reine Kontextanpassung des OpenResty-`server_heade
 ### Aktivierte NGINX-Optionen für Gunzip, IPv6 und GeoIP
 
 Die zentrale `.deps/build-flags.conf` wählt `--with-http_gunzip_module`,
-`--with-ipv6`, `--with-http_geoip_module` und
-`--with-stream_geoip_module` aus. Das festgelegte NGINX 1.31.9 akzeptiert
-`--with-ipv6` nur noch als veralteten Kompatibilitätsschalter: IPv6 ist bereits
-nativ eingebaut; die Option aktiviert keinen zusätzlichen IPv6-Code. Beide
+`--with-http_geoip_module` und `--with-stream_geoip_module` aus.
+Der veraltete, wirkungslose Schalter `--with-ipv6` bleibt ausgeschaltet,
+damit der Build keine vermeidbare Deprecation-Warnung ausgibt. Das festgelegte
+NGINX 1.31.9 erkennt IPv6-Unterstützung automatisch über
+[`auto/unix`](https://github.com/nginx/nginx/blob/c2c44702c2fbc572e4cfb0a52331061d7fcaca16/auto/unix);
+der Schalter in
+[`auto/options`](https://github.com/nginx/nginx/blob/c2c44702c2fbc572e4cfb0a52331061d7fcaca16/auto/options)
+gibt lediglich die Warnung aus. Beide
 GeoIP-Kernmodule unterstützen mit NGINX >= 1.31.7 MaxMind-DB-Dateien (MMDB)
 über `libmaxminddb-dev`, das bereits zu den Build-Abhängigkeiten gehört.
 GeoIP2 ist ein separates Modul und bleibt ebenfalls ausgewählt. GeoIP-Regeln
@@ -826,3 +830,24 @@ Die Sicherheitsprüfung der Toolchain-Artefakte verwendet jetzt in Producer und
 Auditor denselben kanonischen Ordner `$(dirname "$WORKDIR")/toolchain-sources`
 statt der nicht normalisierten Schreibweise mit `/../`. Die Prüfungen auf
 festgelegte Toolchain-Revisionen, Dateipfade und SHA-256 bleiben erhalten.
+
+### Startdiagnosen der NGINX-Tests
+
+Die Konfigurations- und Laufzeittests wählen mit `-e stderr` bereits beim
+Prozessstart ein zugängliches Fehlerlog. NGINX öffnet sein erstes Log vor dem
+Einlesen der Testkonfiguration; deren `error_log`-Direktive allein verhindert
+deshalb keinen Zugriff auf die root-eigene Installationsdatei. Die normalen
+Laufzeitlogs und Fehlerstatus bleiben erhalten. Regressionstests prüfen sowohl
+den vermiedenen Standard-Logzugriff als auch weiterhin sichtbare, absichtlich
+erzeugte Konfigurationsfehler.
+
+Der Adapter für den festgelegten OpenAppSec-Quellstand entfernt die von Clang
+nicht unterstützte Option `-Wno-terminate` und korrigiert drei nur lesend
+verwendete Positionszeiger auf `const char *`. Die normalen cereal-/RapidJSON-
+Assertions werfen über eine gemeinsame Inline-Hilfsfunktion weiterhin
+`RapidJSONException`. Außerhalb von `noexcept` bleiben diese Fehler abfangbar;
+innerhalb von `noexcept` greift weiterhin der C++-Terminierungsvertrag. Damit
+bleiben auch Größen- und Überlaufprüfungen im Release-Build mit `NDEBUG` aktiv,
+ohne bisher abfangbare Fehler in neue Prozessabbrüche umzuwandeln.
+Der Adapter prüft alle erwarteten Quellfragmente vor dem Schreiben und legt
+seine Änderungen als `openappsec-native-adapter.patch` im CI-Nachweis ab.

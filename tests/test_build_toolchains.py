@@ -246,7 +246,7 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertEqual(trace.read_text(),
                                      "make gomaxprocs=1 gomemlimit=10GiB\n"
                                      "dist env\ngob preflight\nlocal Gob regression\n"
-                                     "dist short=false timeout_scale=2 gomaxprocs=1 gomemlimit=10GiB\n"
+                                     "dist short=false timeout_scale=3 gomaxprocs=1 gomemlimit=10GiB\n"
                                      "dist banner\n")
                     self.assertEqual(proof["build"], "src/make.bash --no-banner")
                     self.assertEqual(proof["full_test_command"],
@@ -328,7 +328,7 @@ class ToolchainConfigTests(unittest.TestCase):
                 "GOPATH": str(work / "test-gopath"),
                 "GOMODCACHE": str(work / "test-gopath/pkg/mod"),
                 "GOCACHE": str(work / "test-build-cache"),
-                "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "2",
+                "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "3",
                 "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB",
             }
             self.assertEqual(proof["full_test_environment"], expected)

@@ -81,13 +81,15 @@ if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
 EOF
 fi
 printf '  }\n}\n' >> "$runtime/nginx.conf"
-"$NGINX_BIN" -t -p "$runtime/" -c "$runtime/nginx.conf"
+# NGINX initializes logging before reading error_log from the configuration.
+# Keep bootstrap diagnostics visible without opening the installation's log.
+"$NGINX_BIN" -e stderr -t -p "$runtime/" -c "$runtime/nginx.conf"
 if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then
   # Load/ABI check only. Agent behavior and WAF policy belong to separate setup.
   { printf 'load_module %s/modules/libngx_module.so;\n' "$PREFIX"; cat "$runtime/nginx.conf"; } > "$runtime/attachment.conf"
-  "$NGINX_BIN" -t -p "$runtime/" -c "$runtime/attachment.conf"
+  "$NGINX_BIN" -e stderr -t -p "$runtime/" -c "$runtime/attachment.conf"
 fi
-"$NGINX_BIN" -p "$runtime/" -c "$runtime/nginx.conf" > "$runtime/process.log" 2>&1 &
+"$NGINX_BIN" -e stderr -p "$runtime/" -c "$runtime/nginx.conf" > "$runtime/process.log" 2>&1 &
 nginx_pid=$!
 ready=0
 for ((attempt = 0; attempt < 30; attempt++)); do
