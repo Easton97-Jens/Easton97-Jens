@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Read-only destination checks. Run on the target host before installation.
+set -Eeuo pipefail
+fail() { printf 'Installation refused: %s\n' "$*" >&2; exit 1; }
+
+check_path() {
+  local target="$1" kind="$2" path="$1" uid mode state_uid
+  if [[ -e "$target" ]]; then
+    if [[ "$kind" == file ]]; then
+      [[ -f "$target" ]] || fail "Expected a regular file: $target"
+    else
+      [[ -d "$target" ]] || fail "Expected a directory: $target"
+    fi
+  fi
+  while [[ "$path" != / ]]; do
+    [[ ! -L "$path" ]] || fail "Symlink in installation path: $path"
+    if [[ -e "$path" ]]; then
+      uid="$(stat -c %u -- "$path")"
+      mode="$(stat -c %a -- "$path")"
+      if [[ "$kind" == state && "$path" == "$target" ]]; then
+        state_uid="$(id -u otelcol 2>/dev/null || true)"
+        [[ "$uid" == 0 || ( -n "$state_uid" && "$uid" == "$state_uid" ) ]] ||
+          fail "State directory is owned by another user: $path"
+        (( (8#$mode & 8#077) == 0 )) || fail "State directory must be private (0700): $path"
+      else
+        [[ "$uid" == 0 ]] && (( (8#$mode & 8#022) == 0 )) ||
+          fail "Code/config paths need root-owned, non-writable ancestors: $path"
+      fi
+      [[ "$path" == "$target" || -d "$path" ]] || fail "Ancestor is not a directory: $path"
+    fi
+    path="$(dirname -- "$path")"
+  done
+}
+
+check_path '@OTELCOL_BIN@' file
+check_path '@OTEL_CONFIG_DIR@' directory
+check_path '@OTEL_CONFIG_DIR@/config.yaml' file
+check_path '@OTEL_CONFIG_DIR@/collector.env' file
+check_path '@OTEL_CA_FILE@' file
+check_path '@OTEL_CERT_FILE@' file
+check_path '@OTEL_KEY_FILE@' file
+check_path '@OTEL_STATE_DIR@' state
+check_path '/etc/systemd/system/otelcol-contrib.service' file
+printf 'Destination paths passed ownership, permissions and symlink checks.\n'

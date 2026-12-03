@@ -1,0 +1,21 @@
+--- a/src/encoding/gob/decode.go
++++ b/src/encoding/gob/decode.go
+@@ -374,7 +374,7 @@
+ 		if safe < 0 {
+ 			errorf("%s slice too big: %d elements", value.Type(), n)
+ 		}
+-		value.Set(reflect.MakeSlice(value.Type(), safe, safe))
++		value.SetBytes(make([]byte, safe))
+ 		ln := safe
+ 		i := 0
+ 		for i < n {
+@@ -393,8 +393,7 @@
+ 				ln = n
+ 			}
+ 			value.SetLen(ln)
+-			sub := value.Slice(i, ln)
+-			if _, err := state.b.Read(sub.Bytes()); err != nil {
++			if _, err := state.b.Read(value.Bytes()[i:ln]); err != nil {
+ 				errorf("error decoding []byte at %d: %s", i, err)
+ 			}
+ 			i = ln

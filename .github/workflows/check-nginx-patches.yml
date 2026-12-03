@@ -8,10 +8,15 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - 'deps/nginx-patches.conf'
       - '.deps/nginx-patches.conf'
+      - '.deps/nginx-patches.conf.sha256'
       - '**/*.patch'
       - 'scripts/check-nginx-patches.py'
+      - 'tests/test_check_nginx_patches.py'
+      - 'tests/test_patch_check_pins.py'
       - '.github/workflows/check-nginx-patches.yml'
       - 'deps.lock'
       - '.deps/deps.lock'
@@ -42,6 +47,14 @@ jobs:
         with:
           python-version-file: .python-version
           check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Test patch source verification
+        run: python3 -m unittest discover -s tests -p 'test*patch*.py' -v
 
       - name: Run nginx patch check
         id: patch-check
@@ -205,7 +218,7 @@ jobs:
           body: |
             This pull request was created automatically by the **Check Nginx/OpenResty patches** workflow.
 
-            It updates `deps/nginx-patches.conf` and synchronizes `.deps/nginx-patches.conf` when present after the patch check rewrites the canonical patch list.
+            It updates `deps/nginx-patches.conf` and synchronizes `.deps/nginx-patches.conf` when present after the patch check rewrites the canonical patch list. The matching `.deps/nginx-patches.conf.sha256` is regenerated from the written mirror so native builds can verify the exact patch policy.
 
             Changed files are listed in the pull request diff. The check report is available in the workflow step summary and, when uploaded successfully, in the `nginx-patch-report` artifact.
 

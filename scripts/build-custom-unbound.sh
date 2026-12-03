@@ -2,6 +2,11 @@
 set -Eeuo pipefail
 
 SCRIPT_NAME="$(basename "$0")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/build-flags.sh
+source "$SCRIPT_DIR/lib/build-flags.sh"
+# shellcheck source=lib/build-toolchains.sh
+source "$SCRIPT_DIR/lib/build-toolchains.sh"
 
 log() {
   printf '[%s] [INFO] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"
@@ -42,7 +47,7 @@ Options:
 USAGE
 }
 
-REPO_ROOT="$(pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEPS_LOCK=".deps/deps.lock"
 DEPS_LOCK_SHA256=".deps/deps.lock.sha256"
 WORKDIR=".work/custom-unbound"
@@ -60,10 +65,8 @@ BUILD_LOG=""
 
 DEP_COUNT=0
 DEP_ORDER=()
-declare -A DEP_TYPE=()
 declare -A DEP_URL=()
 declare -A DEP_COMMIT=()
-declare -A DEP_FROM=()
 declare -A DEP_SOURCE_DIR=()
 
 declare -a SELECTED_DEPS=()
@@ -151,18 +154,19 @@ setup_global_tls_env() {
   unset OPENSSL_ROOT_DIR
   export OPENSSL_ROOT_DIR="$TLS_DEP_PREFIX"
 
-  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib/pkgconfig" "${PKG_CONFIG_PATH:-}")"
-  export PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64/pkgconfig" "$PKG_CONFIG_PATH")"
-  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LD_LIBRARY_PATH:-}")"
-  export LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LD_LIBRARY_PATH")"
-  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LIBRARY_PATH:-}")"
-  export LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LIBRARY_PATH")"
-  export C_INCLUDE_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/include" "${C_INCLUDE_PATH:-}")"
-  export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$TLS_DEP_PREFIX/include")"
-  export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$TLS_DEP_PREFIX/lib")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-L$TLS_DEP_PREFIX/lib64")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib")"
-  export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib64")"
+  PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib/pkgconfig" "${PKG_CONFIG_PATH:-}")" || return 1
+  PKG_CONFIG_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64/pkgconfig" "$PKG_CONFIG_PATH")" || return 1
+  LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LD_LIBRARY_PATH:-}")" || return 1
+  LD_LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LD_LIBRARY_PATH")" || return 1
+  LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib" "${LIBRARY_PATH:-}")" || return 1
+  LIBRARY_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/lib64" "$LIBRARY_PATH")" || return 1
+  C_INCLUDE_PATH="$(prepend_colon_path_once "$TLS_DEP_PREFIX/include" "${C_INCLUDE_PATH:-}")" || return 1
+  CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$TLS_DEP_PREFIX/include")" || return 1
+  LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$TLS_DEP_PREFIX/lib")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-L$TLS_DEP_PREFIX/lib64")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib")" || return 1
+  LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$TLS_DEP_PREFIX/lib64")" || return 1
+  export PKG_CONFIG_PATH LD_LIBRARY_PATH LIBRARY_PATH C_INCLUDE_PATH CPPFLAGS LDFLAGS
 
   resolve_tls_openssl_libraries
 
@@ -256,7 +260,7 @@ verify_target_tls_linkage() {
   local target="$1"
   local dep="$2"
   local context="$3"
-  local out ssl_lines canonical_prefix library arrow resolved remainder canonical_library signature=""
+  local out ssl_lines canonical_prefix library arrow resolved canonical_library signature=""
 
   [[ -e "$target" ]] || die "Validation target missing for dependency '$dep': $target"
   IFS= read -r -N 4 signature < "$target" || true
@@ -286,7 +290,7 @@ verify_target_tls_linkage() {
 
   printf '%s\n' "$ssl_lines"
   canonical_prefix="$(realpath -e "$TLS_DEP_PREFIX")"
-  while read -r library arrow resolved remainder; do
+  while read -r library arrow resolved _; do
     [[ "$arrow" != "=>" || "$resolved" != "not" ]] || die "Unresolved TLS library '$library' in $target"
     [[ "$arrow" == "=>" ]] || resolved="$library"
     canonical_library="$(realpath -e "$resolved")" || die "Cannot resolve TLS library path '$resolved' in $target"
@@ -324,8 +328,6 @@ cleanup() {
     log "Keeping temporary directory because --keep-workdir was set"
   fi
 }
-trap cleanup EXIT
-
 backup_file_or_dir() {
   local path="$1"
   [[ -e "$path" ]] || return 0
@@ -365,7 +367,7 @@ verify_sha256_lockfile() {
 
 parse_deps_lock() {
   local lockfile="$1"
-  local line trimmed content from_ref
+  local line trimmed content
   local -a fields
 
   DEP_COUNT=0
@@ -376,15 +378,7 @@ parse_deps_lock() {
     [[ "$trimmed" =~ ^[[:space:]]*$ ]] && continue
     [[ "$trimmed" =~ ^[[:space:]]*# ]] && continue
 
-    from_ref=""
-    content="$trimmed"
-
-    if [[ "$trimmed" == *"#"* ]]; then
-      if [[ "$trimmed" =~ \#[[:space:]]*from:([^[:space:]]+) ]]; then
-        from_ref="${BASH_REMATCH[1]}"
-      fi
-      content="${trimmed%%#*}"
-    fi
+    content="${trimmed%%#*}"
 
     read -r -a fields <<<"$content"
     [[ ${#fields[@]} -ge 5 ]] || die "Invalid deps.lock line: $line"
@@ -392,10 +386,8 @@ parse_deps_lock() {
     [[ "${fields[3]}" == "commit" ]] || die "Invalid deps.lock entry (expected column 4 to be 'commit'): $line"
     [[ "${fields[4]}" =~ ^[0-9a-fA-F]{7,64}$ ]] || die "Invalid commit hash in deps.lock entry: $line"
 
-    DEP_TYPE["${fields[1]}"]="${fields[0]}"
     DEP_URL["${fields[1]}"]="${fields[2]}"
     DEP_COMMIT["${fields[1]}"]="${fields[4]}"
-    DEP_FROM["${fields[1]}"]="$from_ref"
     DEP_ORDER+=("${fields[1]}")
     DEP_COUNT=$((DEP_COUNT + 1))
   done <"$lockfile"
@@ -485,22 +477,15 @@ build_openssl() {
   local prefix="$INSTALL_PREFIX/deps/openssl"
   mkdir -p "$prefix"
 
-  log "Building OpenSSL with user-provided Configure command"
+  local -a openssl_options=()
+  build_flags_words OPENSSL_UNBOUND_OPTIONS openssl_options
+  log "Building OpenSSL with shared Unbound Configure options: ${openssl_options[*]}"
   (
     cd "$src"
     ./Configure linux-x86_64 \
       --prefix="$prefix" \
       --openssldir="$prefix" \
-      enable-quic \
-      enable-ktls \
-      enable-tls1_3 \
-      enable-thread-pool \
-      enable-tfo \
-      no-ssl3 \
-      no-tls1 \
-      no-tls1_1 \
-      no-weak-ssl-ciphers \
-      shared
+      "${openssl_options[@]}"
     make -j"$(nproc)"
     make install_sw
   )
@@ -520,6 +505,10 @@ build_aws_lc() {
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DBUILD_SHARED_LIBS=ON \
     -DBUILD_TESTING=OFF \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -542,6 +531,10 @@ build_boringssl() {
     -DCMAKE_C_COMPILER=clang \
     -DCMAKE_CXX_COMPILER=clang++ \
     -DBUILD_SHARED_LIBS=ON \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -561,6 +554,10 @@ build_mbedtls() {
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DUSE_SHARED_MBEDTLS_LIBRARY=ON \
     -DENABLE_TESTING=OFF \
+    -DCMAKE_C_FLAGS="$CFLAGS" \
+    -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
+    -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+    -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
     -DCMAKE_PREFIX_PATH="$prefix"
   cmake --build "$build_dir" -j"$(nproc)"
   cmake --install "$build_dir"
@@ -591,14 +588,16 @@ build_dependency_if_needed() {
       ;;
     nghttp2|ngtcp2|libsodium|hiredis|protobuf-c)
       local dep_rpath="$dep_prefix/lib;$dep_prefix/lib64;$TLS_DEP_PREFIX/lib;$TLS_DEP_PREFIX/lib64"
+      # Only this dependency's child commands receive these extra runtime paths.
+      local LDFLAGS="${LDFLAGS:-}" runtime_dir
+      for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
+        LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$runtime_dir")" || return 1
+      done
+      export LDFLAGS
       mkdir -p "$dep_build" "$dep_prefix"
       log "Building optional dependency: $dep"
       (
         cd "$src"
-        local runtime_dir
-        for runtime_dir in "$dep_prefix/lib" "$dep_prefix/lib64" "$TLS_DEP_PREFIX/lib" "$TLS_DEP_PREFIX/lib64"; do
-          export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-Wl,-rpath,$runtime_dir")"
-        done
         if [[ -x ./autogen.sh ]]; then
           ./autogen.sh
         fi
@@ -616,6 +615,10 @@ build_dependency_if_needed() {
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$dep_prefix" \
             "-DCMAKE_INSTALL_RPATH=$dep_rpath" \
+            "-DCMAKE_C_FLAGS=$CFLAGS" \
+            "-DCMAKE_CXX_FLAGS=$CXXFLAGS" \
+            "-DCMAKE_EXE_LINKER_FLAGS=$LDFLAGS" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$LDFLAGS" \
             "${CMAKE_TLS_ARGS[@]}"
           cmake --build "$dep_build" -j"$(nproc)"
           cmake --install "$dep_build"
@@ -683,21 +686,24 @@ configure_unbound() {
   if [[ ${#pkg_paths[@]} -gt 0 ]]; then
     local p
     for p in "${pkg_paths[@]}"; do
-      export PKG_CONFIG_PATH="$(prepend_colon_path_once "$p" "${PKG_CONFIG_PATH:-}")"
+      PKG_CONFIG_PATH="$(prepend_colon_path_once "$p" "${PKG_CONFIG_PATH:-}")" || return 1
     done
+    export PKG_CONFIG_PATH
   fi
   if [[ ${#include_paths[@]} -gt 0 ]]; then
     local i
     for i in "${include_paths[@]}"; do
-      export CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$i")"
+      CPPFLAGS="$(append_flag_once "${CPPFLAGS:-}" "-I$i")" || return 1
     done
+    export CPPFLAGS
   fi
   if [[ ${#lib_paths[@]} -gt 0 ]]; then
     local l
     for l in "${lib_paths[@]}"; do
-      export LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")"
-      export LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")"
+      LDFLAGS="$(append_flag_once "${LDFLAGS:-}" "-L$l")" || return 1
+      LDFLAGS="$(append_flag_once "$LDFLAGS" "-Wl,-rpath,$l")" || return 1
     done
+    export LDFLAGS
   fi
 
   cfg=(
@@ -706,6 +712,8 @@ configure_unbound() {
     "--enable-dns64"
     "--enable-tfo-client"
     "--enable-tfo-server"
+    # OpenSSL 4 / AWS-LC / BoringSSL do not provide the legacy GOST ENGINE.
+    "--disable-gost"
   )
 
   [[ -d "$INSTALL_PREFIX/deps/nghttp2" ]] && cfg+=("--with-libnghttp2=$INSTALL_PREFIX/deps/nghttp2")
@@ -720,9 +728,6 @@ configure_unbound() {
       ;;
     aws-lc|boringssl)
       cfg+=("--with-ssl=$TLS_DEP_PREFIX" "--without-libngtcp2")
-      if [[ "$TLS_PROVIDER" == "boringssl" ]]; then
-        cfg+=("--disable-gost")
-      fi
       ;;
     mbedtls)
       die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
@@ -788,6 +793,7 @@ summarize() {
 }
 
 main() {
+  trap cleanup EXIT
   local option
   while [[ $# -gt 0 ]]; do
     option="$1"
@@ -854,6 +860,14 @@ main() {
   require_cmd cmake
   require_cmd realpath
 
+  # Centralized flags, not evaluated as shell code. Override inherited build flags.
+  load_build_flags "$REPO_ROOT/.deps/build-flags.conf" ||
+    die "Cannot load the shared build flags"
+  export CFLAGS="$BUILD_CC_OPT" CXXFLAGS="$BUILD_CC_OPT" LDFLAGS="$BUILD_LD_OPT"
+  if [[ " $BUILD_LD_OPT " == *" -fuse-ld=lld "* ]]; then
+    require_cmd ld.lld
+  fi
+
   [[ "$DEPS_LOCK" = /* ]] || DEPS_LOCK="$REPO_ROOT/$DEPS_LOCK"
   [[ "$DEPS_LOCK_SHA256" = /* ]] || DEPS_LOCK_SHA256="$REPO_ROOT/$DEPS_LOCK_SHA256"
   [[ "$WORKDIR" = /* ]] || WORKDIR="$REPO_ROOT/$WORKDIR"
@@ -875,14 +889,19 @@ main() {
   mkdir -p "$WORKDIR/tmp" "$WORKDIR/build" "$CHECKOUT_DIR" "$INSTALL_PREFIX" "$BACKUP_DIR"
   exec > >(tee -a "$BUILD_LOG") 2>&1
 
+  toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
   log "Starting custom-unbound build"
   log "Repo root:      $REPO_ROOT"
   log "deps.lock:      $DEPS_LOCK"
   log "deps.lock.sha:  $DEPS_LOCK_SHA256"
   log "TLS provider:   $TLS_PROVIDER"
+  log "Build flag source: $REPO_ROOT/.deps/build-flags.conf"
+  log "Compiler flags: $CFLAGS"
+  log "Linker flags:   $LDFLAGS"
 
   backup_file_or_dir "$DEPS_LOCK"
   backup_file_or_dir "$DEPS_LOCK_SHA256"
+  backup_file_or_dir "$REPO_ROOT/.deps/build-flags.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf.sha256"
   backup_file_or_dir "$CHECKOUT_DIR"
@@ -916,4 +935,6 @@ main() {
   summarize
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

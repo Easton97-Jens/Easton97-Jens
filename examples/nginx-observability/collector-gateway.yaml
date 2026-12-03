@@ -1,0 +1,39 @@
+# OpenTelemetry Collector Contrib 0.165.0; rendered by configure-otelcol-native.sh.
+# Bind OTLP to one explicit host IP. Prometheus remains on loopback.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: "${env:OTEL_LISTEN_ADDRESS}"
+        tls:
+          cert_file: "${env:OTEL_CERT_FILE}"
+          key_file: "${env:OTEL_KEY_FILE}"
+          client_ca_file: "${env:OTEL_CA_FILE}"
+          min_version: "1.3"
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+    spike_limit_mib: 96
+  batch:
+    timeout: 5s
+    send_batch_size: 256
+    send_batch_max_size: 512
+
+exporters:
+  prometheus:
+    endpoint: "${env:OTEL_PROMETHEUS_LISTEN}"
+    translation_strategy: UnderscoreEscapingWithSuffixes
+    send_timestamps: true
+    metric_expiration: 2m
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]

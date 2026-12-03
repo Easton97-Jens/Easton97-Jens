@@ -1,0 +1,44 @@
+[Unit]
+Description=OpenTelemetry Collector for native NGINX (@OTEL_ROLE@)
+Documentation=https://opentelemetry.io/docs/collector/
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=otelcol
+Group=otelcol
+EnvironmentFile=@OTEL_CONFIG_DIR@/collector.env
+Environment=GOMEMLIMIT=384MiB
+WorkingDirectory=@OTEL_STATE_DIR@
+ExecStartPre=/usr/bin/test -r @OTEL_CA_FILE@
+ExecStartPre=/usr/bin/test -r @OTEL_CERT_FILE@
+ExecStartPre=/usr/bin/test -r @OTEL_KEY_FILE@
+ExecStartPre=@OTELCOL_BIN@ validate --config=@OTEL_CONFIG_DIR@/config.yaml
+ExecStart=@OTELCOL_BIN@ --config=@OTEL_CONFIG_DIR@/config.yaml
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=@OTEL_STATE_DIR@
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

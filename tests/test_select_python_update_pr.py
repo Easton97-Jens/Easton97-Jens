@@ -11,7 +11,7 @@ SPEC = importlib.util.spec_from_file_location(
 selector = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(selector)
 OPTIONS = dict(repository="owner/repo", owner="owner", base="main",
-               branch="automation/update-python-314")
+               branch="automation/update-python-315")
 PR = {"number": 42, "state": "open",
       "head": {"ref": OPTIONS["branch"], "label": f"owner:{OPTIONS['branch']}",
                "repo": {"full_name": "owner/repo"}},
@@ -28,7 +28,11 @@ class SelectPythonUpdatePrTests(unittest.TestCase):
         foreign["head"]["repo"]["full_name"] = "attacker/fork"
         wrong_base = copy.deepcopy(PR)
         wrong_base["base"]["ref"] = "other"
-        for records in ({}, [None], [{"number": 42}], [PR, PR], [foreign], [wrong_base]):
+        old_minor = copy.deepcopy(PR)
+        old_minor["head"].update(ref="automation/update-python-314",
+                                 label="owner:automation/update-python-314")
+        for records in ({}, [None], [{"number": 42}], [PR, PR], [foreign],
+                        [wrong_base], [old_minor]):
             with self.subTest(records=records), self.assertRaises(ValueError):
                 selector.select_pull_request(records, **OPTIONS)
 

@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=lib/build-flags.sh
+source "$SCRIPT_DIR/lib/build-flags.sh"
+# shellcheck source=lib/build-toolchains.sh
+source "$SCRIPT_DIR/lib/build-toolchains.sh"
+load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || exit 1
 
 # --------------------
 # Inputs
@@ -19,66 +26,11 @@ PORT="${PORT:-5353}"
 ENABLE_DNSSEC_TEST="${ENABLE_DNSSEC_TEST:-1}"   # 0|1
 ROOTKEY_PATH="${ROOTKEY_PATH:-$PWD/.ci-cache/root.key}"
 
-# OpenSSL Configure options (space-separated)
-# You can override it via env: openssl_opt="..." ./build_test_unbound.sh
-# --- OpenSSL Options (clean & readable) ---
-openssl_enable="
-  enable-tls1_2
-  enable-tls1_3
-  enable-srtp
-  enable-fips
-  enable-ktls
-  enable-ec_nistp_64_gcc_128
-  enable-quic
-  enable-fips-securitychecks
-  enable-fips-post
-  enable-tfo
-  enable-zlib
-  enable-brotli
-  enable-fips-jitter
-  enable-zstd
-"
-openssl_disable="
-  no-deprecated
-  no-ssl3
-  no-ssl3-method
-  no-tls1
-  no-tls1-method
-  no-tls1_1
-  no-tls1_1-method
-  no-dtls1
-  no-dtls1-method
-  no-weak-ssl-ciphers
-  no-idea
-  no-md4
-  no-rc2
-  no-rc4
-  no-rmd160
-  no-md2
-  no-nextprotoneg
-  no-sctp
-  no-gost
-  no-legacy
-  no-srp
-  no-psk
-  no-sm2
-  no-sm2-precomp
-  no-sm3
-  no-sm4
-  no-cmp
-  no-cms
-  no-ts
-  no-rfc3779
-  no-whirlpool
-"
-
-# Build final config string (allow override from environment)
-openssl_opt="${openssl_opt:-$openssl_enable $openssl_disable}"
-
-
-# Hardening flags (override by env if you want)
-cc_opt="${cc_opt:- -O2 -fstack-protector-strong -fstack-clash-protection -fPIC -D_FORTIFY_SOURCE=3 -Wformat -Wformat-security -Werror=format-security -Wno-sign-compare -fno-plt}"
-ld_opt="${ld_opt:- -fuse-ld=lld -Wl,-O1 -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--as-needed -Wl,--sort-common}"
+# Shared central build flags: .deps/build-flags.conf
+# Preserve the original test profile, including advanced OpenSSL options.
+openssl_opt="${openssl_opt:-$OPENSSL_TEST_ENABLE_OPTIONS $OPENSSL_TEST_DISABLE_OPTIONS}"
+cc_opt="${cc_opt:-$BUILD_CC_OPT}"
+ld_opt="${ld_opt:-$BUILD_LD_OPT}"
 
 # AWS-LC knobs
 AWSLC_DISABLE_GO="${AWSLC_DISABLE_GO:-1}"            # 0|1
@@ -108,6 +60,7 @@ DEPS_LOCK_PATH="$(to_abs "$DEPS_LOCK_PATH")"
 DEPS_LOCK_SHA256_PATH="$(to_abs "$DEPS_LOCK_SHA256_PATH")"
 ROOTKEY_PATH="$(to_abs "$ROOTKEY_PATH")"
 BUILD_DIR="$(to_abs "$BUILD_DIR")"
+toolchain_prepare "$BUILD_DIR" || exit 1
 
 # --------------------
 # Helpers
@@ -197,6 +150,50 @@ clone_checkout_pinned() {
   popd >/dev/null
 }
 
+# Prove the private, shared OpenSSL exports the APIs used by Unbound.
+# Do not accept a system OpenSSL or disable DNSSEC/ECDSA on a broken link.
+verify_private_openssl_api() {
+  local prefix="$1" tmp="$BUILD_DIR/openssl-api-check" cc_bin="${CC:-gcc}" linkage
+  local -a cflags=() ldflags=()
+  [[ -f "$prefix/lib/libssl.so" && -f "$prefix/lib/libcrypto.so" ]] || {
+    echo "ERROR: Private shared OpenSSL libraries missing in $prefix/lib" >&2
+    return 1
+  }
+  mkdir -p "$tmp"
+  cat > "$tmp/api.c" <<'EOF'
+#include <openssl/ssl.h>
+#include <openssl/evp.h>
+#include <openssl/ecdsa.h>
+static int (*volatile evp_fromdata)(EVP_PKEY_CTX *, EVP_PKEY **, int, OSSL_PARAM *) = &EVP_PKEY_fromdata;
+static int (*volatile ecdsa_sign)(int, const unsigned char *, int, unsigned char *, unsigned int *, EC_KEY *) = &ECDSA_sign;
+static int (*volatile ssl_init)(uint64_t, const OPENSSL_INIT_SETTINGS *) = &OPENSSL_init_ssl;
+int main(void) { return !evp_fromdata || !ecdsa_sign || !ssl_init; }
+EOF
+  read -r -a cflags <<< "$cc_opt"
+  read -r -a ldflags <<< "$ld_opt"
+  "$cc_bin" "${cflags[@]}" -I"$prefix/include" "$tmp/api.c" \
+    "${ldflags[@]}" -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" \
+    -lssl -lcrypto -o "$tmp/api" || {
+    echo "ERROR: Private OpenSSL missing EVP_PKEY_fromdata, ECDSA_sign or OPENSSL_init_ssl" >&2
+    return 1
+  }
+  "$tmp/api" || {
+    echo "ERROR: Private OpenSSL API smoke test failed" >&2
+    return 1
+  }
+  linkage="$(ldd "$tmp/api")"
+  printf '%s\n' "$linkage" | tee "$tmp/linkage.txt"
+  grep -F "libcrypto.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+    echo "ERROR: libcrypto does not resolve to the private prefix" >&2
+    return 1
+  }
+  grep -F "libssl.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+    echo "ERROR: libssl does not resolve to the private prefix" >&2
+    return 1
+  }
+  log "Private OpenSSL API symbols and runtime linkage: OK"
+}
+
 # --------------------
 # Start
 # --------------------
@@ -215,6 +212,9 @@ need_cmd gcc
 need_cmd dig
 need_cmd perl
 need_cmd curl
+if [[ " $ld_opt " == *" -fuse-ld=lld "* ]]; then
+  need_cmd ld.lld
+fi
 
 verify_deps_lock_checksum
 
@@ -237,6 +237,8 @@ case "$SSL_IMPL" in
       read -r -a openssl_opt_arr <<< "${openssl_opt}"
     fi
 
+    # Link Unbound against shared private libraries: static archives gave
+    # misleading 'function not found' Autoconf checks for current OpenSSL.
     # Only for OpenSSL (NOT global)
     CFLAGS="$cc_opt" \
     CXXFLAGS="$cc_opt" \
@@ -244,7 +246,7 @@ case "$SSL_IMPL" in
     ./Configure linux-x86_64 \
       --prefix="$PREFIX_OPENSSL" \
       --openssldir="$PREFIX_OPENSSL/ssl" \
-      no-shared no-tests \
+      --libdir=lib shared no-tests \
       "${openssl_opt_arr[@]}"
 
     CFLAGS="$cc_opt" \
@@ -256,6 +258,7 @@ case "$SSL_IMPL" in
     popd >/dev/null
 
     SSL_PREFIX="$PREFIX_OPENSSL"
+    verify_private_openssl_api "$SSL_PREFIX"
     ;;
 
   aws-lc)
@@ -416,12 +419,9 @@ pushd unbound-src >/dev/null
 unbound_conf_args=(
   "--prefix=$PREFIX_UNBOUND"
   "--with-ssl=$SSL_PREFIX"
+  # The legacy GOST engine needs unsupported OpenSSL-1.0 APIs.
+  "--disable-gost"
 )
-
-# AWS-LC -> GOST aus, sonst configure error (OpenSSL 1.0.0 needed)
-if [[ "$SSL_IMPL" == "aws-lc" ]]; then
-  unbound_conf_args+=(--disable-gost)
-fi
 
 log "Unbound configure args: ${unbound_conf_args[*]}"
 
@@ -581,7 +581,7 @@ fi
 # Basic query test with retry
 log "Query test: example.com A"
 OK=0
-for i in {1..5}; do
+for ((i = 1; i <= 5; i++)); do
   if dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 >/dev/null 2>&1; then
     OK=1
     break

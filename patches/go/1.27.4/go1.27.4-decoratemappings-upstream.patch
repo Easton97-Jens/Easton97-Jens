@@ -1,0 +1,25 @@
+From: Michael Matloob <matloob@golang.org>
+Subject: [BACKPORT] cmd/go: fix discrepancy in godebug_decoratemappings_comment test
+
+Upstream-Commit: 828fa05bb1b5c3114db3966a78d65293dbed3fa9
+Upstream-URL: https://github.com/golang/go/commit/828fa05bb1b5c3114db3966a78d65293dbed3fa9
+Reviewed-on: https://go-review.googlesource.com/c/go/+/823964
+Base-Tag: go1.27.4
+Base-Commit: 7b2881024c95a11ddb86663a616340aa3a88b67f
+
+The fixture claims to test decoratemappings=0, but its embedded program
+sets decoratemappings=1. Apply the upstream one-line input correction;
+keep the no-annotation assertion and the full test enabled.
+
+diff --git a/src/cmd/go/testdata/script/godebug_decoratemappings_comment.txt b/src/cmd/go/testdata/script/godebug_decoratemappings_comment.txt
+--- a/src/cmd/go/testdata/script/godebug_decoratemappings_comment.txt
++++ b/src/cmd/go/testdata/script/godebug_decoratemappings_comment.txt
+@@ -10,7 +10,7 @@ go 1.25
+ module m
+ 
+ -- main.go --
+-//go:debug decoratemappings=1
++//go:debug decoratemappings=0
+ package main
+ 
+ import (

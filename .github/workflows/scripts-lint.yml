@@ -27,7 +27,7 @@ jobs:
 
       - name: Run ShellCheck
         run: |
-          find scripts -type f -name "*.sh" -print0 | xargs -0 shellcheck || true
+          find scripts -type f -name "*.sh" -print0 | xargs -0 shellcheck
 
   python-tests:
     runs-on: ubuntu-26.04
@@ -38,10 +38,16 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up canonical Python
+        id: setup-python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version-file: .python-version
           check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
 
       - name: Run maintenance script regression tests
         env:

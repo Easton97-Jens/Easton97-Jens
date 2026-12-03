@@ -1,570 +1,224 @@
-name: Nginx Build & Module Test
+name: Native NGINX hardening and FIPS provider checks
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
     paths:
-      - '.deps/deps.lock'
-      - '.deps/deps.lock.sha256'
-      - '.deps/nginx-patches.conf'
-      - '.deps/nginx-patches.conf.sha256'
-      - 'patches/**'
-      - 'scripts/build-nginx.sh'
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
+      - '.deps/**'
+      - 'deps/**'
+      - 'patches/nginx/**'
+      - 'deps.conf'
+      - 'scripts/*nginx*'
+      - 'scripts/build-openappsec-native.sh'
+      - 'scripts/configure-otelcol-native.sh'
+      - 'scripts/lib/native-config.sh'
+      - 'scripts/lib/build-flags.sh'
+      - 'scripts/lib/build-toolchains.sh'
+      - 'scripts/verify-official-build-flags.py'
+      - 'scripts/audit-build-flags.py'
+      - 'scripts/record-openssl-build-evidence.py'
+      - 'scripts/build-go-official.sh'
+      - 'scripts/build-python-official.sh'
+      - 'tests/test_build_audit.py'
+      - 'tests/test_binary_evidence_binding.py'
+      - 'tests/test_openssl_build_evidence.py'
+      - 'scripts/verify-nginx-configure-args.py'
+      - 'tests/test_build_flags.py'
+      - 'tests/test_build_toolchains.py'
+      - 'tests/test_official_build_flags.py'
+      - 'tests/test_native_build.py'
+      - 'tests/test_openappsec_adapter.py'
+      - 'tests/test_verify_nginx_build.py'
+      - 'tests/test_otel_config.py'
+      - 'tests/test_patch_order.py'
+      - 'examples/**'
       - '.github/workflows/nginx-build.yml'
   pull_request:
     paths:
-      - '.deps/deps.lock'
-      - '.deps/deps.lock.sha256'
-      - '.deps/nginx-patches.conf'
-      - '.deps/nginx-patches.conf.sha256'
-      - 'patches/**'
-      - 'scripts/build-nginx.sh'
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
+      - '.deps/**'
+      - 'deps/**'
+      - 'patches/nginx/**'
+      - 'deps.conf'
+      - 'scripts/*nginx*'
+      - 'scripts/build-openappsec-native.sh'
+      - 'scripts/configure-otelcol-native.sh'
+      - 'scripts/lib/native-config.sh'
+      - 'scripts/lib/build-flags.sh'
+      - 'scripts/lib/build-toolchains.sh'
+      - 'scripts/verify-official-build-flags.py'
+      - 'scripts/audit-build-flags.py'
+      - 'scripts/record-openssl-build-evidence.py'
+      - 'scripts/build-go-official.sh'
+      - 'scripts/build-python-official.sh'
+      - 'tests/test_build_audit.py'
+      - 'tests/test_binary_evidence_binding.py'
+      - 'tests/test_openssl_build_evidence.py'
+      - 'scripts/verify-nginx-configure-args.py'
+      - 'tests/test_build_flags.py'
+      - 'tests/test_build_toolchains.py'
+      - 'tests/test_official_build_flags.py'
+      - 'tests/test_native_build.py'
+      - 'tests/test_openappsec_adapter.py'
+      - 'tests/test_verify_nginx_build.py'
+      - 'tests/test_otel_config.py'
+      - 'tests/test_patch_order.py'
+      - 'examples/**'
       - '.github/workflows/nginx-build.yml'
   workflow_dispatch:
-    inputs:
-      extra_add_modules:
-        description: 'Zusätzliche ./auto/configure Flags (z.B. --add-module=objs/lib/mein-modul)'
-        required: false
-        default: ''
-        
+
+# No generated commits or artifact deletion from a build job.
+# The repository's separate cleanup workflow handles artifact retention.
 permissions:
-  contents: write
-  actions: write
+  contents: read
+concurrency:
+  group: native-nginx-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    name: build-${{ matrix.variant }}
+  checks:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+      - name: Install regression-test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc g++ libssl-dev binutils python3
+      - name: Shell syntax and offline regressions
+        run: |
+          bash -n scripts/build-nginx.sh
+          bash -n scripts/build-openappsec-native.sh
+          bash -n scripts/verify-nginx-build.sh
+          bash -n scripts/configure-otelcol-native.sh
+          bash -n scripts/lib/native-config.sh
+          bash -n scripts/lib/build-flags.sh
+          bash -n scripts/lib/build-toolchains.sh
+          bash -n scripts/build-go-official.sh
+          bash -n scripts/build-python-official.sh
+          python3 scripts/audit-build-flags.py --output "$RUNNER_TEMP/build-flags-audit.json"
+          python3 -B -m unittest discover -s tests -p 'test_openssl_build_evidence.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_build_audit.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_binary_evidence_binding.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_build_flags.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_build_toolchains.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_official_build_flags.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_native_build.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_openappsec_adapter.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_verify_nginx_build.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_otel_config.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_patch_order.py' -v
+          python3 scripts/test-nginx-proxy-protocol.py --self-test
+  build:
+    needs: checks
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        variant: [vanilla, openresty]
-
+        profile: [native, openresty]
     env:
-      WORKDIR: ${{ github.workspace }}/src
-      PREFIX: /nginx_custom/nginx
-      EXTRA_ADD_MODULES: "${{ github.event.inputs.extra_add_modules || '' }}"
-      DEPS_DIR: ${{ github.workspace }}/.deps
-      DEPS_LOCK_FILE: ${{ github.workspace }}/.deps/deps.lock
-      PATCHES_CONF_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf
-      DEPS_LOCK_SHA256_FILE: ${{ github.workspace }}/.deps/deps.lock.sha256
-      PATCHES_CONF_SHA256_FILE: ${{ github.workspace }}/.deps/nginx-patches.conf.sha256
-      ENABLE_OPENRESTY_PATCHES: ${{ matrix.variant == 'openresty' && '1' || '0' }}
-      ENABLE_TLS_DYN_SIZE: "1"
-      ENABLE_PCRE_CONF_OPT: ${{ matrix.variant == 'openresty' && '1' || '0' }}
-      ENABLE_DYNAMIC_MAIL: "0"
-      ENABLE_PIE_BINARY: "0"
-      ENABLE_MODSECURITY_HARDENING: "1"
-      UPLOAD_CI_DEBUG: ${{ vars.UPLOAD_CI_DEBUG || '0' }}
+      WORKDIR: ${{ github.workspace }}/.build/nginx
+      PREFIX: /opt/nginx
+      ENABLE_FIPS: "1"
+      NGINX_BUILD_PROFILE: ${{ matrix.profile }}
+      RUST_TOOLCHAIN: system
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
-
-      - name: Verify .deps files exist
-        run: |
-          set -euo pipefail
-          pwd
-          ls -la .deps || true
-
-          if [ ! -f ".deps/deps.lock" ]; then
-            echo "::error::.deps/deps.lock fehlt im Repo-Checkout"
-            exit 1
-          fi
-
-          if [ ! -f ".deps/nginx-patches.conf" ]; then
-            echo "::error::.deps/nginx-patches.conf fehlt im Repo-Checkout"
-            exit 1
-          fi
-
-          if [ ! -f ".deps/deps.lock.sha256" ]; then
-            echo "::warning::.deps/deps.lock.sha256 fehlt im Repo-Checkout"
-          fi
-
-          if [ ! -f ".deps/nginx-patches.conf.sha256" ]; then
-            echo "::warning::.deps/nginx-patches.conf.sha256 fehlt im Repo-Checkout"
-          fi
-
-      - name: Detect Lua dev package
-        id: detect_lua
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -y -qq
-
-          if apt-cache show libluajit-5.1-dev >/dev/null 2>&1; then
-            LUA_PKG="libluajit-5.1-dev"
-          else
-            CANDIDATES="$(apt-cache pkgnames | grep -E '^liblua[0-9]+\.[0-9]+-dev$' || true)"
-
-            if [ -z "$CANDIDATES" ]; then
-              echo "No Lua dev package found"
-              exit 1
-            fi
-
-            LUA_PKG="$(
-              printf '%s\n' "$CANDIDATES" \
-              | sed -E 's/^liblua([0-9]+\.[0-9]+)-dev$/\1 &/' \
-              | sort -V \
-              | tail -n1 \
-              | awk '{print $2}'
-            )"
-          fi
-
-          echo "lua_pkg=$LUA_PKG" >> "$GITHUB_OUTPUT"
-          echo "Using $LUA_PKG"
-
-      - name: Build-Dependencies installieren
-        run: |
-          echo "==> Installiere Build-Dependencies"
-          sudo apt-get update
-          sudo apt install -y \
-            libatomic-ops-dev zlib1g-dev ${{ steps.detect_lua.outputs.lua_pkg }} libpcre2-dev libyajl-dev libxml2-dev libxslt1-dev libcurl4-openssl-dev \
-            liblmdb-dev libfuzzy-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup libgd-dev libmaxminddb0 mmdb-bin  \
-            ca-certificates build-essential patch cmake git libtool autoconf automake perl bash libldap2-dev libsasl2-dev libzstd-dev \
-            g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev flex bison libsodium23 libsodium-dev clang lld curl
-
-          echo "==> Speichere installierte Pakete nach Dependency-Installation"
-          mkdir -p "$WORKDIR/ci"
-          {
-            echo "==== Installierte APT-Pakete nach Build-Dependency-Installation ===="
-            echo "Datum (UTC): $(date -u)"
-            echo
-            dpkg-query -W -f='${Package}\t${Version}\n' | sort
-          } > "$WORKDIR/ci/installed-packages.txt"
-
-      - name: Show Lua installation
-        run: |
-          which lua || true
-          lua -v || true
-          dpkg -l | grep lua || true
-          
-      - name: Systeminfo in Datei schreiben
-        run: |
-          mkdir -p "$WORKDIR/ci"
-          {
-            echo "==== Datum (UTC) ===="
-            date -u
-
-            echo
-            echo "==== uname -a ===="
-            uname -a
-
-            echo
-            echo "==== /etc/os-release ===="
-            cat /etc/os-release || true
-
-            echo
-            echo "==== gcc --version ===="
-            gcc --version || true
-
-            echo
-            echo "==== clang --version ===="
-            clang --version || true
-
-            echo
-            echo "==== ld --version ===="
-            ld --version || true
-
-            echo
-            echo "==== ld.lld --version ===="
-            ld.lld --version || echo "lld nicht gefunden"
-
-            echo
-            echo "==== ldd --version ===="
-            ldd --version || true
-          } > "$WORKDIR/ci/system-info.txt"
-
-      - name: Build-Script ausführbar machen
-        run: chmod +x scripts/build-nginx.sh
-
-      # Einzelne Steps aus build-nginx.sh
-
-      - name: "1) Rust vorbereiten"
-        run: ./scripts/build-nginx.sh rust
-
-      - name: "2) LuaJIT2 bauen"
-        run: ./scripts/build-nginx.sh luajit
-
-      - name: "3) ModSecurity bauen"
-        run: ./scripts/build-nginx.sh modsecurity
-
-      - name: "4) OpenResty + Patches"
-        run: ./scripts/build-nginx.sh openresty-patches
-
-      - name: "5) Module & Dependencies clonen"
-        run: ./scripts/build-nginx.sh modules-deps
-
-      - name: "7) Patches anwenden"
-        run: ./scripts/build-nginx.sh patches
-
-      - name: "8) Environment & ./auto/configure"
-        run: ./scripts/build-nginx.sh configure
-
-      - name: "9) Nginx bauen"
-        run: ./scripts/build-nginx.sh build-nginx
-
-      - name: "10) Nginx installieren"
-        run: ./scripts/build-nginx.sh install-nginx
-
-      - name: "11) lua-resty installieren"
-        run: ./scripts/build-nginx.sh install-lua-resty
-
-      - name: "12) Repo-Versionen sammeln"
-        run: ./scripts/build-nginx.sh write-repo-versions
-
-      - name: "Nginx -V speichern + Configure-Args diff-check (warn only)"
-        run: |
-          set -euo pipefail
-          mkdir -p "$WORKDIR/ci"
-
-          FULL="$WORKDIR/ci/nginx-V.txt"
-          ARGS="$WORKDIR/ci/nginx-configure-args.txt"
-          ARGS_PREV="$WORKDIR/ci/nginx-configure-args.prev.txt"
-
-          echo "==> Sammle nginx -V (Version + Build-Optionen)"
-          /nginx_custom/nginx/nginx -V 2>&1 | tee "$FULL" >/dev/null
-
-          echo "==> Extrahiere configure arguments"
-          sed -n 's/^configure arguments: //p' "$FULL" > "$ARGS"
-
-          if [ ! -s "$ARGS" ]; then
-            echo "::warning::Konnte 'configure arguments' nicht extrahieren. Prüfe $FULL"
-          fi
-
-          echo "==> Diff-Check gegen vorherigen Stand (warn only)"
-          if [ -f "$ARGS_PREV" ]; then
-            if ! diff -u "$ARGS_PREV" "$ARGS" >/tmp/nginx-configure-args.diff; then
-              echo "::warning::nginx configure arguments haben sich geändert. Diff folgt:"
-              cat /tmp/nginx-configure-args.diff
-              cp /tmp/nginx-configure-args.diff "$WORKDIR/ci/nginx-configure-args.diff"
-            else
-              echo "OK: configure arguments unverändert."
-              rm -f "$WORKDIR/ci/nginx-configure-args.diff" 2>/dev/null || true
-            fi
-          else
-            echo "Kein vorheriger Stand vorhanden (erste Ausführung)."
-          fi
-
-          echo "==> Speichere aktuellen Stand als 'prev' für den nächsten Lauf"
-          cp "$ARGS" "$ARGS_PREV"
-
-          echo "==> Dateien:"
-          ls -lah "$WORKDIR/ci/nginx-"* || true
-
-      - name: Build-Validierung (Binary/Linking)
-        run: |
-          set -euo pipefail
-          cd "$WORKDIR/nginx"
-          ./objs/nginx -V || true
-          file objs/nginx
-          ldd objs/nginx || true
-
-          mkdir -p "$WORKDIR/ci"
-          ./objs/nginx -V > "$WORKDIR/ci/nginx-objs-V.txt" 2>&1 || true
-          file objs/nginx > "$WORKDIR/ci/nginx-file.txt"
-          ldd objs/nginx > "$WORKDIR/ci/nginx-ldd.txt" 2>&1 || true
-          cp -f objs/autoconf.err "$WORKDIR/ci/autoconf.err" 2>/dev/null || true
-          cp -f objs/Makefile "$WORKDIR/ci/objs-Makefile.txt" 2>/dev/null || true
-          cp -f objs/nginx "$WORKDIR/ci/nginx-binary" 2>/dev/null || true
-
-      - name: "Prepare nginx runtime directories"
-        run: |
-          set -euo pipefail
-          echo "==> Bereite nginx Runtime-Verzeichnisse vor"
-
-          PREFIX="/nginx_custom/nginx"
-
-          mkdir -p \
-            "$PREFIX/temp/client_body_temp" \
-            "$PREFIX/temp/proxy_temp" \
-            "$PREFIX/temp/fastcgi_temp" \
-            "$PREFIX/temp/uwsgi_temp" \
-            "$PREFIX/temp/scgi_temp" \
-            "$PREFIX/logs"
-
-          echo "==> Verzeichnisse angelegt:"
-          find "$PREFIX/temp" -maxdepth 2 -type d | sort
-          ls -ld "$PREFIX/logs"
-
-      - name: Teste einfache Nginx-Konfiguration
-        run: |
-          cp .github/workflows/nginx/github-nginx.conf /nginx_custom/nginx/conf/nginx.conf
-          /nginx_custom/nginx/nginx -t -c /nginx_custom/nginx/conf/nginx.conf
-
-      - name: Smoke-Test mit Minimal-Config (inkl. lua_package_path)
-        run: |
-          set -euo pipefail
-          echo "==> Smoke-Test: Minimal-Config mit lua_package_path"
-
-          cat > /tmp/nginx-ci.conf << 'EOF'
-          events {}
-
-          http {
-            lua_package_path "/nginx_custom/nginx/lualib/?.lua;;";
-
-            server {
-              listen 8080;
-              location / {
-                return 200 "ok\n";
-              }
-            }
-          }
-          EOF
-
-          /nginx_custom/nginx/nginx -t -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-
-      - name: Konfiguration ausgeben (nginx -T)
-        run: |
-          set -euo pipefail
-          mkdir -p "$WORKDIR/ci"
-          /nginx_custom/nginx/nginx -T -c /tmp/nginx-ci.conf -p /nginx_custom/nginx > "$WORKDIR/ci/nginx-T.txt"
-
-      - name: Runtime-Smoketest (Start + HTTP-Check)
-        run: |
-          set -euo pipefail
-          echo "==> Starte nginx mit /tmp/nginx-ci.conf"
-          /nginx_custom/nginx/nginx -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-
-          echo "==> HTTP-Check"
-          for i in {1..10}; do
-            if curl -fsS http://127.0.0.1:8080/ >/tmp/nginx-ci.response; then
-              break
-            fi
-            sleep 1
-          done
-
-          echo "==> Response:"
-          cat /tmp/nginx-ci.response
-
-          echo "==> Stoppe nginx"
-          /nginx_custom/nginx/nginx -s stop -c /tmp/nginx-ci.conf -p /nginx_custom/nginx
-          
-      - name: "open-appsec Attachment bauen & installieren"
-        run: ./scripts/build-nginx.sh openappsec
-
-      - name: Test openappsec attachment module
-        working-directory: src
-        run: |
-          set -euo pipefail
-
-          PREFIX="${PREFIX:-/nginx_custom/nginx}"
-          NGINX_BIN="$PREFIX/nginx"
-          NGINX_MODULE="$PREFIX/modules/libngx_module.so"
-          LUA_PATH_DIR="$PREFIX/lualib"
-
-          echo "==> TEST: openappsec Attachment + Lua Requirements"
-          echo "==> PREFIX:       $PREFIX"
-          echo "==> NGINX_BIN:    $NGINX_BIN"
-          echo "==> NGINX_MODULE: $NGINX_MODULE"
-          echo "==> LUA_PATH_DIR: $LUA_PATH_DIR"
-
-          # --- Existenzprüfung ---
-          [[ -x "$NGINX_BIN" ]] || { echo "❌ nginx binary fehlt"; exit 1; }
-          [[ -f "$NGINX_MODULE" ]] || { echo "❌ libngx_module.so fehlt"; exit 1; }
-          [[ -d "$LUA_PATH_DIR" ]] || { echo "❌ Lua runtime Dir fehlt: $LUA_PATH_DIR"; exit 1; }
-
-          echo "✅ Binary, Modul & Lua-Pfad existieren"
-
-          # --- Test-Config erstellen ---
-          TMP_CONF="$(mktemp /tmp/nginx-openappsec-test.XXXXXX.conf)"
-              cat > "$TMP_CONF" <<EOF
-          load_module $NGINX_MODULE;
-
-          events {
-              worker_connections 16;
-          }
-
-          http {
-              lua_package_path "$LUA_PATH_DIR/?.lua;;";
-
-              server {
-                  listen 8080;
-                  location / {
-                      return 200 "openappsec attachment ok\n";
-                  }
-              }
-          }
-          EOF
-
-              echo "==> Test-nginx.conf:"
-              cat "$TMP_CONF"
-
-          # --- nginx -t ausführen ---
-          echo "==> NGINX Config-Test…"
-          if ! "$NGINX_BIN" -t -c "$TMP_CONF" -p "$PREFIX"; then
-            echo "❌ NGINX KONFIGURATION FEHLER! (Modul oder Lua-Runtime nicht ladbar)" >&2
-            exit 1
-          fi
-
-          echo "🎉 TEST OK – Modul + Lua-Runtime funktionieren in NGINX"
-
-      
-      - name: CI-Fehlerübersicht anzeigen
-        if: always()
-        run: |
-          echo "==> CI Fehlerdateien im $WORKDIR/ci Ordner:"
-          ls -lh "$WORKDIR/ci"/error-*.log 2>/dev/null || echo "Keine Fehlerlogs vorhanden"
-
-      - name: Cleanup artifacts before upload
-        if: always()
-        continue-on-error: true
-        uses: actions/github-script@v9
+          persist-credentials: false
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+      # setup-python exports a global loader path that the private FIPS build rejects.
+      # Verify Python works without it before clearing it for subsequent build steps.
+      - name: Verify Python without global library overrides
         env:
-          ARTIFACT_NAME: nginx-${{ matrix.variant }}
-        with:
-          github-token: ${{ github.token }}
-          script: |
-            const { owner, repo } = context.repo;
-            const artifactName = process.env.ARTIFACT_NAME;
-            const errors = [];
-            const deletedIds = new Set();
-            let deletedSameGroup = 0;
-            let deletedOldGroups = 0;
-            let deletedEmergency = 0;
-
-            function artifactGroupName(name) {
-              return name
-                .replace(/-\d{8,}$/u, '')
-                .replace(/-\d{6,}-\d+$/u, '')
-                .replace(/-run-\d+$/u, '')
-                .replace(/-attempt-\d+$/u, '');
-            }
-
-            if (!artifactName) {
-              core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
-              return;
-            }
-
-            const uploadGroupName = artifactGroupName(artifactName);
-            let artifacts = [];
-            try {
-              artifacts = await github.paginate(
-                github.rest.actions.listArtifactsForRepo,
-                { owner, repo, per_page: 100 }
-              );
-            } catch (error) {
-              core.warning(`Failed to list artifacts: ${error.message}`);
-              core.info('Found artifacts: 0');
-              core.info('Logical groups: 0');
-              core.info(`Deleted artifacts in upload group ${uploadGroupName}: 0`);
-              core.info('Deleted older artifacts from other groups: 0');
-              core.info('Deleted artifacts by emergency limit: 0');
-              core.info('Errors encountered: 1');
-              return;
-            }
-
-            const byGroup = new Map();
-            for (const artifact of artifacts) {
-              const groupName = artifactGroupName(artifact.name);
-              if (!byGroup.has(groupName)) {
-                byGroup.set(groupName, []);
-              }
-              byGroup.get(groupName).push(artifact);
-            }
-
-            async function deleteArtifact(artifact, reason) {
-              if (deletedIds.has(artifact.id)) {
-                return true;
-              }
-              try {
-                await github.rest.actions.deleteArtifact({
-                  owner,
-                  repo,
-                  artifact_id: artifact.id,
-                });
-                deletedIds.add(artifact.id);
-                core.info(`Deleted artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}) from ${artifact.created_at}: ${reason}`);
-                return true;
-              } catch (error) {
-                const message = `Failed to delete artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}): ${error.message}`;
-                errors.push(message);
-                core.warning(message);
-                return false;
-              }
-            }
-
-            const uploadGroup = byGroup.get(uploadGroupName) || [];
-            uploadGroup.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            for (const artifact of uploadGroup) {
-              if (await deleteArtifact(artifact, 'same logical group as current upload')) {
-                deletedSameGroup++;
-              }
-            }
-
-            for (const [groupName, group] of byGroup.entries()) {
-              if (groupName === uploadGroupName) {
-                continue;
-              }
-              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-              for (const artifact of group.slice(1)) {
-                if (await deleteArtifact(artifact, 'older artifact in logical group')) {
-                  deletedOldGroups++;
-                }
-              }
-            }
-
-            const remainingArtifacts = artifacts
-              .filter((artifact) => !deletedIds.has(artifact.id))
-              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            for (const artifact of remainingArtifacts.slice(20)) {
-              if (await deleteArtifact(artifact, 'emergency limit: keep newest 20 artifacts overall')) {
-                deletedEmergency++;
-              }
-            }
-
-            core.info(`Found artifacts: ${artifacts.length}`);
-            core.info(`Logical groups: ${byGroup.size}`);
-            core.info(`Upload artifact group: ${uploadGroupName}`);
-            core.info(`Deleted artifacts in upload group ${uploadGroupName}: ${deletedSameGroup}`);
-            core.info(`Deleted older artifacts from other groups: ${deletedOldGroups}`);
-            core.info(`Deleted artifacts by emergency limit: ${deletedEmergency}`);
-            core.info(`Errors encountered: ${errors.length}`);
-            if (errors.length > 0) {
-              core.warning(`Artifact cleanup finished with ${errors.length} error(s).`);
-            }
-
-      - name: "Artifact: CI-Debug-Dateien (kleine Text-/Log-Dateien)"
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          unset LD_LIBRARY_PATH
+          python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+          python3 -c 'import bz2, lzma, sqlite3, ssl'
+          printf 'LD_LIBRARY_PATH=\n' >> "$GITHUB_ENV"
+      - name: Install native build prerequisites
+        run: bash scripts/build-nginx.sh deps
+      - name: Protect installation parent on this disposable runner
+        run: |
+          stat -c '%U:%G %a %n' /opt
+          sudo install -d -o root -g root -m 0755 /opt
+          stat -c '%U:%G %a %n' /opt
+      - name: Fetch pinned sources
+        run: bash scripts/build-nginx.sh clone
+      - name: Check and apply exact-version patches
+        run: bash scripts/build-nginx.sh patches
+      - name: Build LuaJIT with explicit flags
+        run: bash scripts/build-nginx.sh luajit
+      - name: Build, test and install private OpenSSL and FIPS provider
+        run: bash scripts/build-nginx.sh openssl
+      - name: Build private curl against the same OpenSSL
+        run: bash scripts/build-nginx.sh curl
+      - name: Build ModSecurity
+        run: bash scripts/build-nginx.sh modsecurity
+      - name: Configure NGINX
+        run: bash scripts/build-nginx.sh configure
+      - name: Build NGINX
+        run: bash scripts/build-nginx.sh build
+      - name: Install staged NGINX and Lua modules
+        run: |
+          bash scripts/build-nginx.sh install
+          bash scripts/build-nginx.sh lua
+      - name: Build and install open-appsec attachment
+        run: bash scripts/build-nginx.sh openappsec
+      - name: Record final sources, flags and artifacts
+        run: bash scripts/build-nginx.sh manifest
+      - name: Verify ELF hardening, actual linkage and FIPS behavior
+        run: bash scripts/build-nginx.sh verify
+      - name: TLS, Lua, module and status endpoint smoke test
+        run: bash scripts/test-nginx-runtime.sh
+      - name: Native TCP PROXY protocol v2 smoke test
+        run: python3 scripts/test-nginx-proxy-protocol.py
+      - name: Job summary
         if: always()
-        uses: actions/upload-artifact@v7
+        run: |
+          {
+            echo '## Native NGINX: ${{ matrix.profile }}'
+            echo 'FIPS checks test provider operation, not CMVP validation.'
+            if [ -f "$WORKDIR/ci/verification/elf.tsv" ]; then
+              echo '~~~text'
+              cat "$WORKDIR/ci/verification/elf.tsv"
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload evidence
+        if: always()
         continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: nginx-${{ matrix.variant }}
+          name: native-nginx-${{ matrix.profile }}-${{ github.run_id }}
           path: |
             ${{ env.WORKDIR }}/ci/**/*.txt
             ${{ env.WORKDIR }}/ci/**/*.log
-            ${{ env.WORKDIR }}/ci/**/*.diff
-            ${{ env.WORKDIR }}/ci/**/*.err
-            !${{ env.WORKDIR }}/ci/**/nginx-binary
+            ${{ env.WORKDIR }}/ci/**/*.tsv
+            ${{ env.WORKDIR }}/ci/**/*.patch
+            ${{ env.WORKDIR }}/ci/**/*.json
           if-no-files-found: warn
           retention-days: 1
-
-      - name: "CI-Daten in GitHub pushen"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.variant == 'vanilla'
-        run: |
-          cd "$GITHUB_WORKSPACE"
-
-          echo "==> CI-Dateien zum Commit vormerken"
-          [ -f src/ci/system-info.txt ] && git add src/ci/system-info.txt
-          [ -f src/ci/installed-packages.txt ] && git add src/ci/installed-packages.txt
-          [ -f src/ci/repos-versions.txt ] && git add src/ci/repos-versions.txt
-          [ -f src/ci/nginx-make-V1.log ] && git add src/ci/nginx-make-V1.log
-          [ -f src/ci/nginx-V.txt ] && git add src/ci/nginx-V.txt
-          [ -f src/ci/nginx-configure-args.txt ] && git add src/ci/nginx-configure-args.txt
-          [ -f src/ci/nginx-configure-args.prev.txt ] && git add src/ci/nginx-configure-args.prev.txt
-          [ -f src/ci/nginx-configure-args.diff ] && git add src/ci/nginx-configure-args.diff
-          ls src/ci/error-*.log 2>/dev/null && git add src/ci/error-*.log || true
-
-          if git diff --cached --quiet; then
-            echo "Keine Änderungen an CI-Dateien – kein Commit nötig."
-            exit 0
-          fi
-
-          echo "==> Git konfigurieren"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          echo "==> Commit & Push"
-          git commit -m "chore(ci): update build debug data [skip ci]"
-          git push

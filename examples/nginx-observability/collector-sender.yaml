@@ -1,0 +1,58 @@
+# OpenTelemetry Collector Contrib 0.165.0; rendered by configure-otelcol-native.sh.
+# This collector reads NGINX locally and sends metrics to the monitoring PC.
+extensions:
+  file_storage:
+    directory: "${env:OTEL_STATE_DIR}/queue"
+    create_directory: true
+    fsync: true
+    max_size: 268435456
+
+receivers:
+  nginx:
+    endpoint: "${env:OTEL_NGINX_ENDPOINT}"
+    collection_interval: 15s
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+    spike_limit_mib: 96
+  transform/source:
+    metric_statements:
+      - set(resource.attributes["service.name"], "nginx")
+      - set(resource.attributes["service.instance.id"], "${env:OTEL_INSTANCE_ID}")
+  batch:
+    timeout: 5s
+    send_batch_size: 256
+    send_batch_max_size: 512
+
+exporters:
+  otlp_grpc:
+    endpoint: "${env:OTEL_GATEWAY_ENDPOINT}"
+    tls:
+      ca_file: "${env:OTEL_CA_FILE}"
+      cert_file: "${env:OTEL_CERT_FILE}"
+      key_file: "${env:OTEL_KEY_FILE}"
+      server_name_override: "${env:OTEL_SERVER_NAME}"
+      min_version: "1.3"
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      num_consumers: 1
+      queue_size: 10000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 0s
+
+service:
+  extensions: [file_storage]
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [nginx]
+      processors: [memory_limiter, transform/source, batch]
+      exporters: [otlp_grpc]

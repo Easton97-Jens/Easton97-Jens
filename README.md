@@ -1,5 +1,57 @@
 # Repository maintenance checks
 
+## Python version and patch updates
+
+`.python-version` pins the Python interpreter used by the maintenance CI jobs to
+Python 3.15.2. The interpreter contract verifies the exact version, executable
+identity and `python -m pip` availability after `actions/setup-python`.
+
+The scheduled/manual `.github/workflows/update-python-version.yml` workflow
+checks published stable Python **3.15.x** releases from the official Python.org
+API. It validates each newer patch before proposing a draft pull request from
+`automation/update-python-315`; it excludes prereleases and other minor versions,
+rejects downgrades, and does not merge automatically. The updater runs only from
+the default branch, so this policy takes effect after the containing PR is merged.
+
+The optional CPython source build in `.deps/build-flags.conf` is separately pinned
+to the official `v3.15.2` commit. Future maintenance-interpreter patch updates only
+change `.python-version`; source-build pins remain explicit reviewable inputs.
+
+## Native NGINX for Ubuntu 26.04
+
+The native build supports a declarative configuration file or interactive prompts.
+Its default prefix is /opt/nginx, with private OpenSSL, LuaJIT, ModSecurity and
+open-appsec subdirectories. Upstream compilation runs without root privileges;
+only staged installation requires sudo.
+
+Read [the native NGINX guide](docs/native-nginx.de.md) and start from
+[examples/native-nginx.conf](examples/native-nginx.conf):
+
+~~~bash
+cp examples/native-nginx.conf native-nginx.conf
+bash scripts/build-nginx.sh --config ./native-nginx.conf deps
+bash scripts/build-nginx.sh --config ./native-nginx.conf all
+~~~
+
+Alternatively run the build with --interactive after installing its prerequisites.
+The build does not activate a production NGINX service or configure ModSecurity
+rules, CrowdSec or the external open-appsec agent. The enabled FIPS provider is
+checked for actual operation; this does **not** establish CMVP validation of the
+custom build or every module.
+
+[Native OpenTelemetry setup](examples/nginx-observability/README.de.md) provides
+configuration and systemd templates for sending local NGINX metrics to another
+PC over mutual TLS. The configure-otelcol-native.sh helper accepts the same safe
+configuration format and interactive input, and renders target-host installation
+instructions. It does not install or start services on the machine running it.
+
+The native NGINX CI builds both the unpatched and selected OpenResty-patched
+profiles on Ubuntu 26.04, checks final ELF/library properties and FIPS behavior,
+then tests local TLS 1.2/1.3, Lua, module loading and stub_status.
+This build workflow uses a read-only repository token and retains evidence as
+optional short-lived artifacts; it does not push build logs into main or perform
+artifact cleanup. The separate cleanup workflow continues to manage retention.
+
 ## Custom Unbound TLS providers
 
 `scripts/build-custom-unbound.sh --tls-provider NAME` selects an explicit TLS provider. The default is `aws-lc`. The GitHub build matrix checks OpenSSL, AWS-LC, and BoringSSL separately, including a local DNS-over-TLS query and checks that TLS libraries come from the selected provider's installation.
@@ -31,7 +83,7 @@ The checker script is `scripts/check-nginx-patches.py`. By default it:
 - detects the pinned NGINX dependency from `deps.lock` or `.deps/deps.lock`, with `deps.conf` used only as a metadata fallback;
 - only fetches `src/core/nginx.h` from the allow-listed `https://github.com/nginx/nginx.git` dependency and a strictly validated hex commit SHA;
 - derives `NGINX_VERSION` from `src/core/nginx.h` in a local nginx checkout, or from the pinned upstream nginx commit;
-- verifies active patches locally first, then against OpenResty's upstream patch directory when no local patch file is present;
+- verifies every active patch against the exact NGINX version directory at the OpenResty commit from the same lockfile; local files do not replace upstream verification;
 - reports missing, duplicated, optional, disabled, unknown, and categorized patch entries;
 - writes a local Markdown report to ignored `patch-report.md` without rewriting `deps/nginx-patches.conf` unless `--write` is passed.
 
@@ -47,7 +99,7 @@ To verify that the canonical patch list is already sorted exactly as CI expects:
 python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
 ```
 
-To sort the canonical patch list and sync the tracked `.deps` copy when present:
+To sort the canonical patch list and sync the tracked `.deps` copy and its SHA256 when present:
 
 ```sh
 python3 scripts/check-nginx-patches.py --write --report patch-report.md
@@ -82,7 +134,7 @@ Set the repository variable `ENABLE_DEPENDENCY_REVIEW=true` after enabling GitHu
 
 ## Artifact cleanup
 
-Before every workflow artifact upload, the workflow performs a repository-wide artifact cleanup. It lists all GitHub Actions artifacts for the repository, groups them by logical artifact name, keeps only the newest artifact in each logical group, and deletes older artifacts to reduce repository-wide artifact storage pressure.
+Most existing workflows perform a repository-wide artifact cleanup before uploading; the native NGINX build is the read-only exception described above. It lists all GitHub Actions artifacts for the repository, groups them by logical artifact name, keeps only the newest artifact in each logical group, and deletes older artifacts to reduce repository-wide artifact storage pressure.
 
 Logical artifact groups ignore generated numeric suffixes that are commonly used for run IDs or attempts. For example, `custom-unbound-openssl-27057922177` and `custom-unbound-openssl-26391112689` are both cleaned as the `custom-unbound-openssl` group, while stable report names such as `nginx-patch-report` and `actions-version-report` stay unchanged.
 

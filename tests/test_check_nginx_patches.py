@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import os
 import sys
 import tempfile
@@ -11,9 +12,13 @@ spec = importlib.util.spec_from_file_location("check_nginx_patches", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
+OPENRESTY_SHA = "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e"
 
 
 class CheckNginxPatchesTests(unittest.TestCase):
+    def setUp(self):
+        mod.upstream_patch_directory.cache_clear()
+
     def create_symlink(self, link, target):
         try:
             link.symlink_to(target)
@@ -122,9 +127,8 @@ class CheckNginxPatchesTests(unittest.TestCase):
             outside = Path(directory) / "outside.patch"
             outside.write_text("outside content", encoding="utf-8")
             self.create_symlink(root / "resolver_hosts.patch", outside)
-            entry = mod.Entry("resolver_hosts", 1, "active", "resolver_hosts")
             with self.assertRaises(ValueError):
-                mod.analyze([entry], root, "1.31.8", None)
+                mod.find_local_patch("resolver_hosts", root, "1.31.8")
 
     def test_local_nginx_header_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -133,26 +137,36 @@ class CheckNginxPatchesTests(unittest.TestCase):
             outside = Path(directory) / "outside.h"
             outside.write_text('#define NGINX_VERSION "1.31.8"\n', encoding="utf-8")
             self.create_symlink(root / "src/core/nginx.h", outside)
-            info = mod.NginxInfo()
             with self.assertRaises(ValueError):
-                mod.detect_nginx_version(root, info)
+                mod.find_nginx_h(root)
 
     def test_upstream_directory_is_fetched_once_for_multiple_patch_names(self):
-        payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch"}]'
+        payload = '[{"name": "nginx-1.31.8-resolver_hosts.patch", "type": "file", "path": "patches/nginx/1.31.8/nginx-1.31.8-resolver_hosts.patch"}]'
         with patch.object(mod, "fetch_url", return_value=payload) as fetch:
-            exists, source = mod.upstream_patch_exists("resolver_hosts", "1.31.8", "test-token")
-            missing, missing_source = mod.upstream_patch_exists("missing_patch", "1.31.8", "test-token")
+            exists, source = mod.upstream_patch_exists("resolver_hosts", "1.31.8", "test-token", OPENRESTY_SHA)
+            missing, missing_source = mod.upstream_patch_exists("missing_patch", "1.31.8", "test-token", OPENRESTY_SHA)
         self.assertTrue(exists)
         self.assertFalse(missing)
         self.assertEqual(source, missing_source)
         fetch.assert_called_once()
 
+    def test_non_ascii_version_digits_are_rejected_before_fetch(self):
+        for version in ("１.３１.８", "١.٣١.٨", "1.٣١.8", "1.31.８"):
+            with self.subTest(version=version):
+                with patch.object(mod, "fetch_url") as fetch:
+                    exists, source = mod.upstream_patch_exists(
+                        "resolver_hosts", version, None, OPENRESTY_SHA,
+                    )
+                self.assertFalse(exists)
+                self.assertIn("invalid nginx version", source)
+                fetch.assert_not_called()
+
     def test_missing_upstream_patch_is_reported_as_missing(self):
         entry = mod.Entry(name="missing_patch", line=1, state="active", raw="missing_patch")
-        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        source = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref={OPENRESTY_SHA}"
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(mod, "upstream_patch_exists", return_value=(False, source)):
-                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None, mod.OpenRestyInfo(commit=OPENRESTY_SHA))
         self.assertEqual(entry.status, "Missing")
         self.assertEqual(summary["missing patches"], 1)
         self.assertEqual(failures, 1)
@@ -162,10 +176,10 @@ class CheckNginxPatchesTests(unittest.TestCase):
 
     def test_existing_upstream_patch_is_reported_as_ok(self):
         entry = mod.Entry(name="resolver_hosts", line=1, state="active", raw="resolver_hosts")
-        source = "https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref=master"
+        source = f"https://api.github.com/repos/openresty/openresty/contents/patches/nginx/1.31.8?ref={OPENRESTY_SHA}"
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(mod, "upstream_patch_exists", return_value=(True, source)):
-                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None)
+                summary, failures = mod.analyze([entry], Path(directory), "1.31.8", None, mod.OpenRestyInfo(commit=OPENRESTY_SHA))
         self.assertEqual(entry.status, "OK")
         self.assertEqual(summary["missing patches"], 0)
         self.assertEqual(failures, 0)
@@ -272,6 +286,114 @@ class CheckNginxPatchesTests(unittest.TestCase):
             second = mod.render_sorted_config(mod.parse_patch_conf(conf))
         self.assertEqual(first, second)
 
+    def test_inline_explanations_are_entries_before_context_header_detection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "# Hinweise zu dieser Datei\n\n"
+                "#obsolete_patch # optional deaktiviert: CVE-2026-9256 bereits behoben\n"
+                "resolver_hosts # bleibt aktiv; andere Features sind optional\n"
+                "opaque_extension # keine weitere Auswahl nötig\n",
+                encoding="utf-8",
+            )
+            parsed = mod.parse_patch_conf(conf)
+        self.assertEqual(parsed.header, ["# Hinweise zu dieser Datei", ""])
+        self.assertEqual(
+            [(entry.name, entry.state) for entry in parsed.entries],
+            [("obsolete_patch", "disabled"), ("resolver_hosts", "active"), ("opaque_extension", "active")],
+        )
+        self.assertEqual(parsed.entries[0].cves, {"CVE-2026-9256"})
+        self.assertEqual(parsed.entries[1].cves, set())
+        self.assertEqual(parsed.entries[2].cves, set())
+        self.assertEqual(parsed.entries[0].comment,
+                         "# optional deaktiviert: CVE-2026-9256 bereits behoben")
+
+    def test_two_sorts_preserve_inline_comments_and_active_selection_in_all_categories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "opaque_extension # nur bei Bedarf; # bleibt wörtlich erhalten\n"
+                "resolver_hosts # berücksichtigt lokale Namen; optional ist nur die Auswahl\n"
+                "#legacy_fix # deaktiviert wegen CVE-2026-9256; bereits behoben\n",
+                encoding="utf-8",
+            )
+            before = mod.parse_patch_conf(conf)
+            expected = {entry.name: (entry.state == "active", entry.comment, entry.cves)
+                        for entry in before.entries}
+            first = mod.render_sorted_config(before)
+            conf.write_text(first, encoding="utf-8")
+            after = mod.parse_patch_conf(conf)
+            second = mod.render_sorted_config(after)
+        self.assertEqual(first, second)
+        self.assertEqual(
+            {entry.name: (entry.state == "active", entry.comment, entry.cves) for entry in after.entries},
+            expected,
+        )
+        self.assertIn("# Unknown\nopaque_extension # nur bei Bedarf; # bleibt wörtlich erhalten", first)
+        self.assertIn("resolver_hosts # berücksichtigt lokale Namen; optional ist nur die Auswahl", first)
+        self.assertIn("#legacy_fix # deaktiviert wegen CVE-2026-9256; bereits behoben", first)
+
+    def test_disabled_cve_name_with_inline_reason_is_not_a_cve_heading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            conf = Path(directory) / "nginx-patches.conf"
+            conf.write_text(
+                "#CVE-2026-9256 # nicht mehr nötig; deaktiviert, da bereits behoben\n"
+                "CVE-2026-3256 # bleibt aktiv\n"
+                "resolver_hosts # unveränderte Auswahl\n",
+                encoding="utf-8",
+            )
+            first = mod.render_sorted_config(mod.parse_patch_conf(conf))
+            conf.write_text(first, encoding="utf-8")
+            parsed = mod.parse_patch_conf(conf)
+            second = mod.render_sorted_config(parsed)
+        self.assertEqual(first, second)
+        by_name = {entry.name: entry for entry in parsed.entries}
+        self.assertNotEqual(by_name["CVE-2026-9256"].state, "active")
+        self.assertEqual(by_name["CVE-2026-9256"].cves, {"CVE-2026-9256"})
+        self.assertEqual(by_name["CVE-2026-3256"].state, "active")
+        self.assertEqual(by_name["resolver_hosts"].state, "active")
+        self.assertEqual(by_name["resolver_hosts"].cves, set())
+        self.assertIn("#CVE-2026-9256 # nicht mehr nötig; deaktiviert, da bereits behoben", first)
+
+    def test_write_preserves_inline_comments_in_both_lists_and_checksum_on_repeated_sort(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "deps").mkdir()
+            (root / ".deps").mkdir()
+            canonical = root / "deps/nginx-patches.conf"
+            mirror = root / ".deps/nginx-patches.conf"
+            checksum = root / ".deps/nginx-patches.conf.sha256"
+            canonical.write_text(
+                "opaque_extension # eigene Auswahl\n"
+                "resolver_hosts # berücksichtigt lokale Namen\n"
+                "#CVE-2026-9256 # optional deaktiviert: bereits behoben\n",
+                encoding="utf-8",
+            )
+            mirror.write_text("stale mirror\n", encoding="utf-8")
+            info = mod.NginxInfo(version="1.31.8", commit="1" * 40)
+            openresty = mod.OpenRestyInfo(commit=OPENRESTY_SHA)
+            with (
+                patch.object(mod.Path, "cwd", return_value=root),
+                patch.object(mod, "resolve_step_summary", return_value=None),
+                patch.object(mod, "detect_nginx_version", return_value=info),
+                patch.object(mod, "parse_openresty_dep", return_value=openresty),
+                patch.object(mod, "upstream_patch_exists", return_value=(True, "pinned test directory")),
+                patch.object(mod, "fetch_url", side_effect=AssertionError("Network access is forbidden")),
+            ):
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+                first = canonical.read_bytes()
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+            self.assertEqual(canonical.read_bytes(), first)
+            self.assertEqual(mirror.read_bytes(), first)
+            self.assertEqual(checksum.read_text(encoding="utf-8"),
+                             hashlib.sha256(first).hexdigest() + "  .deps/nginx-patches.conf\n")
+            self.assertIn(b"#CVE-2026-9256 # optional deaktiviert: bereits behoben", first)
+            self.assertIn(b"opaque_extension # eigene Auswahl", first)
+            self.assertEqual(
+                {entry.name for entry in mod.parse_patch_conf(canonical).entries if entry.state == "active"},
+                {"opaque_extension", "resolver_hosts"},
+            )
+
     def test_category_headings_are_rendered_and_not_counted_as_patches(self):
         with tempfile.TemporaryDirectory() as directory:
             conf = Path(directory) / "nginx-patches.conf"
@@ -316,6 +438,60 @@ class CheckNginxPatchesTests(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
             self.assertEqual((root / "deps/nginx-patches.conf").read_text(encoding="utf-8"), (root / ".deps/nginx-patches.conf").read_text(encoding="utf-8"))
+            digest = hashlib.sha256((root / ".deps/nginx-patches.conf").read_bytes()).hexdigest()
+            self.assertEqual(
+                (root / ".deps/nginx-patches.conf.sha256").read_text(encoding="utf-8"),
+                f"{digest}  .deps/nginx-patches.conf\n",
+            )
+
+    def checksum_fixture(self, root):
+        (root / "deps").mkdir()
+        (root / ".deps").mkdir()
+        canonical = root / "deps/nginx-patches.conf"
+        legacy = root / ".deps/nginx-patches.conf"
+        canonical.write_text("# Optional deaktivierte Patches:\n#zeta\n#alpha\n", encoding="utf-8")
+        legacy.write_text("old mirror\n", encoding="utf-8")
+        return canonical, legacy, root / ".deps/nginx-patches.conf.sha256"
+
+    def test_write_replaces_stale_mirror_checksum_with_exact_written_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical, legacy, checksum = self.checksum_fixture(root)
+            checksum.write_text("0" * 64 + "  .deps/nginx-patches.conf\n", encoding="utf-8")
+            with patch.object(mod.Path, "cwd", return_value=root):
+                self.assertEqual(mod.main(["--write", "--check-sort"]), 0)
+            self.assertEqual(canonical.read_bytes(), legacy.read_bytes())
+            self.assertEqual(
+                checksum.read_text(encoding="utf-8"),
+                hashlib.sha256(legacy.read_bytes()).hexdigest() + "  .deps/nginx-patches.conf\n",
+            )
+
+    def test_checksum_symlink_is_rejected_before_any_patch_list_changes(self):
+        for inside in (False, True):
+            with self.subTest(inside=inside), tempfile.TemporaryDirectory() as directory:
+                parent = Path(directory)
+                root = parent / "repo"
+                root.mkdir()
+                canonical, legacy, checksum = self.checksum_fixture(root)
+                target = (root if inside else parent) / "preserve-checksum-target"
+                target.write_text("untouched\n", encoding="utf-8")
+                self.create_symlink(checksum, target)
+                before = (canonical.read_bytes(), legacy.read_bytes(), target.read_bytes())
+                with patch.object(mod.Path, "cwd", return_value=root):
+                    with self.assertRaises(ValueError):
+                        mod.main(["--write"])
+                self.assertEqual(before, (canonical.read_bytes(), legacy.read_bytes(), target.read_bytes()))
+
+    def test_checksum_directory_is_rejected_before_any_patch_list_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            canonical, legacy, checksum = self.checksum_fixture(root)
+            checksum.mkdir()
+            before = (canonical.read_bytes(), legacy.read_bytes())
+            with patch.object(mod.Path, "cwd", return_value=root):
+                with self.assertRaises(ValueError):
+                    mod.main(["--write"])
+            self.assertEqual(before, (canonical.read_bytes(), legacy.read_bytes()))
 
     def test_check_sort_detects_missing_subgroup_headings(self):
         old_cwd = Path.cwd()

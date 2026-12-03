@@ -4,14 +4,22 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
+      - '.deps/build-flags.conf'
+      - 'scripts/lib/build-flags.sh'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   pull_request:
     paths:
+      - '.python-version'
+      - 'ci/checks/common/check-python-interpreter-contract.py'
       - '.deps/deps.lock'
       - '.deps/deps.lock.sha256'
+      - '.deps/build-flags.conf'
+      - 'scripts/lib/build-flags.sh'
       - 'scripts/build_test_unbound.sh'
       - '.github/workflows/unbound-matrix.yml'
   workflow_dispatch: {}
@@ -31,6 +39,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
       - name: Make script executable
         run: chmod +x scripts/build_test_unbound.sh
 
@@ -40,6 +60,8 @@ jobs:
         uses: actions/setup-go@v7.0.0
         with:
           go-version: 'stable'
+          # AWS-LC build prerequisite; the repository root has no go.mod.
+          cache: false
 
       - name: Show Go version
         if: ${{ matrix.ssl_impl == 'aws-lc' }}
@@ -88,3 +110,15 @@ jobs:
         run: |
           mkdir -p .ci-cache
           bash scripts/build_test_unbound.sh
+
+      - name: Upload configure diagnostics if Unbound fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unbound-diagnostics-${{ matrix.ssl_impl }}
+          path: |
+            _build_unbound/unbound-src/config.log
+            _build_unbound/openssl-api-check/api.c
+            _build_unbound/openssl-api-check/linkage.txt
+          if-no-files-found: warn
+          retention-days: 1
