@@ -20,6 +20,12 @@ step_patches
 cd "$WORKDIR/nginx"
 auto/configure --with-cc=cc --prefix="$WORKDIR/stage" --with-http_ssl_module --with-http_v2_module --with-http_v3_module --with-stream
 make -j2
+version=$(awk '$2=="NGINX_VERSION" {gsub(/"/,"",$3); print $3}' src/core/nginx.h)
+branding_patch="$WORKDIR/deps-src/openresty/patches/nginx/$version/nginx-$version-server_header.patch"
+branding_digest=$(sha256sum "$branding_patch")
+grep -Fqx -- $'applied\t'"$branding_digest" "$CI_DIR/applied-patches.txt"
+grep -Fq 'ngx_http_server_string[] = "Server: openresty" CRLF;' src/http/ngx_http_header_filter_module.c
+[[ "$(objs/nginx -v 2>&1)" == "nginx version: openresty/$version.unknown" ]]
 objs/nginx -V
 mkdir -p "$WORKDIR/stage/logs"
 printf 'events {}\nhttp {}\nstream {}\n' > "$WORKDIR/smoke.conf"

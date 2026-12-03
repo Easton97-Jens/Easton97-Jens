@@ -23,9 +23,12 @@ existing=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f
 number=$(jq -er 'if length<=1 then (.[0].number // 0) else error("multiple PRs") end' <<< "$existing")
 if [[ "$number" == 0 ]]; then
   closed=$(gh api --paginate --slurp --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=closed -f base=main -f "head=${GITHUB_REPOSITORY_OWNER}:$branch" -F per_page=100)
-  if jq -e --arg sha "$CANDIDATE" 'any(.[][]; (.body // "") | contains("..." + $sha + ")"))' <<< "$closed" >/dev/null; then
+  if python3 scripts/openresty-closed-pin.py "$CANDIDATE" <<< "$closed"; then
     echo "Dieser Stand hatte bereits einen abgeschlossenen PR."
     exit 0
+  else
+    status=$?
+    [[ "$status" == 1 ]] || exit "$status"
   fi
 fi
 if [[ "$push" == yes ]]; then

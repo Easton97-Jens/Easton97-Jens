@@ -52,15 +52,22 @@ class NginxReleaseUpgradeTests(unittest.TestCase):
         self.assertIn('"$key" == "CVE-2026-9256"', build)
 
 
-    def test_server_header_override_retains_original_branding_patch(self):
+    def test_server_header_patch_selection_and_branding(self):
         import json
-        override = json.loads((ROOT / "deps/nginx-patch-overrides.json").read_text())
-        entry = override["patches"]["nginx-1.31.8-server_header.patch"]
-        content = (ROOT / entry["replacement"]).read_bytes()
-        self.assertEqual(hashlib.sha256(content).hexdigest(), entry["replacement_sha256"])
-        self.assertIn(b'#define nginx_version      1031009', content)
-        self.assertIn(b'#define NGINX_VERSION      "1.31.9"', content)
-        self.assertIn(b'"Server: openresty"', content)
+        manifest = json.loads((ROOT / "deps/nginx-patch-overrides.json").read_text())
+        name = "nginx-1.31.9-server_header.patch"
+        self.assertNotIn(name, manifest["patches"])
+        for policy in ("deps/nginx-patches.conf", ".deps/nginx-patches.conf"):
+            keys = [line.partition("#")[0].strip() for line in (ROOT / policy).read_text().splitlines()]
+            self.assertEqual(keys.count("server_header"), 1)
+        # Offline reference for the official 1.31.9 patch. The compatibility
+        # job additionally checks the actual selected patch and compiled binary.
+        reference = ROOT / "patches/nginx/1.31.9/nginx-1.31.8-server_header.patch"
+        self.assertEqual(hashlib.sha256(reference.read_bytes()).hexdigest(),
+                         "992856230da187fbdd7cb679d70534e59fc03c54c670d357557086b8b548c1f5")
+        patch = reference.read_text()
+        self.assertIn('+#define NGINX_VER          "openresty/" NGINX_VERSION ".unknown"', patch)
+        self.assertIn('+static u_char ngx_http_server_string[] = "Server: openresty" CRLF;', patch)
 
 if __name__ == "__main__":
     unittest.main()
