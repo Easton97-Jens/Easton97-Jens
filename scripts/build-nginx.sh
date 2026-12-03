@@ -650,9 +650,10 @@ step_modsecurity() (
   # ModSecurity Lua rules are independent of NGINX Lua/CrowdSec.
   # Auxiliary upstream targets do not all propagate CURL_LDFLAGS from pkg-config.
   # Keep the private search path in the global flags as well as the RUNPATH.
+  # This runtime build does not generate optional Doxygen API documentation.
   env CC="$CC" CXX="$CXX" CFLAGS="$LIB_CC_FLAGS" CXXFLAGS="$LIB_CC_FLAGS" \
     LDFLAGS="$HARDEN_LD_FLAGS -L$CURL_PREFIX/lib -Wl,-rpath,$MODSECURITY_PREFIX/lib -Wl,-rpath,$CURL_PREFIX/lib" \
-    ./configure "--prefix=$MODSECURITY_PREFIX" --disable-static --disable-debug-logs \
+    ./configure "--prefix=$MODSECURITY_PREFIX" --disable-static --disable-debug-logs --disable-doxygen-doc \
       --with-pcre2 --with-lmdb --with-libxml --without-lua "--with-curl=$CURL_PREFIX" --with-yajl \
       2>&1 | tee "$CI_DIR/modsecurity-configure.log"
   make -j"$JOBS" 2>&1 | tee "$CI_DIR/modsecurity-build.log"

@@ -60,6 +60,8 @@ jobs:
         uses: actions/setup-go@v7.0.0
         with:
           go-version: 'stable'
+          # AWS-LC build prerequisite; the repository root has no go.mod.
+          cache: false
 
       - name: Show Go version
         if: ${{ matrix.ssl_impl == 'aws-lc' }}

@@ -81,6 +81,8 @@ jobs:
         with:
           go-version: '1.26.0'
           check-latest: false
+          # Bootstrap only, without go.mod; source tests keep separate caches.
+          cache: false
 
       - name: Check build scripts, official pins and no-network smoke tests
         run: |
