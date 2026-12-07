@@ -86,7 +86,8 @@ class ToolchainConfigTests(unittest.TestCase):
                                FIXTURE_SUITE_STATUS="0", FIXTURE_BLOCK_STAGE="",
                                FIXTURE_BLOCK_MODULE="", FIXTURE_GO_MAKE_STATUS="0",
                                FIXTURE_GO_ENV_STATUS="0", FIXTURE_GO_GOB_STATUS="0",
-                               FIXTURE_GO_REGRESSION_STATUS="0")
+                               FIXTURE_GO_REGRESSION_STATUS="0",
+                               FIXTURE_GO_RUNTIME_STATUS="0")
 
             def executable(path, body):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -134,6 +135,11 @@ class ToolchainConfigTests(unittest.TestCase):
                           echo 'local Gob regression' >> "$FIXTURE_TRACE"
                           echo 'fixture local Gob regression'
                           exit "$FIXTURE_GO_REGRESSION_STATUS"
+                        elif [[ "$*" == 'test -count=1 -short=false -run ^TestMemoryLimit(NoGCPercent)?$ -v runtime' ]]; then
+                          echo 'runtime memory-limit preflight' >> "$FIXTURE_TRACE"
+                          [[ ! -v GOMAXPROCS && ! -v GOMEMLIMIT ]]
+                          echo 'fixture runtime memory-limit preflight'
+                          exit "$FIXTURE_GO_RUNTIME_STATUS"
                         fi
                         exit 99 ;;
                       tool)
@@ -152,7 +158,7 @@ class ToolchainConfigTests(unittest.TestCase):
                             done
                             mkdir -p "$GOPATH/pkg/sumdb/sum.golang.org"
                             echo 'fixture sumdb checkpoint' > "$GOPATH/pkg/sumdb/sum.golang.org/latest"
-                            printf 'dist short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "$GOMAXPROCS" "$GOMEMLIMIT" >> "$FIXTURE_TRACE"
+                            printf 'dist short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "${GOMAXPROCS-unset}" "${GOMEMLIMIT-unset}" >> "$FIXTURE_TRACE"
                             echo 'fixture upstream Go suite'
                             exit "$FIXTURE_SUITE_STATUS" ;;
                           banner) echo 'dist banner' >> "$FIXTURE_TRACE" ;;
@@ -246,7 +252,8 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertEqual(trace.read_text(),
                                      "make gomaxprocs=1 gomemlimit=10GiB\n"
                                      "dist env\ngob preflight\nlocal Gob regression\n"
-                                     "dist short=false timeout_scale=3 gomaxprocs=1 gomemlimit=10GiB\n"
+                                     "runtime memory-limit preflight\n"
+                                     "dist short=false timeout_scale=3 gomaxprocs=unset gomemlimit=unset\n"
                                      "dist banner\n")
                     self.assertEqual(proof["build"], "src/make.bash --no-banner")
                     self.assertEqual(proof["full_test_command"],
@@ -257,9 +264,16 @@ class ToolchainConfigTests(unittest.TestCase):
                                   proof["full_test_steps"])
                     self.assertIn("../bin/go test -count=1 -short=false -run '^TestCountDecodeMallocs$' -v encoding/gob",
                                   proof["full_test_steps"])
+                    self.assertIn("unset GOMAXPROCS GOMEMLIMIT", proof["full_test_steps"])
+                    self.assertIn("../bin/go test -count=1 -short=false -run '^TestMemoryLimit(NoGCPercent)?$' -v runtime",
+                                  proof["full_test_steps"])
                     self.assertEqual(proof["full_test_resources"], {
-                        "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
-                        "memory_limit_kind": "soft per Go process",
+                        "GOMAXPROCS": None, "GOMEMLIMIT": None,
+                        "runtime_policy": "upstream defaults",
+                        "build_and_gob_preflights": {
+                            "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
+                            "memory_limit_kind": "soft per Go process",
+                        },
                     })
                 else:
                     calls = trace.read_text().splitlines()
@@ -292,12 +306,34 @@ class ToolchainConfigTests(unittest.TestCase):
                 proof = json.loads((work / "build-evidence.json").read_text())
                 if full_tests:
                     self.assertIn("gomaxprocs=1 gomemlimit=10GiB", trace.read_text())
-                    self.assertEqual(proof["full_test_environment"]["GOMAXPROCS"], "1")
-                    self.assertEqual(proof["full_test_environment"]["GOMEMLIMIT"], "10GiB")
+                    self.assertIsNone(proof["full_test_environment"]["GOMAXPROCS"])
+                    self.assertIsNone(proof["full_test_environment"]["GOMEMLIMIT"])
                 else:
                     self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
                     self.assertIsNone(proof["full_test_resources"])
                     self.assertIsNone(proof["full_test_environment"])
+
+    def test_go_full_suite_clears_build_and_caller_runtime_limits(self):
+        with self.source_build_fixture("go") as fixture:
+            command, environment, work, trace = fixture
+            environment.update(GOMAXPROCS="7", GOMEMLIMIT="99GiB")
+            result = subprocess.run(command + ["--full-tests"], env=environment,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            calls = json.loads((work / "go-test-invocations.json").read_text())
+            suite, = [call for call in calls
+                      if call["arguments"][:3] == ["tool", "dist", "test"]]
+            self.assertEqual(
+                (suite["environment"]["GOMAXPROCS"], suite["environment"]["GOMEMLIMIT"]),
+                (None, None), "Runtime tests need the upstream CPU and memory-limit defaults")
+            self.assertTrue(trace.read_text().startswith("make gomaxprocs=1 gomemlimit=10GiB\n"))
+            for preflight in calls[:2]:
+                self.assertEqual(preflight["environment"]["GOMAXPROCS"], "1")
+                self.assertEqual(preflight["environment"]["GOMEMLIMIT"], "10GiB")
+            runtime_preflight, = [call for call in calls
+                                  if call["arguments"][-1] == "runtime"]
+            self.assertIsNone(runtime_preflight["environment"]["GOMAXPROCS"])
+            self.assertIsNone(runtime_preflight["environment"]["GOMEMLIMIT"])
 
     def test_go_long_tests_use_verified_downloads_and_isolated_writable_caches(self):
         with self.source_build_fixture("go") as fixture:
@@ -318,6 +354,8 @@ class ToolchainConfigTests(unittest.TestCase):
                  "-v", "encoding/gob"],
                 ["test", "-count=1", "-v",
                  str(pathlib.Path(command[1]).parents[1] / "tests/go/gob_byte_slice_regression_test.go")],
+                ["test", "-count=1", "-short=false", "-run", "^TestMemoryLimit(NoGCPercent)?$",
+                 "-v", "runtime"],
                 ["tool", "dist", "test", "--no-rebuild"],
             ])
             proof = json.loads((work / "build-evidence.json").read_text())
@@ -329,14 +367,16 @@ class ToolchainConfigTests(unittest.TestCase):
                 "GOMODCACHE": str(work / "test-gopath/pkg/mod"),
                 "GOCACHE": str(work / "test-build-cache"),
                 "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "3",
-                "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB",
+                "GOMAXPROCS": None, "GOMEMLIMIT": None,
             }
             self.assertEqual(proof["full_test_environment"], expected)
-            for call in calls:
+            for index, call in enumerate(calls):
                 self.assertEqual(call["cwd"], str(work / "source/src"))
-                self.assertEqual(call["environment"], dict(expected, GOFLAGS="",
-                                                          GOROOT=str(work / "source"),
-                                                          GOHOSTOS="linux"))
+                call_environment = dict(expected, GOROOT=str(work / "source"),
+                                        GOHOSTOS="linux")
+                if index < 2:
+                    call_environment.update(GOMAXPROCS="1", GOMEMLIMIT="10GiB")
+                self.assertEqual(call["environment"], call_environment)
             for cache in (work / "test-gopath", work / "test-gopath/pkg/mod",
                           work / "test-build-cache"):
                 self.assertTrue((cache / "fixture-cache-write").is_file())
@@ -359,6 +399,7 @@ class ToolchainConfigTests(unittest.TestCase):
             ("FIXTURE_GO_ENV_STATUS", 23, "dist env"),
             ("FIXTURE_GO_GOB_STATUS", 29, "gob preflight"),
             ("FIXTURE_GO_REGRESSION_STATUS", 31, "local Gob regression"),
+            ("FIXTURE_GO_RUNTIME_STATUS", 37, "runtime memory-limit preflight"),
         ):
             with self.subTest(stage=variable), self.source_build_fixture("go") as fixture:
                 command, environment, work, trace = fixture
