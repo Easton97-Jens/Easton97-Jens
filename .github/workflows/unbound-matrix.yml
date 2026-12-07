@@ -57,7 +57,7 @@ jobs:
       # Go nur für AWS-LC (FIPS) – das ist robuster als "apt install golang-go"
       - name: Setup Go (needed for AWS-LC FIPS)
         if: ${{ matrix.ssl_impl == 'aws-lc' }}
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: 'stable'
           # AWS-LC build prerequisite; the repository root has no go.mod.
