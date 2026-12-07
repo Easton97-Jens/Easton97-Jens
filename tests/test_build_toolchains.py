@@ -70,6 +70,7 @@ class ToolchainConfigTests(unittest.TestCase):
                   cp -R "$FIXTURE_SOURCE/." "$4/"
                 }
                 toolchain_go_source_provenance() {
+                  printf '%s %s\\n' "$1" "$3" >> "$FIXTURE_GO_PROVENANCE_TRACE"
                   printf '{"schema_version":1,"base_commit":"%s","patches":[]}\\n' "$3"
                 }
                 """))
@@ -86,7 +87,11 @@ class ToolchainConfigTests(unittest.TestCase):
                                FIXTURE_SUITE_STATUS="0", FIXTURE_BLOCK_STAGE="",
                                FIXTURE_BLOCK_MODULE="", FIXTURE_GO_MAKE_STATUS="0",
                                FIXTURE_GO_ENV_STATUS="0", FIXTURE_GO_GOB_STATUS="0",
-                               FIXTURE_GO_REGRESSION_STATUS="0")
+                               FIXTURE_GO_REGRESSION_STATUS="0",
+                               FIXTURE_GO_RUNTIME_STATUS="0",
+                               FIXTURE_GO_SMOKE_STATUS="0",
+                               FIXTURE_GO_BINARY_TRACE=str(work / "go-binary-invocations.log"),
+                               FIXTURE_GO_PROVENANCE_TRACE=str(work / "go-provenance-invocations.log"))
 
             def executable(path, body):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -119,10 +124,12 @@ class ToolchainConfigTests(unittest.TestCase):
                     """))
                 environment["FIXTURE_GO_PROFILE_RECORDER"] = str(profile_recorder)
                 executable(source / "bin/go", """\
+                    printf '%s\\n' "$*" >> "$FIXTURE_GO_BINARY_TRACE"
                     case "$1" in
                       version) echo 'go version go1.27.4 linux/amd64' ;;
                       run)
                         [[ "$GOPROXY" == off && "$GOSUMDB" == off ]]
+                        if [[ "$FIXTURE_GO_SMOKE_STATUS" != 0 ]]; then exit "$FIXTURE_GO_SMOKE_STATUS"; fi
                         echo 'official-go-build-ok' ;;
                       test)
                         "$FIXTURE_REAL_PYTHON" "$FIXTURE_GO_PROFILE_RECORDER" "$@"
@@ -134,6 +141,11 @@ class ToolchainConfigTests(unittest.TestCase):
                           echo 'local Gob regression' >> "$FIXTURE_TRACE"
                           echo 'fixture local Gob regression'
                           exit "$FIXTURE_GO_REGRESSION_STATUS"
+                        elif [[ "$*" == 'test -count=1 -short=false -run ^TestMemoryLimit(NoGCPercent)?$ -v runtime' ]]; then
+                          echo 'runtime memory-limit preflight' >> "$FIXTURE_TRACE"
+                          [[ ! -v GOMAXPROCS && ! -v GOMEMLIMIT ]]
+                          echo 'fixture runtime memory-limit preflight'
+                          exit "$FIXTURE_GO_RUNTIME_STATUS"
                         fi
                         exit 99 ;;
                       tool)
@@ -152,7 +164,7 @@ class ToolchainConfigTests(unittest.TestCase):
                             done
                             mkdir -p "$GOPATH/pkg/sumdb/sum.golang.org"
                             echo 'fixture sumdb checkpoint' > "$GOPATH/pkg/sumdb/sum.golang.org/latest"
-                            printf 'dist short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "$GOMAXPROCS" "$GOMEMLIMIT" >> "$FIXTURE_TRACE"
+                            printf 'dist short=%s timeout_scale=%s gomaxprocs=%s gomemlimit=%s\\n' "$GO_TEST_SHORT" "$GO_TEST_TIMEOUT_SCALE" "${GOMAXPROCS-unset}" "${GOMEMLIMIT-unset}" >> "$FIXTURE_TRACE"
                             echo 'fixture upstream Go suite'
                             exit "$FIXTURE_SUITE_STATUS" ;;
                           banner) echo 'dist banner' >> "$FIXTURE_TRACE" ;;
@@ -173,7 +185,17 @@ class ToolchainConfigTests(unittest.TestCase):
                     exit 97
                     """)
                 bootstrap = root / "bootstrap"
-                executable(bootstrap / "bin/go", "echo 'go version go1.26.0 linux/amd64'\n")
+                environment["FIXTURE_BOOTSTRAP"] = str(bootstrap)
+                executable(bootstrap / "bin/go", """\
+                    case "$1" in
+                      version) echo 'go version go1.26.0 linux/amd64' ;;
+                      env)
+                        [[ "$#" == 2 && "$2" == GOROOT ]]
+                        printf '%s\\n' "$FIXTURE_BOOTSTRAP" ;;
+                      *) exit 99 ;;
+                    esac
+                    """)
+                (commands / "go").symlink_to(bootstrap / "bin/go")
                 arguments = ["--bootstrap-root", str(bootstrap)]
                 executable(commands / "make", "exit 0\n")
             else:
@@ -246,7 +268,8 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertEqual(trace.read_text(),
                                      "make gomaxprocs=1 gomemlimit=10GiB\n"
                                      "dist env\ngob preflight\nlocal Gob regression\n"
-                                     "dist short=false timeout_scale=3 gomaxprocs=1 gomemlimit=10GiB\n"
+                                     "runtime memory-limit preflight\n"
+                                     "dist short=false timeout_scale=3 gomaxprocs=unset gomemlimit=unset\n"
                                      "dist banner\n")
                     self.assertEqual(proof["build"], "src/make.bash --no-banner")
                     self.assertEqual(proof["full_test_command"],
@@ -257,9 +280,16 @@ class ToolchainConfigTests(unittest.TestCase):
                                   proof["full_test_steps"])
                     self.assertIn("../bin/go test -count=1 -short=false -run '^TestCountDecodeMallocs$' -v encoding/gob",
                                   proof["full_test_steps"])
+                    self.assertIn("unset GOMAXPROCS GOMEMLIMIT", proof["full_test_steps"])
+                    self.assertIn("../bin/go test -count=1 -short=false -run '^TestMemoryLimit(NoGCPercent)?$' -v runtime",
+                                  proof["full_test_steps"])
                     self.assertEqual(proof["full_test_resources"], {
-                        "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
-                        "memory_limit_kind": "soft per Go process",
+                        "GOMAXPROCS": None, "GOMEMLIMIT": None,
+                        "runtime_policy": "upstream defaults",
+                        "build_and_gob_preflights": {
+                            "GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB",
+                            "memory_limit_kind": "soft per Go process",
+                        },
                     })
                 else:
                     calls = trace.read_text().splitlines()
@@ -292,12 +322,34 @@ class ToolchainConfigTests(unittest.TestCase):
                 proof = json.loads((work / "build-evidence.json").read_text())
                 if full_tests:
                     self.assertIn("gomaxprocs=1 gomemlimit=10GiB", trace.read_text())
-                    self.assertEqual(proof["full_test_environment"]["GOMAXPROCS"], "1")
-                    self.assertEqual(proof["full_test_environment"]["GOMEMLIMIT"], "10GiB")
+                    self.assertIsNone(proof["full_test_environment"]["GOMAXPROCS"])
+                    self.assertIsNone(proof["full_test_environment"]["GOMEMLIMIT"])
                 else:
                     self.assertEqual(trace.read_text(), "make gomaxprocs=7 gomemlimit=99GiB\n")
                     self.assertIsNone(proof["full_test_resources"])
                     self.assertIsNone(proof["full_test_environment"])
+
+    def test_go_full_suite_clears_build_and_caller_runtime_limits(self):
+        with self.source_build_fixture("go") as fixture:
+            command, environment, work, trace = fixture
+            environment.update(GOMAXPROCS="7", GOMEMLIMIT="99GiB")
+            result = subprocess.run(command + ["--full-tests"], env=environment,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            calls = json.loads((work / "go-test-invocations.json").read_text())
+            suite, = [call for call in calls
+                      if call["arguments"][:3] == ["tool", "dist", "test"]]
+            self.assertEqual(
+                (suite["environment"]["GOMAXPROCS"], suite["environment"]["GOMEMLIMIT"]),
+                (None, None), "Runtime tests need the upstream CPU and memory-limit defaults")
+            self.assertTrue(trace.read_text().startswith("make gomaxprocs=1 gomemlimit=10GiB\n"))
+            for preflight in calls[:2]:
+                self.assertEqual(preflight["environment"]["GOMAXPROCS"], "1")
+                self.assertEqual(preflight["environment"]["GOMEMLIMIT"], "10GiB")
+            runtime_preflight, = [call for call in calls
+                                  if call["arguments"][-1] == "runtime"]
+            self.assertIsNone(runtime_preflight["environment"]["GOMAXPROCS"])
+            self.assertIsNone(runtime_preflight["environment"]["GOMEMLIMIT"])
 
     def test_go_long_tests_use_verified_downloads_and_isolated_writable_caches(self):
         with self.source_build_fixture("go") as fixture:
@@ -318,6 +370,8 @@ class ToolchainConfigTests(unittest.TestCase):
                  "-v", "encoding/gob"],
                 ["test", "-count=1", "-v",
                  str(pathlib.Path(command[1]).parents[1] / "tests/go/gob_byte_slice_regression_test.go")],
+                ["test", "-count=1", "-short=false", "-run", "^TestMemoryLimit(NoGCPercent)?$",
+                 "-v", "runtime"],
                 ["tool", "dist", "test", "--no-rebuild"],
             ])
             proof = json.loads((work / "build-evidence.json").read_text())
@@ -329,14 +383,16 @@ class ToolchainConfigTests(unittest.TestCase):
                 "GOMODCACHE": str(work / "test-gopath/pkg/mod"),
                 "GOCACHE": str(work / "test-build-cache"),
                 "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "3",
-                "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB",
+                "GOMAXPROCS": None, "GOMEMLIMIT": None,
             }
             self.assertEqual(proof["full_test_environment"], expected)
-            for call in calls:
+            for index, call in enumerate(calls):
                 self.assertEqual(call["cwd"], str(work / "source/src"))
-                self.assertEqual(call["environment"], dict(expected, GOFLAGS="",
-                                                          GOROOT=str(work / "source"),
-                                                          GOHOSTOS="linux"))
+                call_environment = dict(expected, GOROOT=str(work / "source"),
+                                        GOHOSTOS="linux")
+                if index < 2:
+                    call_environment.update(GOMAXPROCS="1", GOMEMLIMIT="10GiB")
+                self.assertEqual(call["environment"], call_environment)
             for cache in (work / "test-gopath", work / "test-gopath/pkg/mod",
                           work / "test-build-cache"):
                 self.assertTrue((cache / "fixture-cache-write").is_file())
@@ -359,6 +415,7 @@ class ToolchainConfigTests(unittest.TestCase):
             ("FIXTURE_GO_ENV_STATUS", 23, "dist env"),
             ("FIXTURE_GO_GOB_STATUS", 29, "gob preflight"),
             ("FIXTURE_GO_REGRESSION_STATUS", 31, "local Gob regression"),
+            ("FIXTURE_GO_RUNTIME_STATUS", 37, "runtime memory-limit preflight"),
         ):
             with self.subTest(stage=variable), self.source_build_fixture("go") as fixture:
                 command, environment, work, trace = fixture
@@ -372,209 +429,95 @@ class ToolchainConfigTests(unittest.TestCase):
                 self.assertEqual(trace.read_text().splitlines()[-1], last_call)
                 self.assertNotIn("dist short=", trace.read_text())
 
-    def run_go_ci_resource_preparation(self, disk, free_swap, *, sdks=None,
-                                       runner="github-hosted", existing_path=False):
-        """Execute the actual CI block without deleting SDKs or allocating real swap."""
+    def run_ci_source_build(self, component, fixture):
+        """Run the actual workflow branch with the local source-build fixture."""
+        command, environment, work, _ = fixture
         workflow = (ROOT / ".github/workflows/official-toolchains.yml").read_text()
-        step = workflow.split("      - name: Prepare temporary swap for the full Go suite\n", 1)[1]
+        step = workflow.split(
+            "      - name: Build pinned official source and verify language checks\n", 1)[1]
         step = step.split("\n      - name:", 1)[0]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        with tempfile.TemporaryDirectory() as temporary:
-            root = pathlib.Path(temporary)
-            commands = root / "commands"
-            commands.mkdir()
-            work = root / "work"
-            work.mkdir()
-            swap_file = work / "ci-go.swap"
-            if existing_path:
-                swap_file.write_text("existing file must remain untouched\n")
-            state_path = root / "state.json"
-            state_path.write_text(json.dumps({
-                "disk": disk, "swap_free_kib": free_swap // 1024, "sdks": sdks or {},
-                "removed": [], "calls": [], "allocation": None,
-            }))
-            environment = dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}",
-                               SOURCE_BUILD_DIR=str(work), GITHUB_OUTPUT=str(root / "outputs"),
-                               FIXTURE_STATE=str(state_path))
-            environment.pop("RUNNER_ENVIRONMENT", None)
-            if runner is not None:
-                environment["RUNNER_ENVIRONMENT"] = runner
-            stand_in = f"#!{sys.executable}\n" + textwrap.dedent("""\
-                import json
-                import os
-                from pathlib import Path
-                import sys
+        commands = work.parent / "commands"
+        for name, body in {
+            "python3": 'exec "$FIXTURE_REAL_PYTHON" "$@"\n',
+            "xvfb-run": '[[ "$1" == -a ]]\nshift\nexec "$@"\n',
+        }.items():
+            wrapper = commands / name
+            wrapper.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
+            wrapper.chmod(0o755)
+        summary = work / "step-summary.md"
+        environment = dict(environment, TOOL=component, SOURCE_BUILD_DIR=str(work),
+                           GITHUB_STEP_SUMMARY=str(summary))
+        result = subprocess.run(["bash", "-c", script],
+                                cwd=pathlib.Path(command[1]).parents[1], env=environment,
+                                capture_output=True, text=True)
+        return result, summary
 
-                program = Path(sys.argv[0]).name
-                args = sys.argv[1:]
-                state_path = Path(os.environ["FIXTURE_STATE"])
-                state = json.loads(state_path.read_text())
-                state["calls"].append([program, *args])
-                state_path.write_text(json.dumps(state))
-                if program == "df":
-                    print("Avail\\n" + str(state["disk"]) if "--output=avail" in args
-                          else "fixture available disk bytes: " + str(state["disk"]))
-                elif program in ("free", "swapon"):
-                    print("fixture resource inventory")
-                elif program == "awk":
-                    print(state["swap_free_kib"])
-                elif program == "getconf":
-                    assert args == ["PAGESIZE"]
-                    print(4096)
-                elif program == "sudo":
-                    operation, args = args[0], args[1:]
-                    path = args[-1]
-                    sdk = state["sdks"].get(path, {})
-                    kind = sdk.get("kind", "missing")
-                    if operation == "test":
-                        assert len(args) == 2
-                        present = {"-e": kind not in ("missing", "dangling_symlink"),
-                                   "-d": kind in ("directory", "symlink"),
-                                   "-L": kind in ("symlink", "dangling_symlink")}
-                        sys.exit(0 if present[args[0]] else 1)
-                    elif operation == "realpath":
-                        assert args == ["-e", "--", path]
-                        print(sdk.get("canonical", path))
-                    elif operation == "du":
-                        assert args == ["-B1", "-sx", "--", path]
-                        print(str(sdk["bytes"]) + "\\t" + path)
-                    elif operation == "rm":
-                        # Model only the exact SDK deletion request; never remove a real SDK.
-                        assert args == ["-rf", "--one-file-system", "--", path]
-                        assert kind == "directory" and path in state["sdks"]
-                        state["disk"] += sdk["bytes"]
-                        state["removed"].append(path)
-                        sdk["kind"] = "missing"
-                    elif operation == "install":
-                        assert args == ["-m", "0600", "/dev/null", path]
-                        assert path == os.environ["SOURCE_BUILD_DIR"] + "/ci-go.swap"
-                        Path(path).write_bytes(b"")
-                        Path(path).chmod(0o600)
-                    elif operation == "fallocate":
-                        assert args[:1] == ["-l"] and len(args) == 3
-                        assert path == os.environ["SOURCE_BUILD_DIR"] + "/ci-go.swap"
-                        state["allocation"] = int(args[1])
-                        state["disk"] -= int(args[1])
-                    elif operation not in ("mkswap", "swapon"):
-                        raise AssertionError("unexpected sudo command: " + operation)
-                else:
-                    raise AssertionError("unexpected command: " + program)
-                state_path.write_text(json.dumps(state))
-                """)
-            for program in ("df", "free", "swapon", "awk", "getconf", "sudo"):
-                path = commands / program
-                path.write_text(stand_in)
-                path.chmod(0o755)
-            result = subprocess.run(["bash", "-c", script], env=environment,
-                                    capture_output=True, text=True)
-            outputs = root / "outputs"
-            return result, json.loads(state_path.read_text()), {
-                "outputs": outputs.read_text() if outputs.exists() else "",
-                "swap_contents": swap_file.read_text() if swap_file.exists() else None,
-                "swap_mode": swap_file.stat().st_mode & 0o777 if swap_file.exists() else None,
-                "resources": (work / "resources.log").read_text(),
-            }
+    def test_go_ci_builds_and_smokes_without_running_the_upstream_suite(self):
+        with self.source_build_fixture("go") as fixture:
+            _, environment, work, trace = fixture
+            environment.pop("GOMAXPROCS", None)
+            environment.pop("GOMEMLIMIT", None)
+            result, summary = self.run_ci_source_build("go", fixture)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            proof = json.loads((work / "build-evidence.json").read_text())
+            self.assertEqual(proof["component"], "go")
+            self.assertEqual(proof["source_url"], "https://go.googlesource.com/go")
+            self.assertEqual(proof["source_commit"], "a" * 40)
+            self.assertEqual(proof["release"], "go1.27.4")
+            self.assertEqual(proof["build"], "src/make.bash")
+            self.assertEqual(proof["smoke_test"], "passed")
+            self.assertEqual(proof["result"], "passed")
+            self.assertEqual(proof["full_test"], "not_run")
+            self.assertEqual(proof["full_test_command"], "")
+            self.assertEqual(proof["full_test_log"], "")
+            self.assertIsNone(proof["full_test_environment"])
+            self.assertIsNone(proof["full_test_resources"])
+            self.assertEqual(proof["source_patches"], {
+                "schema_version": 1, "base_commit": "a" * 40, "patches": [],
+            })
+            self.assertEqual(json.loads((work / "source-patches.json").read_text()),
+                             proof["source_patches"])
+            self.assertEqual((work / "go-provenance-invocations.log").read_text().splitlines(),
+                             ["verify " + "a" * 40, "verify " + "a" * 40])
+            self.assertEqual(trace.read_text(), "make gomaxprocs=unset gomemlimit=unset\n")
+            self.assertEqual((work / "go-binary-invocations.log").read_text().splitlines(),
+                             ["version", "run hello.go"])
+            self.assertFalse((work / "go-test-invocations.json").exists())
+            self.assertFalse((work / "full-tests.log").exists())
+            self.assertIn("go version go1.27.4", (work / "build.log").read_text())
+            self.assertIn("full_test: not_run", summary.read_text())
+            self.assertNotIn("full upstream host test suite passed", summary.read_text())
 
-    def test_go_ci_swap_preparation_handles_runner_layouts(self):
-        gib = 1024 ** 3
-        sdks = {path: {"kind": "directory", "bytes": 8 * gib} for path in (
-            "/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup", "/usr/share/swift")}
-        cases = (
-            ("runner_without_swap", 17829273600, 0, False, 10737422336, 0, 2),
-            ("runner_with_3gib_swap", 14149464064, 3221221376, False, 7516200960, 0, 2),
-            ("already_sufficient", 24 * gib, 10 * gib, True, None, 0, 0),
-            ("sufficient_disk", 40 * gib, 0, False, 10737422336, 0, 0),
-            ("existing_path", 17829273600, 0, True, None, 1, 0),
-        )
-        for name, disk, free_swap, existing_path, allocation, status, removals in cases:
-            with self.subTest(layout=name):
-                result, state, files = self.run_go_ci_resource_preparation(
-                    disk, free_swap, sdks=sdks, existing_path=existing_path)
-                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                self.assertEqual(state["allocation"], allocation)
-                self.assertEqual(state["removed"], list(sdks)[:removals])
-                if allocation is None:
-                    self.assertNotIn("swap_created=true", files["outputs"])
-                    self.assertEqual(files["swap_contents"] is not None, existing_path)
-                else:
-                    self.assertIn("swap_created=true", files["outputs"])
-                    self.assertEqual(files["swap_mode"], 0o600)
-                    self.assertGreaterEqual(free_swap + allocation - 4096, 10 * gib)
-                    self.assertGreaterEqual(state["disk"], 20 * gib)
-                if existing_path:
-                    self.assertEqual(files["swap_contents"], "existing file must remain untouched\n")
-                if removals:
-                    self.assertIn("reclaimed bytes=", files["resources"])
+    def test_go_ci_build_and_smoke_failures_cannot_publish_success(self):
+        for variable, status in (("FIXTURE_GO_MAKE_STATUS", 17),
+                                 ("FIXTURE_GO_SMOKE_STATUS", 29)):
+            with self.subTest(stage=variable), self.source_build_fixture("go") as fixture:
+                _, environment, work, _ = fixture
+                environment[variable] = str(status)
+                (work / "build-evidence.json").write_text('{"result":"passed"}')
+                result, summary = self.run_ci_source_build("go", fixture)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((work / "build-evidence.json").exists())
+                self.assertFalse(summary.exists())
+                self.assertTrue((work / "build.log").exists())
+                self.assertFalse((work / "go-test-invocations.json").exists())
 
-    def test_go_ci_disk_cleanup_is_hosted_only_and_bounded(self):
-        gib = 1024 ** 3
-        allowed = ("/opt/hostedtoolcache/CodeQL", "/usr/share/dotnet", "/usr/local/.ghcup", "/usr/share/swift")
-        cases = (
-            ("self_hosted", "self-hosted", (20, 20, 20, 20), 1, ()),
-            ("unset_runner", None, (20, 20, 20, 20), 1, ()),
-            ("unknown_runner", "other", (20, 20, 20, 20), 1, ()),
-            ("stop_after_first", "github-hosted", (20, 20, 20, 20), 0, allowed[:1]),
-            ("use_last_candidate", "github-hosted", (4, 4, 4, 4), 0, allowed),
-            ("still_insufficient", "github-hosted", (1, 1, 1, 1), 1, allowed),
-            ("missing_first", "github-hosted", (None, 20, 20, 20), 0, allowed[1:2]),
-        )
-        for name, runner, sizes, status, removed in cases:
-            with self.subTest(case=name):
-                sdks = {path: {"kind": "directory", "bytes": size * gib}
-                        for path, size in zip(allowed, sizes) if size is not None}
-                result, state, files = self.run_go_ci_resource_preparation(
-                    16 * gib, 0, sdks=sdks, runner=runner)
-                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                self.assertEqual(state["removed"], list(removed))
-                measured = [call[-1] for call in state["calls"] if call[:2] == ["sudo", "du"]]
-                self.assertEqual(measured, list(removed))
-                if status:
-                    self.assertIsNone(state["allocation"])
-                    self.assertNotIn("swap_created=true", files["outputs"])
-                    self.assertIsNone(files["swap_contents"])
-                    self.assertIn("20 GiB", result.stdout)
-                else:
-                    self.assertGreaterEqual(state["disk"], 20 * gib)
-
-    def test_go_ci_swift_reclamation_preserves_the_measured_capacity_gate(self):
-        # The three completed deletions left this measured amount of free disk.
-        # Swift sizes below are synthetic boundary cases, not image measurements.
-        after_three_sdks = 26256908288
-        measured_reclaimed = {
-            "/opt/hostedtoolcache/CodeQL": 1439604736,
-            "/usr/share/dotnet": 6742581248,
-            "/usr/local/.ghcup": 3925282816,
-        }
-        for swift_size, status in ((3 * 1024 ** 3, 0), (2 * 1024 ** 3, 1)):
-            with self.subTest(synthetic_swift_bytes=swift_size):
-                sdks = {path: {"kind": "directory", "bytes": size}
-                        for path, size in measured_reclaimed.items()}
-                sdks["/usr/share/swift"] = {"kind": "directory", "bytes": swift_size}
-                result, state, files = self.run_go_ci_resource_preparation(
-                    after_three_sdks - sum(measured_reclaimed.values()), 3221221376, sdks=sdks)
-                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
-                self.assertEqual(state["removed"], list(sdks))
-                if status:
-                    self.assertIsNone(state["allocation"])
-                    self.assertNotIn("swap_created=true", files["outputs"])
-                else:
-                    self.assertEqual(state["allocation"], 7516200960)
-                    self.assertGreaterEqual(state["disk"], 20 * 1024 ** 3)
-
-    def test_go_ci_disk_cleanup_rejects_unsafe_sdk_paths(self):
-        for kind, canonical in (("symlink", None), ("dangling_symlink", None),
-                                ("file", None), ("directory", "/another/CodeQL")):
-            with self.subTest(kind=kind, canonical=canonical):
-                sdk = {"kind": kind, "bytes": 20 * 1024 ** 3}
-                if canonical:
-                    sdk["canonical"] = canonical
-                result, state, files = self.run_go_ci_resource_preparation(
-                    16 * 1024 ** 3, 0, sdks={"/opt/hostedtoolcache/CodeQL": sdk})
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("unsafe SDK cleanup path", result.stdout)
-                self.assertEqual(state["removed"], [])
-                self.assertIsNone(state["allocation"])
-                self.assertNotIn("swap_created=true", files["outputs"])
+    def test_python_ci_keeps_the_complete_upstream_suite(self):
+        with self.source_build_fixture("python") as fixture:
+            _, _, work, trace = fixture
+            result, summary = self.run_ci_source_build("python", fixture)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            proof = json.loads((work / "build-evidence.json").read_text())
+            self.assertEqual(proof["component"], "python")
+            self.assertEqual(proof["full_test"], "passed")
+            calls = trace.read_text().splitlines()
+            self.assertEqual((calls[0], calls[-1]), ("built", "installed"))
+            self.assertRegex(calls[1],
+                             r"^-m test -j[1-9][0-9]* -u all --timeout=1200 --fail-env-changed ")
+            self.assertIn("fixture upstream CPython suite", (work / "full-tests.log").read_text())
+            self.assertIn("full upstream host test suite passed", summary.read_text())
+            self.assertNotIn("full_test: not_run", summary.read_text())
 
     def test_smoke_only_build_does_not_reuse_prior_full_test_reports(self):
         for component in ("go", "python"):

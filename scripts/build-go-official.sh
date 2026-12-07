@@ -17,7 +17,8 @@ Usage: scripts/build-go-official.sh [--commit SHA40] [--workdir ABS_PATH]
                                      [--bootstrap-root ABS_PATH|auto] [--full-tests]
 Official build: git pinned source -> src/make.bash -> go version + smoke test.
 --full-tests uses make.bash and the complete dist suite with GO_TEST_SHORT=false.
-Its resource profile is GOMAXPROCS=1 and a per-process soft GOMEMLIMIT=10GiB.
+Build and Gob preflights use GOMAXPROCS=1 and a soft GOMEMLIMIT=10GiB.
+Runtime preflights and the complete suite clear both overrides for Go defaults.
 Test modules use the public proxy and checksum database with isolated caches.
 Official guide: https://go.dev/doc/install/source
 The Go distribution stays inside WORKDIR/source; no system installation.
@@ -91,10 +92,9 @@ printf 'Go pinned SHA: %s\nGo release: %s\nBootstrap: %s\n' \
     # GOPATH with /nonexist-gopath, which prevents long tests from storing module
     # downloads and checksum-database checkpoints. Keep those writable caches
     # inside this build's workdir and verify public test-module downloads.
-    # Serial scheduling and a soft GC limit reduce simultaneous long-test heaps;
-    # the CI separately supplies swap for Zip64 tests with large live allocations.
-    # Serialized fuzz scripts share one deadline; allow headroom before
-    # upstream's cleanup window.
+    # Limit the build and Gob preflights, then restore Go's runtime defaults for
+    # the upstream tests below. CI supplies swap for large Zip64 allocations.
+    # Fuzz scripts share one deadline; allow headroom before the cleanup window.
     mkdir -p "$workdir/test-gopath/pkg/mod" "$workdir/test-build-cache"
     env -u GOROOT GOROOT_BOOTSTRAP="$bootstrap" GOTOOLCHAIN=local \
       GOENV=off GOWORK=off GOPRIVATE= GONOPROXY= GONOSUMDB= GOINSECURE= \
@@ -117,6 +117,10 @@ ulimit -c 0
 # Check the affected Gob paths first, before starting the long complete suite.
 ../bin/go test -count=1 -short=false -run '^TestCountDecodeMallocs$' -v encoding/gob
 ../bin/go test -count=1 -v "$1"
+# runtime/testdata/testprog/gc.go requires at least four Ps and the default
+# initial memory limit. Neither build limits nor caller overrides may leak in.
+unset GOMAXPROCS GOMEMLIMIT
+../bin/go test -count=1 -short=false -run '^TestMemoryLimit(NoGCPercent)?$' -v runtime
 # all.bash passes --no-rebuild to run.bash, overriding its -rebuild default.
 # No test-name, regexp, short-mode or builder-name exclusions are added here.
 ../bin/go tool dist test --no-rebuild
@@ -162,9 +166,9 @@ test_environment="null"
 test_steps="[]"
 if ((full_tests)); then
   test_command="../bin/go tool dist test --no-rebuild"
-  test_scope="upstream dist host tests in long mode; linux/amd64; serial default scheduling; upstream conditional skips remain visible"
+  test_scope="upstream dist host tests in long mode; linux/amd64; upstream runtime defaults; upstream conditional skips remain visible"
   test_log="$workdir/full-tests.log"
-  test_resources='{"GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB", "memory_limit_kind": "soft per Go process"}'
+  test_resources='{"GOMAXPROCS": null, "GOMEMLIMIT": null, "runtime_policy": "upstream defaults", "build_and_gob_preflights": {"GOMAXPROCS": 1, "GOMEMLIMIT": "10GiB", "memory_limit_kind": "soft per Go process"}}'
   test_environment=$(cat <<EOF
 {
     "GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "",
@@ -173,7 +177,7 @@ if ((full_tests)); then
     "GOPATH": "$workdir/test-gopath", "GOMODCACHE": "$workdir/test-gopath/pkg/mod",
     "GOCACHE": "$workdir/test-build-cache",
     "GO_TEST_SHORT": "false", "GO_TEST_TIMEOUT_SCALE": "3",
-    "GOMAXPROCS": "1", "GOMEMLIMIT": "10GiB"
+    "GOMAXPROCS": null, "GOMEMLIMIT": null
   }
 EOF
 )
@@ -184,6 +188,8 @@ EOF
     "unset CDPATH; export GOHOSTOS CC GOFLAGS; ulimit -c 0",
     "../bin/go test -count=1 -short=false -run '^TestCountDecodeMallocs$' -v encoding/gob",
     "../bin/go test -count=1 -v $REPO_ROOT/tests/go/gob_byte_slice_regression_test.go",
+    "unset GOMAXPROCS GOMEMLIMIT",
+    "../bin/go test -count=1 -short=false -run '^TestMemoryLimit(NoGCPercent)?$' -v runtime",
     "../bin/go tool dist test --no-rebuild",
     "../bin/go tool dist banner"
   ]

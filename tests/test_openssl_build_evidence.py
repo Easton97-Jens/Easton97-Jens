@@ -28,7 +28,7 @@ class OpenSSLBuildEvidenceTests(unittest.TestCase):
             flag for enabled, flag, _ in groups["OPENSSL_NGINX_OPTIONS"]
             if enabled]) + "\n")
         version = folder / "version.txt"
-        version.write_text("OpenSSL 4.1.0 official pinned fixture\n")
+        version.write_text("OpenSSL 4.1.1 official pinned fixture\n")
         testlog = folder / "make-tests.log"
         testlog.write_text("Unit test placeholder; not a CI build proof.\n")
         out = folder / "evidence.json"
