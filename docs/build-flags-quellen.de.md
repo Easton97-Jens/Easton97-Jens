@@ -7,7 +7,7 @@ Die **einzige vom Builder zu pflegende Auswahl** steht in [`.deps/build-flags.co
 | Bereich | Autoritative Quelle | Bezugsstand |
 |---|---|---|
 | NGINX-Core / Pfade | [NGINX Build-Optionen](https://nginx.org/en/docs/configure.html), [`auto/options`](https://github.com/nginx/nginx/blob/140aa942711868a8daeb95810bc9a81f272ada72/auto/options) | NGINX 1.31.8, Commit `140aa942...` |
-| OpenSSL-Funktionen | [OpenSSL INSTALL.md](https://github.com/openssl/openssl/blob/2f4e3a5fec05394068cfa7379890ab552483a8a6/INSTALL.md), [Configure](https://github.com/openssl/openssl/blob/2f4e3a5fec05394068cfa7379890ab552483a8a6/Configure) | OpenSSL 4.1.0, Commit `2f4e3a5...` |
+| OpenSSL-Funktionen | [OpenSSL INSTALL.md](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/INSTALL.md), [Configure](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/Configure) | OpenSSL 4.1.1, Commit `e6d19b7...` |
 | Clang | [Clang Command Line Reference](https://clang.llvm.org/docs/ClangCommandLineReference.html) | Compiler auf dem Build-Host |
 | GCC | [GCC Option Summary](https://gcc.gnu.org/onlinedocs/gcc/Option-Summary.html) | Compiler auf dem Build-Host |
 | Linker | [GNU ld Options](https://sourceware.org/binutils/docs/ld/Options.html), [LLVM LLD](https://lld.llvm.org/) | Linker auf dem Build-Host |
