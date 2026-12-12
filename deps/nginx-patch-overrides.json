@@ -1,96 +1,96 @@
 {
-  "nginx_commit": "c2c44702c2fbc572e4cfb0a52331061d7fcaca16",
-  "openresty_commit": "5c1ff18b6a6543068a852ba3c063c9ddfb6a0d4a",
+  "nginx_commit": "e9b917e3736f8088f5e950cd118a9767760cb3b4",
+  "openresty_commit": "290d8745a6d05dc55ec571e9c4552fa0aeb18021",
   "patches": {
-    "nginx-1.31.9-balancer_pool_max_retry.patch": {
-      "upstream_sha256": "a788e1fb4d2dc2d79888819c71cf6526d684e74e7965036a1abd542e97f50077",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-balancer_pool_max_retry.patch",
-      "replacement_sha256": "f2ea3d1a16c02506cc562a256863f4922654007ca8cb434f36381f2b2665cfcf",
-      "reason": "Include the existing NGX_HTTP_UPSTREAM_NOTIFY_HEADER definition in surrounding context; preserve cached-connection notification changes."
+    "nginx-1.31.11-init_cycle_pool_release.patch": {
+      "upstream_sha256": "f7ef5fd8af990499c6d6b10943e2a7c82345badc1413497d2521e4c8b7c7ca83",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-init_cycle_pool_release.patch",
+      "replacement_sha256": "8562006705d2961ae4676c8d2318c499f768c5fd36560e856f5a34415597f188",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-balancer_status_code.patch": {
+    "nginx-1.31.11-balancer_status_code.patch": {
       "upstream_sha256": "42251d844f377f86b88a66011946e5ff7107c1833d107235546ad0b68ab3af6b",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-balancer_status_code.patch",
-      "replacement_sha256": "7206ed28b72e767fed91fce542dee02c4fb70bd7caa1dfa9e47ac40e968ee62a",
-      "reason": "Match the existing HTTP/stream upstream-zone blocks after peer assignment; preserve special-response handling before peer assignment."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-balancer_status_code.patch",
+      "replacement_sha256": "da3110cdc223600786e3ece1f86a84c540e6e74d0f804ff544c9e176dd8fd8a0",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-delayed_posted_events.patch": {
+    "nginx-1.31.11-delayed_posted_events.patch": {
       "upstream_sha256": "243ed36b8c2d04450483b5c8fa8997370e4086e28ffc1459285fcd20414702df",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-delayed_posted_events.patch",
-      "replacement_sha256": "e09412fce13b7d08d20144e6dd92d1859074044b2d4bdbfba72c23b9f45a1ce9",
-      "reason": "Include the existing next-event queue declarations and initialization, and the unconditional timer-expiration context; preserve all delayed-event additions."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-delayed_posted_events.patch",
+      "replacement_sha256": "6e5abc75b80a2d76ac1f01986b262cc18c91d23455b237653f55369034205046",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-http2_subreq_error_wakeup.patch": {
-      "upstream_sha256": "ad2d2c9c66f336d72e565155a1c57b3d577aec53ff84bf6db2d7ba128224b415",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-http2_subreq_error_wakeup.patch",
-      "replacement_sha256": "e67220af00510a9d111329c41fcb99fa3338cc190767b69522d1d943caf1555e",
-      "reason": "Include the existing NGX_HTTP_MAX_BLOCKED limit in header context; preserve all Lua subrequest wakeup changes and the existing security limit."
-    },
-    "nginx-1.31.9-init_cycle_pool_release.patch": {
-      "upstream_sha256": "7d45e88929ccb6ba74cd592336e344d96bf28ff73be0020a6295736f9bbc6c7f",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-init_cycle_pool_release.patch",
-      "replacement_sha256": "34c6b0075b1ead2e852b7f6e881fabae2ccd8cc762b5a92ef085addaec82b41a",
-      "reason": "Refresh declaration context for the existing NGX_CONTROL_API control-address block; preserve all pool-release additions."
-    },
-    "nginx-1.31.9-intercept_error_log.patch": {
+    "nginx-1.31.11-intercept_error_log.patch": {
       "upstream_sha256": "30e2222ff2e5c60ff6ca4eb8f13f3a9c22c4df829002bf7bf63e9fa6cfa400ea",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-intercept_error_log.patch",
-      "replacement_sha256": "8802b56846fffcca82e14170e32c9828b25310c331157f57e1ce0d67292c99d3",
-      "reason": "Include the existing cycle error_log field in the struct context; preserve all log-interception additions."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-intercept_error_log.patch",
+      "replacement_sha256": "76c524b1159a615d0726e5edc6f96c82412172d91137a76d90d26745719bba31",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-pcre_conf_opt.patch": {
+    "nginx-1.31.11-pcre_conf_opt.patch": {
       "upstream_sha256": "743f55664ab844af6cb0ce1751e6d318fe7804007dc13fe6405a4463a5ff81e2",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-pcre_conf_opt.patch",
-      "replacement_sha256": "ff079184a5359f2a621dabc6464c032cd7ec65da2761f674828bcab16d27b246",
-      "reason": "Refresh configure/help context for without-pcre2 and the current zlib help entry; preserve the PCRE configure-option additions."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-pcre_conf_opt.patch",
+      "replacement_sha256": "b72ddb8a319899280289cf93d8f6927c64f30b40e1c73b968a74f119163d1db6",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-proxy_ssl_verify_cb_yield.patch": {
-      "upstream_sha256": "8cb4cfd7171e83ffd53218c4c99f066e2b1b2bba5c8074c8b32b9e99d8f9d23f",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-proxy_ssl_verify_cb_yield.patch",
-      "replacement_sha256": "57fb4595af2f991b36dba09fb2e1ab9383fd057a46ef31bab6186bceaf081728",
-      "reason": "Match existing clean-EOF handling after SSL_ERROR_SYSCALL; preserve proxy verification callback-yield changes."
-    },
-    "nginx-1.31.9-quic_ssl_lua_yield.patch": {
-      "upstream_sha256": "21e22b6e6ffeea9a378b5b5c972a5e92892ff9630c9d827efdddc9ad91f741bb",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-quic_ssl_lua_yield.patch",
-      "replacement_sha256": "9a69222cb8e0506e2b2d9b8c6a59156f80a73b6bb77eb56e573c7fc787a521d0",
-      "reason": "Include existing QUIC BPF declarations in the public-header context; preserve all QUIC Lua-yield changes."
-    },
-    "nginx-1.31.9-reuseport_close_unused_fds.patch": {
-      "upstream_sha256": "7f1c3eefcd841502515f529e3a0c0a17492e7e44ba5c47fc50ae6a3123d8937f",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-reuseport_close_unused_fds.patch",
-      "replacement_sha256": "146302c435ddab666dafc3571432e3432cf6496c465dffca16b1c27e309e53ed",
-      "reason": "Include the existing QUIC/BPF listener exclusion in loop context; preserve the unused-file-descriptor guard before that block."
-    },
-    "nginx-1.31.9-socket_cloexec.patch": {
-      "upstream_sha256": "6cf0d2406d1c58613da276ea6db9442c271f11d6acb0cc778df2430c8b58d8d3",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-socket_cloexec.patch",
-      "replacement_sha256": "2bf5a59f41dac7eaf506a0778755bdfe969dc301814da39fb27c46348d803e16",
-      "reason": "Retain the existing QUIC exclusion in worker socket-leak-check context; preserve all close-on-exec and leak-check additions."
-    },
-    "nginx-1.31.9-ssl_cert_cb_yield.patch": {
+    "nginx-1.31.11-ssl_cert_cb_yield.patch": {
       "upstream_sha256": "661bdbaa52cf4159c91ebf30095e38d0a0824757a71f036f5fbf27f6d37f475e",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-ssl_cert_cb_yield.patch",
-      "replacement_sha256": "3672af22527c57bf8ce27c83edb22042abd56fcf0419576ce64d62a7f2314177",
-      "reason": "Use tab-delimited Mercurial file timestamps and match the existing clean-EOF handling after SSL_ERROR_SYSCALL; preserve both X509 callback-yield additions."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-ssl_cert_cb_yield.patch",
+      "replacement_sha256": "3460efd6d7516c63aa1bdd63d4b751afeb459c1948dd168c43e58a0f27815af1",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-ssl_client_hello_cb_yield.patch": {
-      "upstream_sha256": "9a41cd393bf8bf7e5ddf3dd33a25f2bf1e7b1a1b8b739da4c14d91b4e10a5c15",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-ssl_client_hello_cb_yield.patch",
-      "replacement_sha256": "9c5149f1e69c31a5e3b113b5832187f23bc75451fff747166a64a89c01921902",
-      "reason": "Match existing clean-EOF handling after SSL_ERROR_SYSCALL; preserve ClientHello callback-yield changes."
-    },
-    "nginx-1.31.9-ssl_sess_cb_yield.patch": {
+    "nginx-1.31.11-ssl_sess_cb_yield.patch": {
       "upstream_sha256": "30baa61b13a359c029d5904efa45bb924591d7cd66f0093a1510d386fbed2148",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-ssl_sess_cb_yield.patch",
-      "replacement_sha256": "bfe1dabc57295f8bbb468d9524bc4ca29bb3b127bca8a4257a12591c451b3965",
-      "reason": "Match existing clean-EOF handling after SSL_ERROR_SYSCALL; preserve session callback-yield changes."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-ssl_sess_cb_yield.patch",
+      "replacement_sha256": "c34475e7d0f7a70f78af499eb70165922915153d5062323e34a307d23cca056b",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     },
-    "nginx-1.31.9-upstream_timeout_fields.patch": {
+    "nginx-1.31.11-ssl_client_hello_cb_yield.patch": {
+      "upstream_sha256": "9a41cd393bf8bf7e5ddf3dd33a25f2bf1e7b1a1b8b739da4c14d91b4e10a5c15",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-ssl_client_hello_cb_yield.patch",
+      "replacement_sha256": "48ea3cf3dda8adae646c4ea56ed4222b82859cf9d83e80f4f66f2e830bcd14f6",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-proxy_ssl_verify_cb_yield.patch": {
+      "upstream_sha256": "8cb4cfd7171e83ffd53218c4c99f066e2b1b2bba5c8074c8b32b9e99d8f9d23f",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-proxy_ssl_verify_cb_yield.patch",
+      "replacement_sha256": "907fb8202e39cdd11156b39f10a6b81313d918c53a2fdd60e377dabf12beb3a2",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-balancer_pool_max_retry.patch": {
+      "upstream_sha256": "a788e1fb4d2dc2d79888819c71cf6526d684e74e7965036a1abd542e97f50077",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-balancer_pool_max_retry.patch",
+      "replacement_sha256": "78cf08dc448bd1ee1e180cc77ef7a930f5441315f5d5a860c53118c4b0144d06",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-upstream_timeout_fields.patch": {
       "upstream_sha256": "c5773f5098396d426b8bc7a30077b5ae306930daa65032b188efb5626eb94b76",
-      "replacement": "patches/nginx/1.31.8/nginx-1.31.8-upstream_timeout_fields.patch",
-      "replacement_sha256": "8a39e06669c031191cf493afa72f3488c01a64f9b9d34a83eb52ca64617668bb",
-      "reason": "Include the existing response_received reset in connection-state context; preserve all per-upstream timeout changes."
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-upstream_timeout_fields.patch",
+      "replacement_sha256": "99f0d52b84d1f7e24edadbd7b43b52b3d8f9b02ba7d7779cd28cc73342a502f4",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-socket_cloexec.patch": {
+      "upstream_sha256": "6cf0d2406d1c58613da276ea6db9442c271f11d6acb0cc778df2430c8b58d8d3",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-socket_cloexec.patch",
+      "replacement_sha256": "5ffef8a154e16d46f788db26ceb64cf7dec8d61758c560d643df61bf0be4da5a",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-reuseport_close_unused_fds.patch": {
+      "upstream_sha256": "7f1c3eefcd841502515f529e3a0c0a17492e7e44ba5c47fc50ae6a3123d8937f",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-reuseport_close_unused_fds.patch",
+      "replacement_sha256": "bea75204dc7ac2a773e6102df702ac48c931c3da3ad0597b117bfaa64255135b",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-quic_ssl_lua_yield.patch": {
+      "upstream_sha256": "21e22b6e6ffeea9a378b5b5c972a5e92892ff9630c9d827efdddc9ad91f741bb",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-quic_ssl_lua_yield.patch",
+      "replacement_sha256": "c41bbd751575583bbf906aee6642ab06dfeffb06929343005a526629febf73d2",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
+    },
+    "nginx-1.31.11-http2_subreq_error_wakeup.patch": {
+      "upstream_sha256": "ad2d2c9c66f336d72e565155a1c57b3d577aec53ff84bf6db2d7ba128224b415",
+      "replacement": "patches/nginx/1.31.11/nginx-1.31.11-http2_subreq_error_wakeup.patch",
+      "replacement_sha256": "6eeeb9d8ce29447fd71c6254469d68ab3cafa4abcaeeeb811e7097ee4e98bf37",
+      "reason": "Refresh context against pinned NGINX 1.31.11 and preceding selected patches; preserve every upstream added and removed line."
     }
   }
 }
