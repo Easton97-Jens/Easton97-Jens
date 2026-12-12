@@ -53,6 +53,59 @@
           ]
         }
       ]
+    },
+    {
+      "base_commit": "f5502b774a978526436e7e00b1ddcdd37467d183",
+      "patches": [
+        {
+          "id": "decoratemappings-comment",
+          "kind": "upstream-backport",
+          "description": "Apply Go upstream's fixture input correction from decoratemappings=1 to 0; keep its no-annotation assertion and full test enabled.",
+          "path": "patches/go/1.27.4/go1.27.4-decoratemappings-upstream.patch",
+          "sha256": "e9a72bda4e42945af408938ddc19834c5ea6fbd4f0e83fd92929148a5e34caf6",
+          "upstream": {
+            "repository": "https://github.com/golang/go",
+            "commit": "828fa05bb1b5c3114db3966a78d65293dbed3fa9",
+            "url": "https://github.com/golang/go/commit/828fa05bb1b5c3114db3966a78d65293dbed3fa9"
+          },
+          "source_urls": [
+            "https://github.com/golang/go/commit/828fa05bb1b5c3114db3966a78d65293dbed3fa9",
+            "https://go-review.googlesource.com/c/go/+/823964"
+          ],
+          "files": [
+            {
+              "path": "src/cmd/go/testdata/script/godebug_decoratemappings_comment.txt",
+              "pre_sha256": "328b05e2280633d0a31bb40cb1ecfde49f51a5ad9f6f347aa779473986a870d1",
+              "post_sha256": "09e2dc707a9b03a20ddf13f4e6f155a676eacbb9204dced38e0a5900c017d828"
+            }
+          ]
+        },
+        {
+          "id": "gob-byte-slice-allocations",
+          "kind": "local-fix",
+          "description": "Locally replace two temporary reflective byte-slice headers with native byte-slice operations; preserve bounds checks, bounded allocation growth, and the existing three-allocation test limit. The upstream reference is the original source base, not an accepted upstream fix.",
+          "path": "patches/go/1.27.4/go1.27.4-gob-byte-slice-allocations.patch",
+          "sha256": "5b342761e744968baef2ab62d546015ecdd90582fabcca6d253dd152a1dd1af1",
+          "upstream": {
+            "repository": "https://github.com/golang/go",
+            "commit": "f5502b774a978526436e7e00b1ddcdd37467d183",
+            "url": "https://github.com/golang/go/commit/f5502b774a978526436e7e00b1ddcdd37467d183"
+          },
+          "source_urls": [
+            "https://github.com/golang/go/blob/f5502b774a978526436e7e00b1ddcdd37467d183/src/encoding/gob/decode.go",
+            "https://github.com/golang/go/commit/a48de745b28a39d58dcd916f410704f0f7d75d7c",
+            "https://github.com/golang/go/commit/dee9adc0f73d361d00a4d9230bb3517f2448b3b0",
+            "https://github.com/golang/go/commit/4c61e079c087052355c137ab8fcd9abf8728e50a"
+          ],
+          "files": [
+            {
+              "path": "src/encoding/gob/decode.go",
+              "pre_sha256": "b03636f4225acc7fc4b214086af54e801c20d00c97a4f75116b35c17ce402195",
+              "post_sha256": "7568aaf2b92ab1dc80d84174560e0266eb56fc085f78dde1ec36311fa7a2a1a7"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

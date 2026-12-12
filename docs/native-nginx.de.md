@@ -313,18 +313,18 @@ verwenden diese deaktivierte Einstellung.
 
 Im gepinnten Repository-Stand
 `afb50796c16a2a8cdebfdd86ebb8806b05db3a35` existiert die Datei
-[`nginx__dynamic_tls_records_1.29.2+.patch`](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/afb50796c16a2a8cdebfdd86ebb8806b05db3a35/nginx__dynamic_tls_records_1.29.2%2B.patch).
+[`nginx__dynamic_tls_records_1.29.2+.patch`](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/4665761d6c8c3f5ae9cc3650c08aa91aa95554e3/nginx__dynamic_tls_records_1.29.2%2B.patch).
 Der zuvor im Beispiel genannte Name `nginx__dynamic_tls_records_1.31.8.patch`
 existiert dort nicht. Die Auswahlprüfung akzeptiert jetzt das literale `+` im
 tatsächlichen Upstream-Dateinamen; Verzeichnispfade und Shellausdrücke bleiben
 abgewiesen. Es gibt keine automatische Auswahl nach dem vermeintlich neuesten
 Dateinamen.
 
-Die unveränderte Upstream-Datei lässt sich mit `git apply --check --recount` auf
-den gepinnten NGINX 1.31.9 anwenden, sowohl ohne als auch nach allen 34 ausgewählten
-OpenResty-Patches. Alle elf Hunks passen ohne gelockerten Kontext. Das ist ein
-Nachweis der Anwendbarkeit auf den Quelltext, noch kein Build-, Laufzeit-,
-Leistungs- oder zusätzlicher FIPS-Nachweis für diese Variante.
+Die frühere Anwendbarkeit auf NGINX 1.31.9 gilt nicht für 1.31.11:
+Die unveränderte Upstream-Datei besteht `git apply --check --recount`
+weder auf Native noch nach den 34 ausgewählten OpenResty-Patches.
+Das optionale Profil bleibt standardmäßig deaktiviert und muss vor einer
+erneuten Auswahl separat angepasst und geprüft werden.
 
 Die Auswahl für einen gesondert abzunehmenden Build lautet:
 
@@ -767,8 +767,8 @@ Aus den Schalterfällen in `auto/options` des **gepinnten offiziellen NGINX 1.31
 
 ### Go und Python nach offizieller Anleitung selbst bauen
 
-- Go (gepinnte Standardquelle `go1.27.4`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Diesen normalen Build verwendet auch die Go-CI; er erzeugt eine Go-Toolchain für weitere Projekte. Die Binary liegt standardmäßig unter `.build/toolchains/go/source/bin/go`. `--full-tests` ist ein optionaler Zusatz für manuelle vollständige Upstream-Prüfungen mit Gob- und Runtime-Vorläufen. [Profil, Verzeichnisse und Grenzen](build-flags-quellen.de.md) sind gesondert dokumentiert. Die Standardquelle erhält zwei ausdrücklich dokumentierte Korrekturen: den offiziellen Backport für den `decoratemappings`-Test und eine lokale Gob-Optimierung zur Vermeidung zweier temporärer Slice-Header. Patch-, Vorher- und Nachherprüfsummen werden gegen [das Manifest](../.deps/go-source-patches.json) geprüft und in `source-patches.json` sowie im Buildnachweis erfasst. Der gebaute Stand ist damit die offizielle Basis mit diesen ausgewiesenen Änderungen. Installation verbleibt im eigenen Quellverzeichnis.
-- Python (gepinnte Standardquelle `v3.15.2`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Die gebaute und die installierte Binary prüfen Standardmodule einschließlich `_dbm` und `_decimal`, die C-Decimal-Implementierung und persistente ndbm-Schreib-/Leseoperationen. Dafür installiert Ubuntu 26.04 unter anderem `libgdbm-compat-dev` und `libmpdec-dev`. Mit `--full-tests` läuft `-m test -jN -u all --timeout=1200 --fail-env-changed` mit JUnit-Bericht. Die Toolchain-CI aktiviert diese Auswahl und verwendet Xvfb für GUI-Tests. Private Installation unter `.build/toolchains/python/install`.
+- Go (gepinnte Standardquelle `go1.27.5`): `bash scripts/build-go-official.sh`. Folgt [go.dev/doc/install/source](https://go.dev/doc/install/source): offizielles `go.googlesource.com/go`, verifizierter Git-Commit, Bootstrap-Go aus `GO_BOOTSTRAP_ROOT` oder gemäß Anleitung aus dem System-`PATH`, `src/make.bash`, Versionsprüfung und „Hello World“-Smoke-Test. Diesen normalen Build verwendet auch die Go-CI; er erzeugt eine Go-Toolchain für weitere Projekte. Die Binary liegt standardmäßig unter `.build/toolchains/go/source/bin/go`. `--full-tests` ist ein optionaler Zusatz für manuelle vollständige Upstream-Prüfungen mit Gob- und Runtime-Vorläufen. [Profil, Verzeichnisse und Grenzen](build-flags-quellen.de.md) sind gesondert dokumentiert. Die Standardquelle erhält zwei ausdrücklich dokumentierte Korrekturen: den offiziellen Backport für den `decoratemappings`-Test und eine lokale Gob-Optimierung zur Vermeidung zweier temporärer Slice-Header. Patch-, Vorher- und Nachherprüfsummen werden gegen [das Manifest](../.deps/go-source-patches.json) geprüft und in `source-patches.json` sowie im Buildnachweis erfasst. Der gebaute Stand ist damit die offizielle Basis mit diesen ausgewiesenen Änderungen. Installation verbleibt im eigenen Quellverzeichnis.
+- Python (gepinnte Standardquelle `v3.15.3`): `bash scripts/build-python-official.sh`. Folgt [docs.python.org/3/using/unix.html](https://docs.python.org/3/using/unix.html): offizielles `python/cpython`, verifizierter Commit, `configure` im separaten Buildverzeichnis, `make` und **`make altinstall`** statt globalem `make install`. Die gebaute und die installierte Binary prüfen Standardmodule einschließlich `_dbm` und `_decimal`, die C-Decimal-Implementierung und persistente ndbm-Schreib-/Leseoperationen. Dafür installiert Ubuntu 26.04 unter anderem `libgdbm-compat-dev` und `libmpdec-dev`. Mit `--full-tests` läuft `-m test -jN -u all --timeout=1200 --fail-env-changed` mit JUnit-Bericht. Die Toolchain-CI aktiviert diese Auswahl und verwendet Xvfb für GUI-Tests. Private Installation unter `.build/toolchains/python/install`.
 
 Beide Skripte erzeugen **erst nach bestandenem Build und allen angeforderten Prüfungen** ein `build-evidence.json`, das Quell-URL, SHA, Testkommando, Testumfang und Prüfergebnis enthält. Die Toolchain-CI bewahrt Build-/Testlogs und Python-Modulberichte auch bei Fehlern auf. CPythons Upstream-Auswahl `-u all` lässt `extralargefile`, `tzdata`, `xpickle` und `wantobjects` ausgeschaltet; [Ressourcenumfang und typische Skips](build-flags-quellen.de.md) sind gesondert dokumentiert. Upstream-bedingte Plattform-, Buildprofil-, Werkzeug- und Ressourcen-Skips bleiben sichtbar; die Host-Suites ersetzen keine Tests aller Ports, Sanitizer-Varianten oder unbegrenzt großer Speicherfälle. Der Modus `source` in `.deps/build-flags.conf` verwendet diese eigenständigen Skripte; `system` bleibt der Standard. Quellbauten sind **nicht automatisch** ein Beweis für erfolgreiches NGINX-Modul- oder FIPS-Verhalten.
 
@@ -799,14 +799,19 @@ Die beiden offiziellen Quellbuildskripte hinterlegen bei erfolgreichem Smoke-Tes
 Auch beim erneuten Aufruf mit `GO_MODE=source` oder `PYTHON_MODE=source` darf ein vorhandenes Binärfile nur wiederverwendet werden, wenn die offizielle Quelladresse, der festgelegte Commit und die SHA256-Summen der aktiven Flagdatei und des tatsächlich gefundenen Programms zum gespeicherten `build-evidence.json` passen. Die Prüfungen werden **vor** der Aktivierung einer gecachten Toolchain durchgeführt; manipulierte oder unvollständige Caches werden mit einem Fehler abgewiesen. Beim Python-Source-Cache folgt nach erfolgreicher Herkunfts-/Hashprüfung zusätzlich ein tatsächlicher `_dbm`-/`_decimal`-Funktionstest. Ein alter Cache ohne diese Erweiterungen wird zurückgewiesen und muss frisch gebaut werden. Das reine Vorhandensein einer JSON-Datei ist kein Erfolgsnachweis.
 
 
-### NGINX 1.31.9: dringendes Sicherheitsupdate (18. November 2026)
+### NGINX 1.31.11: Sicherheitsupdate (9. Dezember 2026)
 
-Der offizielle Release-Tag `release-1.31.9` ist auf Commit `c2c44702c2fbc572e4cfb0a52331061d7fcaca16` gepinnt und durch die SHA256 von `.deps/deps.lock` abgesichert. Laut [NGINX-Advisories](https://nginx.org/en/security_advisories.html) behebt er unter anderem Sicherheitslücken in HTTP/2, HTTP/3, Resolver und PROXY Protocol v2.
+Der gepinnte Release-Tag `release-1.31.11` enthält die Korrekturen aus den
+[NGINX-Sicherheitshinweisen](https://nginx.org/en/security_advisories.html).
+Das OpenResty-Profil nutzt die passende Patchserie aus einem exakten
+OpenResty-Commit, nicht aus einem neuen stabilen OpenResty-Release.
 
-Der gepinnte OpenResty-Commit `1779c93a7eb5ab5b3c0fc45b9224107db9f3829e` veröffentlicht noch kein NGINX-1.31.9-Patchverzeichnis. Deshalb prüft der Build für exakt diesen Pin die bisherigen **OpenResty-1.31.8-Patches** mit dem bisherigen SHA256-Manifest gegen den realen NGINX-1.31.9-Quellstand. Fehlerhafte Patches müssen angepasst werden und stoppen den Build; sie werden nicht stillschweigend übersprungen. Ein Erfolg von `git apply --check` allein belegt keine semantische oder sicherheitstechnische Kompatibilität: vollständige Native-/OpenResty-Build- und Laufzeittests sind für die Freigabe weiterhin erforderlich.
-
-Die für NGINX 1.31.9 nötige reine Kontextanpassung des OpenResty-`server_header`-Patches liegt unter `patches/nginx/1.31.9/nginx-1.31.8-server_header.patch`. Das Manifest `deps/nginx-patch-overrides.json` prüft den SHA256 sowohl der gepinnten Upstream-Datei als auch des angepassten Patches.
-
+Alle 34 ausgewählten Patches bleiben aktiv. Das
+[Override-Manifest](../deps/nginx-patch-overrides.json) bindet notwendige
+Kontextanpassungen an beide Quellstände und prüft die SHA256 der Originale
+und der Ersatzdateien. Fehlgeschlagene Patches brechen den Build ab.
+Anwendbarkeit und ein Minimalbuild ersetzen weder den vollständigen
+Native-/OpenResty-Build mit privaten Abhängigkeiten noch die lokale Abnahme.
 
 ### Aktivierte NGINX-Optionen für Gunzip, IPv6 und GeoIP
 
