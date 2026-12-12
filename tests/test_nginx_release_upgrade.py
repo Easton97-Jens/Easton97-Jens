@@ -1,11 +1,13 @@
-"""Regression tests for a pinned NGINX 1.31.9 security upgrade."""
+"""Regression tests for the pinned NGINX release and legacy OpenResty patch support."""
 import hashlib
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-NGINX_SHA = "c2c44702c2fbc572e4cfb0a52331061d7fcaca16"
-OPENRESTY_SHA = "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e"
+CURRENT_NGINX_VERSION = "1.31.11"
+CURRENT_NGINX_SHA = "e9b917e3736f8088f5e950cd118a9767760cb3b4"
+LEGACY_NGINX_SHA = "c2c44702c2fbc572e4cfb0a52331061d7fcaca16"
+LEGACY_OPENRESTY_SHA = "1779c93a7eb5ab5b3c0fc45b9224107db9f3829e"
 
 
 class NginxReleaseUpgradeTests(unittest.TestCase):
@@ -13,11 +15,13 @@ class NginxReleaseUpgradeTests(unittest.TestCase):
         lock = (ROOT / ".deps/deps.lock").read_bytes()
         self.assertEqual(hashlib.sha256(lock).hexdigest(),
                          (ROOT / ".deps/deps.lock.sha256").read_text().strip())
+        tag = f"tag:release-{CURRENT_NGINX_VERSION}"
+        url = "https://github.com/nginx/nginx.git"
         self.assertIn(
-            f"git\tnginx\thttps://github.com/nginx/nginx.git\tcommit\t{NGINX_SHA}\t",
-            lock.decode())
-        self.assertIn("nginx https://github.com/nginx/nginx.git tag:release-1.31.9",
-                      (ROOT / "deps.conf").read_text())
+            f"git\tnginx\t{url}\tcommit\t{CURRENT_NGINX_SHA}\t# from:{tag}",
+            lock.decode().splitlines())
+        self.assertIn(f"nginx {url} {tag}",
+                      (ROOT / "deps.conf").read_text().splitlines())
 
     def test_compression_and_regex_sources_use_shared_lock(self):
         config = (ROOT / "deps.conf").read_text().splitlines()
@@ -45,8 +49,8 @@ class NginxReleaseUpgradeTests(unittest.TestCase):
 
     def test_legacy_openresty_patches_require_exact_pins_and_checks(self):
         build = (ROOT / "scripts/build-nginx.sh").read_text()
-        self.assertIn(f'"$(deps_get nginx sha)" == "{NGINX_SHA}"', build)
-        self.assertIn(f'"$(deps_get openresty sha)" == "{OPENRESTY_SHA}"', build)
+        self.assertIn(f'"$(deps_get nginx sha)" == "{LEGACY_NGINX_SHA}"', build)
+        self.assertIn(f'"$(deps_get openresty sha)" == "{LEGACY_OPENRESTY_SHA}"', build)
         self.assertIn('patch_version="1.31.8"', build)
         self.assertIn('git -C "$WORKDIR/nginx" apply --recount --check', build)
         self.assertIn('"$key" == "CVE-2026-9256"', build)
