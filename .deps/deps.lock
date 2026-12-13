@@ -2,7 +2,7 @@
 # source: deps.conf
 # format: git<TAB>name<TAB>url<TAB>commit<TAB>sha<TAB># from:<ref>
 git	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	commit	ce17afcd0539ab4ed83a4fbe3e53a75ab394404b	# from:default-branch
-git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	e661e1231f110450a1df45e6fa258f2d2114b397	# from:default-branch
+git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	1f419703f656364bf28e96d56fed16bcc9e57ec6	# from:default-branch
 git	aws-lc	https://github.com/aws/aws-lc.git	commit	3368c472b359e47089b28c3d66937eb55bcbe75e	# from:tag:v5.17.0
 git	boringssl	https://github.com/google/boringssl.git	commit	c7106ddc0d6b65b3bfbc82513f521ab7f53dbe94	# from:tag:0.20261208.0
 git	curl	https://github.com/curl/curl.git	commit	e84766b621302deca6061aa5687a24e73bfaabbe	# from:tag:curl-8_24_0
@@ -33,7 +33,7 @@ git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	co
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	4665761d6c8c3f5ae9cc3650c08aa91aa95554e3	# from:default-branch
 git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git	commit	1dffe587aeb1346819a942367a961c4044df7f2c	# from:default-branch
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	abe5e10d7f4410b36e4e747d639333169d6a9b9a	# from:default-branch
-git	njs	https://github.com/nginx/njs.git	commit	d2dc8a98c2ada798a799b4c989f5bbd34a94db0f	# from:default-branch
+git	njs	https://github.com/nginx/njs.git	commit	ad5568bf7887cf59dc74c48de97a66892eae8471	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4c88f6389e301fd1958b0448f0e0ce01888a20c5	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	290d8745a6d05dc55ec571e9c4552fa0aeb18021	# from:commit:290d8745a6d05dc55ec571e9c4552fa0aeb18021
 git	openssl	https://github.com/openssl/openssl.git	commit	e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39	# from:tag:openssl-4.1.1
