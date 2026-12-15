@@ -37,7 +37,7 @@ git	njs	https://github.com/nginx/njs.git	commit	831bc84d038238e9d2c4176e3085fbc8
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4c88f6389e301fd1958b0448f0e0ce01888a20c5	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	290d8745a6d05dc55ec571e9c4552fa0aeb18021	# from:commit:290d8745a6d05dc55ec571e9c4552fa0aeb18021
 git	openssl	https://github.com/openssl/openssl.git	commit	e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39	# from:tag:openssl-4.1.1
-git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	6f9d7c1373262c541324a16a358785b33ef116cf	# from:tag:pcre2-10.49
+git	pcre2	https://github.com/PCRE2Project/pcre2.git	commit	0553d50c83f3862d5100518110f83ff7f7fe3e49	# from:tag:pcre2-10.50
 git	stream-lua-nginx-module	https://github.com/openresty/stream-lua-nginx-module.git	commit	93ba25b6bd62e0154312b55d39474accd617f94f	# from:default-branch
 git	unbound	https://github.com/NLnetLabs/unbound.git	commit	23ce5c3b5d2e28160abe81a5cb9cc2741ca4f5f6	# from:tag:release-1.26.3
 git	xss-nginx-module	https://github.com/openresty/xss-nginx-module.git	commit	96f2e744f4cf9fa17f99a4c4e6ad4c68371f9072	# from:default-branch

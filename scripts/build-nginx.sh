@@ -56,7 +56,7 @@ setup_defaults() {
   for key in VTS STS LTO OPENRESTY_PATCHES TLS_DYN_SIZE; do
     key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-0}"
   done
-  TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.29.2+.patch}"
+  TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.31.11+.patch}"
   NGINX_BIN="$PREFIX/sbin/nginx"
   export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX
   export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
@@ -166,7 +166,7 @@ validate_settings() {
 
 interactive_settings() {
   [[ -t 0 ]] || die "--interactive requires a terminal"
-  local old_prefix="$PREFIX" old_workdir="$WORKDIR"
+  local jobs_from_cli="$1" old_prefix="$PREFIX" old_workdir="$WORKDIR"
   native_ask PREFIX "NGINX-Installationsordner"
   [[ "$OPENSSL_PREFIX" != "$old_prefix/openssl" ]] || OPENSSL_PREFIX="$PREFIX/openssl"
   [[ "$LUAJIT_PREFIX" != "$old_prefix/luajit" ]] || LUAJIT_PREFIX="$PREFIX/luajit"
@@ -178,9 +178,28 @@ interactive_settings() {
   native_ask APPSEC_PREFIX "open-appsec-Installationsordner"
   native_ask WORKDIR "Beschreibbarer Build-Ordner"
   [[ "$CI_DIR" != "$old_workdir/ci" ]] || CI_DIR="$WORKDIR/ci"
-  native_ask CC "C-Compiler"; native_ask CXX "C++-Compiler"; native_ask JOBS "Parallele Build-Prozesse"
+  native_ask CC "C-Compiler"; native_ask CXX "C++-Compiler"
+  if [[ -z "$jobs_from_cli" ]]; then
+    native_ask_positive_integer JOBS "Parallele Build-Prozesse" ||
+      die "Cannot read the number of parallel build jobs"
+  fi
   printf 'FIPS aktiviert Provider-Prüfungen; ein eigener OpenSSL-4.1-Build ist damit nicht zertifiziert.\n' >&2
   printf '%s\n' 'Build-Flags und Module werden in .deps/build-flags.conf ausgewählt.' >&2
+}
+
+setup_build_temp() {
+  local private_tmp="$WORKDIR/tmp"
+  if [[ -z "${TMPDIR:-}" ]]; then
+    [[ ! -L "$private_tmp" ]] || die "Build temp directory must not be a symlink: $private_tmp"
+    if [[ -e "$private_tmp" ]]; then
+      [[ -d "$private_tmp" && -O "$private_tmp" ]] ||
+        die "Build temp directory must belong to the build user: $private_tmp"
+    fi
+    install -d -m 0700 -- "$private_tmp"
+    TMPDIR="$private_tmp"
+  fi
+  GOTMPDIR="${GOTMPDIR:-$TMPDIR}"
+  export TMPDIR GOTMPDIR
 }
 
 verify_checksum() {
@@ -249,7 +268,7 @@ assert_root_owned_path() {
   done
 }
 install_stage() {
-  local stage="$1" prefix source_path relative target
+  local stage="$1" prefix source_path relative target mode
   [[ "$stage/" == "$WORKDIR/"* ]] || die "Staging directory is outside WORKDIR"
   # Only allowed private prefixes, never stage /usr. Most prefixes nest in PREFIX.
   local -a installed=()
@@ -278,8 +297,16 @@ install_stage() {
         if [[ -L "$target" && ! -L "$source_path/$relative" ]]; then
           die "Review existing destination symlink: $target"
         fi
-        as_root cp --remove-destination -P --no-preserve=ownership -- "$source_path/$relative" "$target"
-        [[ -L "$source_path/$relative" ]] || as_root chmod go-w "$target"
+        if [[ -L "$source_path/$relative" ]]; then
+          as_root cp --remove-destination -P --no-preserve=ownership -- "$source_path/$relative" "$target"
+        else
+          [[ -f "$source_path/$relative" ]] || die "Unexpected staged file type: $relative"
+          # Preserve intentional read/execute bits, not special bits or group/other writes.
+          # GNU install applies the explicit mode even under a restrictive sudo umask.
+          mode="$(stat -c %a -- "$source_path/$relative")"
+          printf -v mode '%04o' "$((8#$mode & 0755))"
+          as_root install -T -m "$mode" -o root -g root -- "$source_path/$relative" "$target"
+        fi
       fi
     done < <(find "$source_path" -mindepth 1 -print0)
     installed+=("$prefix")
@@ -440,13 +467,22 @@ step_deps() {
   source /etc/os-release
   [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 && "$(uname -m)" == x86_64 ]] ||
     die "The package installer supports Ubuntu 26.04 x86-64"
+  local -a toolchain_deps=()
+  if [[ "$GO_MODE" == source && ( "$GO_BOOTSTRAP_ROOT" == none || "$GO_BOOTSTRAP_ROOT" == auto ) ]] &&
+     ! command -v go >/dev/null; then
+    toolchain_deps+=(golang-go)
+  fi
+  if [[ "$PYTHON_MODE" == source ]]; then
+    toolchain_deps+=(libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev liblzma-dev
+      libmpdec-dev libsqlite3-dev libssl-dev)
+  fi
   as_root apt-get update
   as_root apt-get install -y --no-install-recommends \
     build-essential clang lld libclang-dev cmake ninja-build git ca-certificates \
-    curl python3 perl pkgconf autoconf automake libtool libtool-bin patch \
+    curl jq python3 perl pkgconf autoconf automake libtool libtool-bin patch \
     binutils file rustc cargo zlib1g-dev libpcre2-dev libbrotli-dev libzstd-dev \
     libmaxminddb-dev libyajl-dev libxml2-dev liblmdb-dev libpsl-dev libidn2-dev libnghttp2-dev \
-    libgd-dev libxslt1-dev libldap2-dev libsasl2-dev libatomic-ops-dev
+    libgd-dev libxslt1-dev libldap2-dev libsasl2-dev libatomic-ops-dev "${toolchain_deps[@]}"
 }
 step_rust() {
   [[ "$ENABLE_ACME" == 1 ]] || return 0
@@ -892,14 +928,16 @@ step_manifest() {
     done < <(find "$WORKDIR" -type d -name .git -print0)
   } > "$CI_DIR/build-manifest.txt"
   dpkg-query -W -f='${Package}\t${Version}\n' > "$CI_DIR/installed-packages.txt"
-  find "$PREFIX" -type f \( -name nginx -o -name '*.so*' -o -name openssl \) -exec sha256sum {} + > "$CI_DIR/artifact-sha256.txt"
+  # Runtime scratch is not part of the installed artifact inventory.
+  find "$PREFIX" -path "$PREFIX/temp" -prune -o -type f \( -name nginx -o -name '*.so*' -o -name openssl \) -exec sha256sum {} + > "$CI_DIR/artifact-sha256.txt"
 }
 step_verify() {
   env PREFIX="$PREFIX" NGINX_BIN="$NGINX_BIN" OPENSSL_PREFIX="$OPENSSL_PREFIX" \
     OPENSSL_LIBDIR="$OPENSSL_PREFIX/lib" LUAJIT_PREFIX="$LUAJIT_PREFIX" \
     MODSECURITY_PREFIX="$MODSECURITY_PREFIX" APPSEC_PREFIX="$APPSEC_PREFIX" \
     ENABLE_FIPS="$ENABLE_FIPS" ENABLE_HTTP_LUA="$ENABLE_HTTP_LUA" \
-    ENABLE_MODSECURITY="$ENABLE_MODSECURITY" ENABLE_OPENAPPSEC="$ENABLE_OPENAPPSEC" CI_DIR="$CI_DIR" \
+    ENABLE_MODSECURITY="$ENABLE_MODSECURITY" ENABLE_OPENAPPSEC="$ENABLE_OPENAPPSEC" \
+    ENABLE_TLS_DYN_SIZE="$ENABLE_TLS_DYN_SIZE" CI_DIR="$CI_DIR" \
     bash "$SCRIPT_DIR/verify-nginx-build.sh"
   python3 "$SCRIPT_DIR/verify-nginx-configure-args.py" \
     --config "$REPO_ROOT/.deps/build-flags.conf" \
@@ -922,45 +960,61 @@ step_verify() {
 }
 usage() {
   cat <<'EOF'
-Usage: build-nginx.sh [--config FILE] [--interactive] COMMAND
+Usage: build-nginx.sh [--config FILE] [--interactive] [--jobs N] COMMAND
 Commands: deps clone rust luajit openssl curl modsecurity patches configure build install
           lua openappsec verify manifest all
 deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
 it never starts/reloads NGINX or configures external WAF agents.
 Use an unprivileged build account with sudo for installation. Configuration files
 contain literal KEY=value settings; examples/native-nginx.conf lists the defaults.
+--jobs N overrides JOBS and skips the interactive jobs prompt; default: nproc.
 EOF
 }
 main() {
-  local config="" interactive=0 command="" arg path
+  local config="" interactive=0 jobs_cli="" command="" arg path
   while (( $# )); do
     arg="$1"; shift
     case "$arg" in
       --config) (( $# )) || die "--config needs a filename"; config="$1"; shift ;;
       --interactive) interactive=1 ;;
+      --jobs|--jobs=*)
+        [[ -z "$jobs_cli" ]] || die "Specify --jobs only once"
+        if [[ "$arg" == --jobs ]]; then
+          (( $# )) || die "--jobs needs a positive integer"
+          jobs_cli="$1"; shift
+        else
+          jobs_cli="${arg#*=}"
+        fi
+        [[ "$jobs_cli" =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a positive integer" ;;
       --help|-h) usage; return ;;
       --*) die "Unknown option: $arg" ;;
       *) [[ -z "$command" ]] || die "Choose one command"; command="$arg" ;;
     esac
   done
+  command="${command:-all}"
+  if [[ "$command" != deps ]]; then
+    (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not as root or with sudo"
+  fi
   [[ -z "$config" ]] || load_native_config "$config" || die "Invalid configuration"
+  [[ -z "$jobs_cli" ]] || JOBS="$jobs_cli"
   setup_defaults
-  if (( interactive )); then interactive_settings; setup_defaults; fi
+  if (( interactive )); then interactive_settings "$jobs_cli"; setup_defaults; fi
   load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || die "Invalid shared build flags"
   apply_central_nginx_flags
   validate_settings
   trap 'build_error $? "$LINENO"' ERR
-  command="${command:-all}"
   if [[ "$command" == deps ]]; then run_step Betriebssystempakete step_deps; return; fi
-  (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not with sudo"
   [[ "$(uname -m)" == x86_64 ]] || die "This compiler profile targets x86-64"
   mkdir -p "$WORKDIR" "$CI_DIR"
   for path in "$PREFIX" "$OPENSSL_PREFIX" "$CURL_PREFIX" "$LUAJIT_PREFIX" "$MODSECURITY_PREFIX" "$APPSEC_PREFIX"; do
     assert_root_owned_path "$path"
   done
   ensure_deps_lock
+  setup_build_temp
+  # Scope a predictable file-creation mask to this build, not the login shell.
+  umask 022
   toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
-  log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX"
+  log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX | Jobs=$JOBS"
   log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
   case "$command" in
     clone|openresty-patches|modules-deps) run_step Quellen step_clone ;;

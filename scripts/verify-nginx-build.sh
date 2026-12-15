@@ -310,7 +310,7 @@ verify_fips() {
 
 verify_nginx_tls_config() {
     local openssl_bin="$OPENSSL_PREFIX/bin/openssl"
-    local lua_config="" appsec_config=""
+    local lua_config="" appsec_config="" dyn_tls_config=""
     [[ -x "$NGINX_BIN" && -x "$openssl_bin" ]] || {
         fail "NGINX or private OpenSSL missing for TLS configuration test"
         return
@@ -333,6 +333,9 @@ verify_nginx_tls_config() {
     if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then
         appsec_config="load_module \"$PREFIX/modules/libngx_module.so\";"
     fi
+    if [[ "${ENABLE_TLS_DYN_SIZE:-0}" == 1 ]]; then
+        dyn_tls_config="        ssl_dyn_rec_enable on;"
+    fi
     # -t checks syntax and certificates; it never starts listening sockets.
     cat > "$scratch/nginx.conf" <<NGINX
 $appsec_config
@@ -341,12 +344,18 @@ error_log stderr notice;
 events { worker_connections 16; }
 http {
     access_log off;
+    client_body_temp_path "$scratch/client_body";
+    proxy_temp_path "$scratch/proxy";
+    fastcgi_temp_path "$scratch/fastcgi";
+    uwsgi_temp_path "$scratch/uwsgi";
+    scgi_temp_path "$scratch/scgi";
 $lua_config
     server {
         listen 127.0.0.1:18443 ssl;
         ssl_certificate "$scratch/cert.pem";
         ssl_certificate_key "$scratch/key.pem";
         ssl_protocols TLSv1.2 TLSv1.3;
+$dyn_tls_config
         ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384;
         ssl_conf_command Ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384;
         ssl_ecdh_curve prime256v1:secp384r1;

@@ -64,3 +64,21 @@ native_ask_bool() {
     esac
   done
 }
+
+# Re-prompt on invalid input instead of aborting the entire interactive build.
+native_ask_positive_integer() {
+  local variable="$1" prompt="$2" answer
+  while true; do
+    printf '%s [%s]: ' "$prompt" "${!variable-}" >&2
+    IFS= read -r answer || return 1
+    answer="${answer#"${answer%%[![:blank:]]*}"}"
+    answer="${answer%"${answer##*[![:blank:]]}"}"
+    answer="${answer:-${!variable-}}"
+    if [[ "$answer" =~ ^[1-9][0-9]*$ ]]; then
+      printf -v "$variable" '%s' "$answer"
+      export "${variable?}"
+      return 0
+    fi
+    printf 'Bitte eine positive ganze Zahl eingeben.\n' >&2
+  done
+}

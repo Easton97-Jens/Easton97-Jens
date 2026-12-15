@@ -79,6 +79,19 @@ Oder die Entscheidungen vor der Ausführung interaktiv eingeben:
 bash scripts/build-nginx.sh --interactive all
 ```
 
+Für eine feste Parallelität kann der Dialog mit einer Vorgabe gestartet werden:
+
+~~~bash
+bash scripts/build-nginx.sh --interactive --jobs 4 all
+~~~
+
+`--jobs N` hat Vorrang vor `JOBS` aus Konfiguration bzw. Umgebung und
+überspringt nur die Job-Abfrage. Ohne Vorgabe entspricht die Voreinstellung
+`nproc`. Im Dialog übernimmt Enter den angezeigten Wert; bei ungültiger
+Eingabe wird erneut gefragt. Die Zahl steuert die parallelen Build-Aufträge,
+nicht die CPU-Zuweisung des Betriebssystems. Der Go-Quellbau behält seine
+separate Ressourcenstrategie.
+
 Die Schritte sind `deps`, `clone`, `rust`, `luajit`, `openssl`, `curl`, `modsecurity`,
 `patches`, `configure`, `build`, `install`, `lua`, `openappsec`, `verify` und
 `manifest`; `all` führt den Build einschließlich Installation und Prüfung aus.
@@ -88,7 +101,22 @@ ausgeführt werden. Dieselbe Konfigurationsdatei bei Einzelschritten jeweils ern
 keinen externen WAF-Agenten ein.
 Das Einrichten von Betriebssystempaketen und die Installation unter `/opt`
 benötigen Administratorrechte. Die eigentlichen Compilerläufe gehören in den
-unprivilegierten Arbeitsbereich. Vor einem Update eine bestehende Installation
+unprivilegierten Arbeitsbereich. Bei den optionalen Go- und Python-Quellprofilen
+installiert `deps` bei Bedarf das Bootstrap-Go und die CPython-Header.
+Ohne gesetztes `TMPDIR` nutzt der Build `WORKDIR/tmp` (0700), damit
+Compilerproben auch bei einem mit `noexec` eingebundenen `/tmp` laufen.
+`GOTMPDIR` folgt dem Ordner, falls es nicht separat gesetzt wurde.
+Die Installation setzt die benötigten Dateirechte ausdrücklich;
+eine strengere `sudo`-Umask muss nicht geändert werden.
+Das Manifest inventarisiert keine Worker-Temporärdaten, und der TLS-Test
+verwendet eigene temporäre Verzeichnisse statt der Produktionspfade.
+
+LDAP und NTLM sind getrennte Module. Das NGINX-LDAP-Modul ist standardmäßig
+ausgeschaltet, weil die Ubuntu-LDAP/SASL-Bibliotheken ein zweites OpenSSL
+in den NGINX-Prozess laden können. NTLM bleibt eingeschaltet.
+PCRE2 10.50 ist der gebündelte NGINX-Quellstand; der PCRE2-Stand einer
+separat gelinkten Bibliothek wird dadurch nicht automatisch geändert.
+ Vor einem Update eine bestehende Installation
 und ihre Konfiguration sichern und die neue Version zuerst separat abnehmen.
 
 ## Gewählte Funktionen
@@ -311,27 +339,19 @@ Es liefert Patches für den NGINX-Quellcode, kein nachladbares NGINX-Modul.
 Der Standard ist `ENABLE_TLS_DYN_SIZE=0`; die bisherigen vollständigen CI-Builds
 verwenden diese deaktivierte Einstellung.
 
-Im gepinnten Repository-Stand
-`afb50796c16a2a8cdebfdd86ebb8806b05db3a35` existiert die Datei
-[`nginx__dynamic_tls_records_1.29.2+.patch`](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/4665761d6c8c3f5ae9cc3650c08aa91aa95554e3/nginx__dynamic_tls_records_1.29.2%2B.patch).
-Der zuvor im Beispiel genannte Name `nginx__dynamic_tls_records_1.31.8.patch`
-existiert dort nicht. Die Auswahlprüfung akzeptiert jetzt das literale `+` im
-tatsächlichen Upstream-Dateinamen; Verzeichnispfade und Shellausdrücke bleiben
-abgewiesen. Es gibt keine automatische Auswahl nach dem vermeintlich neuesten
-Dateinamen.
-
-Die frühere Anwendbarkeit auf NGINX 1.31.9 gilt nicht für 1.31.11:
-Die unveränderte Upstream-Datei besteht `git apply --check --recount`
-weder auf Native noch nach den 34 ausgewählten OpenResty-Patches.
-Das optionale Profil bleibt standardmäßig deaktiviert und muss vor einer
-erneuten Auswahl separat angepasst und geprüft werden.
+Für den gepinnten NGINX 1.31.11 verwendet das Skript standardmäßig die Datei
+[nginx__dynamic_tls_records_1.31.11+.patch](https://github.com/nginx-modules/ngx_http_tls_dyn_size/blob/4665761d6c8c3f5ae9cc3650c08aa91aa95554e3/nginx__dynamic_tls_records_1.31.11%2B.patch).
+Die ältere Datei für 1.29.2+ passt nicht auf 1.31.11. Für einen abweichenden
+NGINX-Pin muss ein kompatibler Dateiname ausdrücklich als TLS_DYN_PATCH
+gewählt werden. Die Patchprüfung bleibt verbindlich; bei aktivierter Option
+prüft die temporäre NGINX-Konfiguration auch die Direktive ssl_dyn_rec_enable.
 
 Die Auswahl für einen gesondert abzunehmenden Build lautet:
 
-```ini
+~~~ini
 ENABLE_TLS_DYN_SIZE=1
-TLS_DYN_PATCH=nginx__dynamic_tls_records_1.29.2+.patch
-```
+TLS_DYN_PATCH=nginx__dynamic_tls_records_1.31.11+.patch
+~~~
 
 Die dynamischen TLS-Records werden nach einem erfolgreichen Build zusätzlich
 in einem passenden `http`- oder HTTP-`server`-Block mit
@@ -752,7 +772,7 @@ Die NGINX-Flags werden bei jeder nativen NGINX-Konfiguration mit den Optionen au
 
 ### TLS-Dyn mit einer Einstellung aktivieren
 
-Der geprüfte Quelldateiname `nginx__dynamic_tls_records_1.29.2+.patch` ist der Standard für `TLS_DYN_PATCH`. Deshalb genügt im 0/1-Katalog die Umstellung von `ENABLE_TLS_DYN_SIZE` auf `1`, ohne den Upstream-Dateinamen zusätzlich festzulegen. Das Patchprofil ist weiterhin optional und hat noch keinen vollständigen mit TLS-Dyn aktivierten Laufzeit-/FIPS-Test.
+Für NGINX 1.31.11 ist `nginx__dynamic_tls_records_1.31.11+.patch` der Standard für `TLS_DYN_PATCH`. Deshalb genügt im 0/1-Katalog die Umstellung von `ENABLE_TLS_DYN_SIZE` auf `1`, ohne den Upstream-Dateinamen zusätzlich festzulegen. Das Patchprofil ist weiterhin optional und hat noch keinen vollständigen mit TLS-Dyn aktivierten Laufzeit-/FIPS-Test.
 
 
 ### Native und OpenResty als getrennte Testprofile

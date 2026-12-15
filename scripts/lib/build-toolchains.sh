@@ -172,7 +172,8 @@ toolchain_prepare() {
           "$py_work/install/bin/python3" "$repo_root/.deps/build-flags.conf" || return 1
       else
         bash "$repo_root/scripts/build-python-official.sh" \
-          --commit "$PYTHON_SOURCE_COMMIT" --workdir "$py_work" || return 1
+          --commit "$PYTHON_SOURCE_COMMIT" --workdir "$py_work" \
+          --jobs "${JOBS:-$(nproc)}" || return 1
         toolchain_verify_cache "$py_work/build-evidence.json" python "$PYTHON_SOURCE_COMMIT" \
           "$py_work/install/bin/python3" "$repo_root/.deps/build-flags.conf" || return 1
       fi
