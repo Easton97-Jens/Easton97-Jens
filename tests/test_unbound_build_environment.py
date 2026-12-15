@@ -19,7 +19,15 @@ class UnboundBuildEnvironmentTests(unittest.TestCase):
         self.tls_prefix = self.work / "tls"
         self.tls_prefix.mkdir()
 
-    def run_shell(self, body):
+    def run_bash(self, *args):
+        environment = os.environ.copy()
+        environment.pop("BASH_ENV", None)
+        return subprocess.run(
+            ["bash", *args], cwd=self.work, env=environment,
+            text=True, capture_output=True, timeout=10, check=False,
+        )
+
+    def run_shell(self, body, *args):
         # A regression in the source guard must not reach network/build commands.
         script = r'''
 set -euo pipefail
@@ -34,12 +42,8 @@ WORKDIR="$2/work"
 INSTALL_PREFIX="$2/install"
 TLS_DEP_PREFIX="$2/tls"
 '''
-        environment = os.environ.copy()
-        environment.pop("BASH_ENV", None)
-        return subprocess.run(
-            ["bash", "-c", script + body, "unbound-environment-test", str(BUILDER), str(self.work)],
-            cwd=self.work, env=environment, text=True, capture_output=True,
-            timeout=10, check=False,
+        return self.run_bash(
+            "-c", script + body, "unbound-environment-test", str(BUILDER), str(self.work), *args,
         )
 
     def assert_success(self, result):
@@ -54,6 +58,53 @@ test -z "$(trap -p EXIT)"
         self.assert_success(result)
         self.assertFalse((self.work / "work").exists())
         self.assertFalse((self.work / "install").exists())
+
+    def test_help_and_malformed_arguments_preserve_existing_temporary_files(self):
+        workdir = self.work / "work"
+        marker = workdir / "tmp/marker"
+        marker.parent.mkdir(parents=True)
+        marker.write_text("existing temporary file\n")
+
+        for options, status in ((["--help"], 0), (["--invalid-option"], 1), (["--checkout-dir"], 1)):
+            with self.subTest(options=options):
+                result = self.run_bash(str(BUILDER), "--workdir", str(workdir), *options)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                self.assertTrue(marker.is_file(), "CLI removed the existing temporary file")
+                self.assertEqual(marker.read_text(), "existing temporary file\n")
+
+    def test_unsupported_tls_provider_is_rejected_before_build_setup(self):
+        result = self.run_shell(r'''
+require_cmd() { blocked require_cmd; }
+main --tls-provider unsupported --backup-dir "$2/backups"
+''')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Unsupported --tls-provider 'unsupported'", result.stderr)
+        self.assertFalse((self.work / "work").exists())
+
+    def test_build_exit_only_removes_temporary_files_it_created(self):
+        for name, preexisting, keep in (("new", False, False), ("existing", True, False), ("kept", False, True)):
+            with self.subTest(name=name):
+                workdir = self.work / name
+                marker = workdir / "tmp/marker"
+                if preexisting:
+                    marker.parent.mkdir(parents=True)
+                    marker.write_text("existing temporary file\n")
+                options = ("--keep-workdir",) if keep else ()
+                result = self.run_shell(r'''
+require_cmd() { :; }
+load_build_flags() { BUILD_CC_OPT=""; BUILD_LD_OPT=""; }
+toolchain_prepare() {
+  [[ -d "$1/tmp" ]] || die "Fixture temporary directory was not created"
+  die "Fixture build stopped"
+}
+main --workdir "$3" --backup-dir "$2/backups" "${@:4}"
+''', str(workdir), *options)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn("Fixture build stopped", output)
+                self.assertEqual(marker.parent.is_dir(), preexisting or keep)
+                if preexisting:
+                    self.assertEqual(marker.read_text(), "existing temporary file\n")
 
     def test_tls_path_failure_is_not_masked_by_export(self):
         result = self.run_shell(r'''

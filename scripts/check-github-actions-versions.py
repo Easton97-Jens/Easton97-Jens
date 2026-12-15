@@ -16,7 +16,6 @@ USES_RE = re.compile(r"^\s*(?:-\s*)?uses\s*:\s*['\"]?([^'\"\s#]+)", re.IGNORECAS
 ACTION_RE = re.compile(r"^(?P<owner>[^/]+)/(?P<repo>[^/@]+)(?:/(?P<path>[^@]+))?@(?P<ref>[^\s]+)$")
 SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 SEMVER_RE = re.compile(r"^v?(?P<major>\d+)(?:\.(?P<minor>\d+))?(?:\.(?P<patch>\d+))?$", re.IGNORECASE)
-PRERELEASE_RE = re.compile(r"(?:alpha|beta|rc|pre|preview|nightly|dev|-)", re.IGNORECASE)
 
 
 @dataclass
@@ -75,7 +74,7 @@ def is_newer(candidate: str, current: str) -> bool:
 
 
 def is_prerelease(ref: str) -> bool:
-    return bool(PRERELEASE_RE.search(ref))
+    return "-" in ref.partition("+")[0]
 
 
 def find_workflow_files(root: Path) -> list[Path]:
@@ -164,50 +163,44 @@ def github_json(url: str, token: str | None = None) -> object:
 
 
 def select_latest_semver(refs: list[str]) -> str | None:
-    semver_refs = [ref for ref in refs if parse_semver(ref) is not None]
-    stable = [ref for ref in semver_refs if not is_prerelease(ref)]
-    candidates = stable or semver_refs
-    if not candidates:
-        return None
-    return max(candidates, key=lambda ref: parse_semver(ref) or (0, 0, 0))
+    stable = [ref for ref in refs if parse_semver(ref) is not None and not is_prerelease(ref)]
+    return max(stable, key=lambda ref: parse_semver(ref) or (0, 0, 0), default=None)
 
 
-def latest_from_releases(owner: str, repo: str, token: str | None) -> str | None:
+def latest_from_releases(owner: str, repo: str, token: str | None) -> tuple[str | None, set[str]]:
     payload = github_json(f"https://api.github.com/repos/{owner}/{repo}/releases?per_page=100", token)
     if not isinstance(payload, list):
-        return None
-    stable: list[str] = []
-    prerelease: list[str] = []
+        return None, set()
+    published: list[str] = []
+    excluded_tags: set[str] = set()
     for item in payload:
         if not isinstance(item, dict):
             continue
         tag = str(item.get("tag_name") or "")
-        if parse_semver(tag) is None:
-            continue
-        if item.get("prerelease") or is_prerelease(tag):
-            prerelease.append(tag)
+        if item.get("draft") or item.get("prerelease"):
+            excluded_tags.add(tag)
         else:
-            stable.append(tag)
-    return select_latest_semver(stable or prerelease)
+            published.append(tag)
+    return select_latest_semver(published), excluded_tags
 
 
-def latest_from_tags(owner: str, repo: str, token: str | None) -> str | None:
+def latest_from_tags(owner: str, repo: str, token: str | None, excluded_tags: set[str]) -> str | None:
     payload = github_json(f"https://api.github.com/repos/{owner}/{repo}/tags?per_page=100", token)
     if not isinstance(payload, list):
         return None
-    tags = [str(item.get("name") or "") for item in payload if isinstance(item, dict)]
-    return select_latest_semver(tags)
+    tags = (str(item.get("name") or "") for item in payload if isinstance(item, dict))
+    return select_latest_semver([tag for tag in tags if tag not in excluded_tags])
 
 
 def latest_ref(owner: str, repo: str, token: str | None) -> tuple[str, str]:
     try:
-        release = latest_from_releases(owner, repo, token)
+        release, excluded_tags = latest_from_releases(owner, repo, token)
         if release:
             return release, "latest stable release"
-        tag = latest_from_tags(owner, repo, token)
+        tag = latest_from_tags(owner, repo, token, excluded_tags)
         if tag:
             return tag, "latest semver tag"
-        return "", "no semver release or tag found"
+        return "", "no stable semver release or tag found"
     except urllib.error.HTTPError as exc:
         if exc.code in {403, 429}:
             return "", f"GitHub API rate limit or access error: HTTP {exc.code}"
@@ -225,7 +218,7 @@ def check_action(action: ActionUse, root: Path, token: str | None) -> CheckResul
     latest, note = latest_ref(action.owner, action.repo, token)
     short_action = f"{action.owner}/{action.repo}" + (f"/{action.path}" if action.path else "")
     if not latest:
-        status = "Unknown" if "rate limit" in note.lower() or "no semver" in note.lower() else "Error"
+        status = "Unknown" if "rate limit" in note.lower() or "no stable semver" in note.lower() else "Error"
         return CheckResult(status, workflow, action.line, short_action, action.ref, "-", note)
     status = "Outdated" if is_newer(latest, action.ref) else "OK"
     return CheckResult(status, workflow, action.line, short_action, action.ref, latest, note)
@@ -310,9 +303,10 @@ def run(root: Path, report: Path, allow_outdated: bool, write: bool) -> int:
     print("GitHub Actions version check summary")
     for key, value in summary.items():
         print(f"{key}: {value}")
-    if allow_outdated:
-        return 0
-    fail = any(result.status == "Outdated" or result.status == "Error" for result in results)
+    fail = any(
+        result.status == "Error" or (result.status == "Outdated" and not allow_outdated)
+        for result in results
+    )
     return 1 if fail else 0
 
 
