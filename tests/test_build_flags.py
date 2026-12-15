@@ -83,6 +83,33 @@ class BuildFlagsTests(unittest.TestCase):
         data = CONFIG.read_text().replace("  1 -O2 ", "  1 -O2 -g ", 1)
         self.assertNotEqual(self.run_reader(data).returncode, 0)
 
+    def test_reject_bare_numeric_flag_rows(self):
+        data = CONFIG.read_text()
+        for value in ("0", "1", "2", "3", "17"):
+            with self.subTest(value=value):
+                result = self.run_reader(data.replace("  1 -O2 ", f"  {value} ", 1))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("expected 0/1 plus one literal option", result.stderr)
+
+    def test_reject_non_boolean_flag_status(self):
+        data = CONFIG.read_text()
+        for value in ("2", "3"):
+            with self.subTest(value=value):
+                result = self.run_reader(data.replace("  1 ENABLE_FIPS ", f"  {value} ENABLE_FIPS ", 1))
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_reject_unknown_nginx_feature_switches(self):
+        data = CONFIG.read_text()
+        for bad_row in ("  1 ENABLE_FIPSS ", "  0 ENABLE_FIPSS ", "  ENABLE_FIPSS "):
+            with self.subTest(row=bad_row):
+                result = self.run_reader(data.replace("  1 ENABLE_FIPS ", bad_row, 1))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unknown NGINX feature switch ENABLE_FIPSS", result.stderr)
+        inline = data.replace("NGINX_FEATURE_SWITCHES=\n", "NGINX_FEATURE_SWITCHES=ENABLE_FIPSS\n", 1)
+        result = self.run_reader(inline)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unknown NGINX feature switch ENABLE_FIPSS", result.stderr)
+
     def test_legacy_inline_format(self):
         lines = CONFIG.read_text().splitlines()
         index = lines.index("BUILD_CC_OPT=")

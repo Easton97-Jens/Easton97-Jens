@@ -790,32 +790,19 @@ main() {
   while [[ $# -gt 0 ]]; do
     option="$1"
     case "$option" in
-      --deps-lock)
-        DEPS_LOCK="$2"
-        shift 2
-        ;;
-      --deps-lock-sha256)
-        DEPS_LOCK_SHA256="$2"
-        shift 2
-        ;;
-      --workdir)
-        WORKDIR="$2"
-        shift 2
-        ;;
-      --checkout-dir)
-        CHECKOUT_DIR="$2"
-        shift 2
-        ;;
-      --backup-dir)
-        BACKUP_ROOT="$2"
-        shift 2
-        ;;
-      --install-prefix)
-        INSTALL_PREFIX="$2"
-        shift 2
-        ;;
-      --tls-provider)
-        TLS_PROVIDER="$2"
+      --deps-lock|--deps-lock-sha256|--workdir|--checkout-dir|\
+      --backup-dir|--install-prefix|--tls-provider)
+        (($# >= 2)) || die "Missing value for $option"
+        case "$option" in
+          --deps-lock) DEPS_LOCK="$2" ;;
+          --deps-lock-sha256) DEPS_LOCK_SHA256="$2" ;;
+          --workdir) WORKDIR="$2" ;;
+          --checkout-dir) CHECKOUT_DIR="$2" ;;
+          --backup-dir) BACKUP_ROOT="$2" ;;
+          --install-prefix) INSTALL_PREFIX="$2" ;;
+          --tls-provider) TLS_PROVIDER="$2" ;;
+          *) die "Unsupported value option: $option" ;;
+        esac
         shift 2
         ;;
       --keep-workdir)

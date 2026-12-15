@@ -2,6 +2,20 @@
 # Literal-only central build configuration. Never source/eval the .conf data.
 build_flags_error() { printf 'Build flags error: %s\n' "$*" >&2; return 1; }
 
+NGINX_FEATURE_SWITCH_NAMES=(
+  ENABLE_FIPS ENABLE_CET ENABLE_LTO ENABLE_OPENAPPSEC
+  ENABLE_OPENRESTY_PATCHES ENABLE_TLS_DYN_SIZE
+)
+
+build_flags_validate_option() {
+  local group="$1" token="$2" location="$3" known
+  [[ "$group" == NGINX_FEATURE_SWITCHES ]] || return 0
+  for known in "${NGINX_FEATURE_SWITCH_NAMES[@]}"; do
+    [[ "$token" == "$known" ]] && return 0
+  done
+  build_flags_error "$location: unknown NGINX feature switch $token"
+}
+
 load_build_flags() {
   local file="$1" line key value token before state current="" number=0 pair
   local -A seen_group=() seen_scalar=() seen_flag=()
@@ -58,6 +72,7 @@ load_build_flags() {
             for token in "${words[@]}"; do
               [[ "$token" =~ ^[-A-Za-z0-9_+./=,:@]+$ ]] ||
                 { build_flags_error "$file:$number: unsafe $key option"; return 1; }
+              build_flags_validate_option "$key" "$token" "$file:$number" || return 1
               pair="$key:$token"
               [[ ! -v "seen_flag[$pair]" ]] ||
                 { build_flags_error "$file:$number: duplicate option $token"; return 1; }
@@ -73,6 +88,7 @@ load_build_flags() {
       [[ -n "$current" ]] ||
         { build_flags_error "$file:$number: option without group"; return 1; }
       state="${BASH_REMATCH[1]}"; token="${BASH_REMATCH[2]}"
+      build_flags_validate_option "$current" "$token" "$file:$number" || return 1
       pair="$current:$token"
       [[ ! -v "seen_flag[$pair]" ]] ||
         { build_flags_error "$file:$number: duplicate option $token"; return 1; }
@@ -85,6 +101,9 @@ load_build_flags() {
       [[ -n "$current" ]] ||
         { build_flags_error "$file:$number: option without group"; return 1; }
       token="${BASH_REMATCH[1]}"
+      [[ ! "$token" =~ ^[0-9]+$ ]] ||
+        { build_flags_error "$file:$number: expected 0/1 plus one literal option"; return 1; }
+      build_flags_validate_option "$current" "$token" "$file:$number" || return 1
       pair="$current:$token"
       [[ ! -v "seen_flag[$pair]" ]] ||
         { build_flags_error "$file:$number: duplicate option $token"; return 1; }
