@@ -457,7 +457,7 @@ step_patches
 class CentralFlagDefaultsTests(unittest.TestCase):
     def test_optional_tls_dyn_has_pinned_default_filename(self):
         script = (ROOT / "scripts/build-nginx.sh").read_text()
-        self.assertIn('TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.29.2+.patch}"', script)
+        self.assertIn('TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.31.11+.patch}"', script)
 
 
 

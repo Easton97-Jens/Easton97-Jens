@@ -27,10 +27,21 @@ class NativeNginxBuildFlowTests(unittest.TestCase):
                 with self.subTest(args=args):
                     result = bash(
                         'source "$1"; shift; export JOBS=2;'
+                        'unset OPENSSL_CONF OPENSSL_MODULES LD_LIBRARY_PATH;'
                         'step_deps() { printf "jobs=%s\\n" "$JOBS"; }; main "$@"',
                         "--config", conf, *args, "deps",
                     )
                     self.assertIn("jobs=8", result.stdout)
+
+    def test_external_crypto_environment_still_rejected(self):
+        result = bash(
+            'source "$1"; shift; export LD_LIBRARY_PATH=/foreign;'
+            'step_deps() { printf "unexpected start"; }; main "$@"',
+            "--jobs", "8", "deps", check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unset OPENSSL_CONF, OPENSSL_MODULES and LD_LIBRARY_PATH", result.stderr)
+        self.assertNotIn("unexpected start", result.stdout)
 
     def test_bad_jobs_rejected_before_startup(self):
         for args in (
