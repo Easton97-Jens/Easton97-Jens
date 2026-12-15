@@ -32,7 +32,10 @@ while (($#)); do
       case "$1" in
         --config) config_file="$2" ;;
         --output-dir) output_dir="$2" ;;
-        --role) role_override="$2" ;;
+        --role)
+          [[ -n "$2" ]] || fail '--role requires sender or gateway'
+          role_override="$2"
+          ;;
         *) fail "Unsupported value option: $1" ;;
       esac
       shift 2

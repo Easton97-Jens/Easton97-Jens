@@ -72,6 +72,19 @@ test -z "$(trap -p EXIT)"
                 self.assertTrue(marker.is_file(), "CLI removed the existing temporary file")
                 self.assertEqual(marker.read_text(), "existing temporary file\n")
 
+    def test_value_options_report_missing_values_without_build_setup(self):
+        value_options = (
+            "--deps-lock", "--deps-lock-sha256", "--workdir", "--checkout-dir",
+            "--backup-dir", "--install-prefix", "--tls-provider",
+        )
+        for option in value_options:
+            with self.subTest(option=option):
+                result = self.run_bash(str(BUILDER), option)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"Missing value for {option}", result.stderr)
+                self.assertNotIn("unbound variable", result.stderr)
+                self.assertFalse((self.work / "work").exists())
+
     def test_unsupported_tls_provider_is_rejected_before_build_setup(self):
         result = self.run_shell(r'''
 require_cmd() { blocked require_cmd; }

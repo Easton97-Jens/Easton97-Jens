@@ -49,6 +49,16 @@ class OtelConfigTests(unittest.TestCase):
         self.assertFalse(output.exists(), "Invalid inputs must not leave a partial setup")
         return result
 
+    def test_explicit_empty_role_override_is_rejected(self):
+        for values in (self.sender(), self.gateway()):
+            for arguments in (("--role", ""),
+                              ("--role", values["OTEL_ROLE"], "--role", "")):
+                with self.subTest(role=values["OTEL_ROLE"], arguments=arguments):
+                    result, output = self.run_renderer(values, extra_args=arguments)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("--role requires sender or gateway", result.stderr)
+                    self.assertFalse(output.exists())
+
     @staticmethod
     def read_environment(output):
         return dict((key, json.loads(value)) for line in (output / "collector.env").read_text().splitlines()

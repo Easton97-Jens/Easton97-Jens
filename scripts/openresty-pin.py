@@ -46,4 +46,12 @@ def update(candidate=None):
 
 
 if __name__ == "__main__":
-    print(update(*sys.argv[1:]))
+    if len(sys.argv) > 2:
+        print("Usage: scripts/openresty-pin.py [SHA40]", file=sys.stderr)
+        raise SystemExit(2)
+    try:
+        previous = update(sys.argv[1] if len(sys.argv) == 2 else None)
+    except ValueError as error:
+        print(f"OpenResty pin: {error}", file=sys.stderr)
+        raise SystemExit(2) from None
+    print(previous)
