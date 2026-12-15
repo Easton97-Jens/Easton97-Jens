@@ -62,6 +62,7 @@ REQUIRE_SYSTEM_REGISTRATION=0
 TIMESTAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
 BACKUP_DIR=""
 BUILD_LOG=""
+BUILD_TMP_DIR=""
 
 DEP_COUNT=0
 DEP_ORDER=()
@@ -321,9 +322,9 @@ cleanup() {
     warn "Build failed with exit code $rc"
   fi
 
-  if [[ -d "$WORKDIR/tmp" && "$KEEP_WORKDIR" -eq 0 ]]; then
-    log "Cleaning temporary directory: $WORKDIR/tmp"
-    rm -rf "$WORKDIR/tmp" || true
+  if [[ -d "$BUILD_TMP_DIR" && "$KEEP_WORKDIR" -eq 0 ]]; then
+    log "Cleaning temporary directory: $BUILD_TMP_DIR"
+    rm -rf -- "$BUILD_TMP_DIR" || true
   elif [[ "$KEEP_WORKDIR" -eq 1 ]]; then
     log "Keeping temporary directory because --keep-workdir was set"
   fi
@@ -397,14 +398,6 @@ parse_deps_lock() {
 }
 
 select_tls_provider() {
-  case "$TLS_PROVIDER" in
-    openssl|aws-lc|boringssl)
-      ;;
-    *)
-      die "Unsupported --tls-provider '$TLS_PROVIDER' (allowed: openssl|aws-lc|boringssl)"
-      ;;
-  esac
-
   [[ -n "${DEP_COMMIT[$TLS_PROVIDER]:-}" ]] || die "Requested TLS provider '$TLS_PROVIDER' not found in deps.lock"
 
   log "Selected TLS provider (explicit): $TLS_PROVIDER"
@@ -793,7 +786,6 @@ summarize() {
 }
 
 main() {
-  trap cleanup EXIT
   local option
   while [[ $# -gt 0 ]]; do
     option="$1"
@@ -848,9 +840,16 @@ main() {
     esac
   done
 
-  if [[ "$TLS_PROVIDER" == "mbedtls" ]]; then
-    die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
-  fi
+  case "$TLS_PROVIDER" in
+    openssl|aws-lc|boringssl)
+      ;;
+    mbedtls)
+      die "Upstream Unbound does not support mbedTLS; refusing to fall back to OpenSSL"
+      ;;
+    *)
+      die "Unsupported --tls-provider '$TLS_PROVIDER' (allowed: openssl|aws-lc|boringssl)"
+      ;;
+  esac
 
   require_cmd git
   require_cmd sha256sum
@@ -886,7 +885,13 @@ main() {
   BACKUP_DIR="$BACKUP_ROOT/$TIMESTAMP"
   BUILD_LOG="$WORKDIR/build/custom-unbound-${TLS_PROVIDER}.log"
 
-  mkdir -p "$WORKDIR/tmp" "$WORKDIR/build" "$CHECKOUT_DIR" "$INSTALL_PREFIX" "$BACKUP_DIR"
+  mkdir -p "$WORKDIR/build" "$CHECKOUT_DIR" "$INSTALL_PREFIX" "$BACKUP_DIR"
+  if mkdir -- "$WORKDIR/tmp" 2>/dev/null; then
+    BUILD_TMP_DIR="$WORKDIR/tmp"
+  elif [[ ! -d "$WORKDIR/tmp" ]]; then
+    die "Cannot create temporary directory: $WORKDIR/tmp"
+  fi
+  trap cleanup EXIT
   exec > >(tee -a "$BUILD_LOG") 2>&1
 
   toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"

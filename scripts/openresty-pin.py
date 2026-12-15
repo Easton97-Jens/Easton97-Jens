@@ -23,20 +23,25 @@ def update(candidate=None):
         return f"git\topenresty\t{URL}\tcommit\t{sha}\t# from:commit:{sha}"
     source = SOURCE.read_text()
     declaration = f"openresty {URL} commit:{old}"
-    metadata = META.read_text()
+    metadata = json.loads(META.read_text(encoding="utf-8"))
     if (not re.fullmatch("[0-9a-f]{40}", old) or row != lockrow(old)
             or [s for s in source.splitlines() if s.split()[:1] == ["openresty"]] != [declaration]
-            or json.loads(metadata)["openresty_commit"] != old):
+            or metadata["openresty_commit"] != old):
         raise ValueError("OpenResty pin sources disagree")
-    if candidate is None:
+    if candidate is None or candidate == old:
         return old
     if not re.fullmatch("[0-9a-f]{40}", candidate):
         raise ValueError("Invalid commit")
     new_lock = lock.replace(row.encode(), lockrow(candidate).encode())
-    SOURCE.write_text(source.replace(declaration, f"openresty {URL} commit:{candidate}"))
-    META.write_text(metadata.replace(f'"openresty_commit": "{old}"', f'"openresty_commit": "{candidate}"'))
+    new_source = source.replace(declaration, f"openresty {URL} commit:{candidate}")
+    metadata["openresty_commit"] = candidate
+    new_metadata = json.dumps(metadata, indent=2) + "\n"
+    new_digest = hashlib.sha256(new_lock).hexdigest() + "\n"
+
+    SOURCE.write_text(new_source)
+    META.write_text(new_metadata, encoding="utf-8")
     LOCK.write_bytes(new_lock)
-    HASH.write_text(hashlib.sha256(new_lock).hexdigest() + "\n")
+    HASH.write_text(new_digest)
     return old
 
 
