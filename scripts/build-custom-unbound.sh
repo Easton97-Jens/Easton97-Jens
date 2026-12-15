@@ -801,6 +801,7 @@ main() {
           --backup-dir) BACKUP_ROOT="$2" ;;
           --install-prefix) INSTALL_PREFIX="$2" ;;
           --tls-provider) TLS_PROVIDER="$2" ;;
+          *) die "Unsupported value option: $option" ;;
         esac
         shift 2
         ;;

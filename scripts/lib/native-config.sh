@@ -84,5 +84,6 @@ native_ask_integer() {
 }
 
 native_ask_positive_integer() {
-  native_ask_integer "$1" "$2" '^[1-9][0-9]*$' 'Bitte eine positive ganze Zahl eingeben.'
+  local variable="$1" prompt="$2"
+  native_ask_integer "$variable" "$prompt" '^[1-9][0-9]*$' 'Bitte eine positive ganze Zahl eingeben.'
 }
