@@ -86,11 +86,19 @@ bash scripts/build-nginx.sh --interactive --jobs 4 all
 ~~~
 
 `--jobs N` hat Vorrang vor `JOBS` aus Konfiguration bzw. Umgebung und
-überspringt nur die Job-Abfrage. Ohne Vorgabe entspricht die Voreinstellung
-`nproc`. Im Dialog übernimmt Enter den angezeigten Wert; bei ungültiger
-Eingabe wird erneut gefragt. Die Zahl steuert die parallelen Build-Aufträge,
-nicht die CPU-Zuweisung des Betriebssystems. Der Go-Quellbau behält seine
-separate Ressourcenstrategie.
+überspringt die Job-Abfrage. Ohne Vorgabe verwendet der Build `nproc` nach
+Anwendung des CPU-Limits. Im Dialog übernimmt Enter den angezeigten Wert. Bei
+ungültigen Eingaben fragt der Dialog erneut.
+
+Mit `--cpus N`, `CPU_LIMIT=N` in der Konfigurationsdatei oder der CPU-Abfrage
+im Dialog beschränkst du den Build und seine Kindprozesse auf N der bereits
+verfügbaren logischen CPUs. `--cpus N` hat Vorrang vor der Datei und überspringt
+die CPU-Abfrage. `0` behält die vorhandene CPU-Zuweisung bei. Das Limit gilt
+für diesen Aufruf. Eine ausdrücklich gewählte Jobzahl bleibt davon unabhängig.
+
+~~~bash
+bash scripts/build-nginx.sh --interactive --cpus 3 --jobs 3 all
+~~~
 
 Die Schritte sind `deps`, `clone`, `rust`, `luajit`, `openssl`, `curl`, `modsecurity`,
 `patches`, `configure`, `build`, `install`, `lua`, `openappsec`, `verify` und

@@ -46,7 +46,8 @@ setup_defaults() {
   PATCHES_CONF_FILE="${PATCHES_CONF_FILE:-$DEPS_DIR/nginx-patches.conf}"
   PATCHES_CONF_SHA256_FILE="${PATCHES_CONF_SHA256_FILE:-$DEPS_DIR/nginx-patches.conf.sha256}"
   PATCH_ORDER_FILE="${PATCH_ORDER_FILE:-$REPO_ROOT/deps/nginx-patch-order.tsv}"
-  CC="${CC:-clang}"; CXX="${CXX:-clang++}"; JOBS="${JOBS:-$(nproc)}"
+  CC="${CC:-clang}"; CXX="${CXX:-clang++}"; JOBS="${JOBS:-}"
+  CPU_LIMIT="${CPU_LIMIT:-0}"
   NGINX_USER="${NGINX_USER:-www-data}"; NGINX_GROUP="${NGINX_GROUP:-www-data}"
   RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-system}"
   local key
@@ -58,7 +59,7 @@ setup_defaults() {
   done
   TLS_DYN_PATCH="${TLS_DYN_PATCH:-nginx__dynamic_tls_records_1.31.11+.patch}"
   NGINX_BIN="$PREFIX/sbin/nginx"
-  export WORKDIR PREFIX CI_DIR CC CXX JOBS OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX
+  export WORKDIR PREFIX CI_DIR CC CXX JOBS CPU_LIMIT OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX
   export MODSECURITY_PREFIX APPSEC_PREFIX NGINX_BIN ENABLE_FIPS
 }
 
@@ -166,7 +167,7 @@ validate_settings() {
 
 interactive_settings() {
   [[ -t 0 ]] || die "--interactive requires a terminal"
-  local jobs_from_cli="$1" old_prefix="$PREFIX" old_workdir="$WORKDIR"
+  local cpus_from_cli="$1" old_prefix="$PREFIX" old_workdir="$WORKDIR"
   native_ask PREFIX "NGINX-Installationsordner"
   [[ "$OPENSSL_PREFIX" != "$old_prefix/openssl" ]] || OPENSSL_PREFIX="$PREFIX/openssl"
   [[ "$LUAJIT_PREFIX" != "$old_prefix/luajit" ]] || LUAJIT_PREFIX="$PREFIX/luajit"
@@ -179,12 +180,32 @@ interactive_settings() {
   native_ask WORKDIR "Beschreibbarer Build-Ordner"
   [[ "$CI_DIR" != "$old_workdir/ci" ]] || CI_DIR="$WORKDIR/ci"
   native_ask CC "C-Compiler"; native_ask CXX "C++-Compiler"
-  if [[ -z "$jobs_from_cli" ]]; then
-    native_ask_positive_integer JOBS "Parallele Build-Prozesse" ||
-      die "Cannot read the number of parallel build jobs"
+  if [[ -z "$cpus_from_cli" ]]; then
+    native_ask_integer CPU_LIMIT "Maximale logische CPUs (0 = alle verfügbaren)" \
+      '^(0|[1-9][0-9]*)$' 'Bitte 0 oder eine positive ganze Zahl eingeben.' ||
+      die "Cannot read the CPU limit"
   fi
-  printf 'FIPS aktiviert Provider-Prüfungen; ein eigener OpenSSL-4.1-Build ist damit nicht zertifiziert.\n' >&2
-  printf '%s\n' 'Build-Flags und Module werden in .deps/build-flags.conf ausgewählt.' >&2
+}
+
+apply_cpu_limit() {
+  [[ "$CPU_LIMIT" =~ ^(0|[1-9][0-9]*)$ ]] || die "CPU_LIMIT must be 0 or a positive integer"
+  [[ "$CPU_LIMIT" != 0 ]] || return 0
+  command -v python3 >/dev/null || die "CPU_LIMIT requires Python 3"
+  python3 -I -S - "$BASHPID" "$CPU_LIMIT" <<'PY' || die "Could not apply CPU_LIMIT=$CPU_LIMIT"
+import os
+import sys
+
+try:
+    pid, limit = map(int, sys.argv[1:])
+    available = sorted(os.sched_getaffinity(pid))
+    if limit > len(available):
+        raise SystemExit(f"CPU_LIMIT={limit} exceeds the {len(available)} available logical CPUs")
+    os.sched_setaffinity(pid, available[:limit])
+    if len(os.sched_getaffinity(pid)) != limit:
+        raise SystemExit("Available CPUs changed while applying the build CPU limit")
+except (AttributeError, OSError, ValueError) as error:
+    raise SystemExit(f"Cannot set build CPU affinity: {error}") from None
+PY
 }
 
 setup_build_temp() {
@@ -960,18 +981,19 @@ step_verify() {
 }
 usage() {
   cat <<'EOF'
-Usage: build-nginx.sh [--config FILE] [--interactive] [--jobs N] COMMAND
+Usage: build-nginx.sh [--config FILE] [--interactive] [--cpus N] [--jobs N] COMMAND
 Commands: deps clone rust luajit openssl curl modsecurity patches configure build install
           lua openappsec verify manifest all
 deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
 it never starts/reloads NGINX or configures external WAF agents.
 Use an unprivileged build account with sudo for installation. Configuration files
 contain literal KEY=value settings; examples/native-nginx.conf lists the defaults.
---jobs N overrides JOBS and skips the interactive jobs prompt; default: nproc.
+--cpus N overrides CPU_LIMIT and skips the CPU prompt. 0 keeps the available CPUs.
+--jobs N overrides JOBS and skips the jobs prompt. Default: nproc after the CPU limit.
 EOF
 }
-main() {
-  local config="" interactive=0 jobs_cli="" command="" arg path
+main() (
+  local config="" interactive=0 jobs_cli="" cpus_cli="" command="" arg path
   while (( $# )); do
     arg="$1"; shift
     case "$arg" in
@@ -986,6 +1008,15 @@ main() {
           jobs_cli="${arg#*=}"
         fi
         [[ "$jobs_cli" =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a positive integer" ;;
+      --cpus|--cpus=*)
+        [[ -z "$cpus_cli" ]] || die "Specify --cpus only once"
+        if [[ "$arg" == --cpus ]]; then
+          (( $# )) || die "--cpus needs 0 or a positive integer"
+          cpus_cli="$1"; shift
+        else
+          cpus_cli="${arg#*=}"
+        fi
+        [[ "$cpus_cli" =~ ^(0|[1-9][0-9]*)$ ]] || die "--cpus needs 0 or a positive integer" ;;
       --help|-h) usage; return ;;
       --*) die "Unknown option: $arg" ;;
       *) [[ -z "$command" ]] || die "Choose one command"; command="$arg" ;;
@@ -1003,8 +1034,19 @@ main() {
   fi
   [[ -z "$config" ]] || load_native_config "$config" || die "Invalid configuration"
   [[ -z "$jobs_cli" ]] || JOBS="$jobs_cli"
+  [[ -z "$cpus_cli" ]] || CPU_LIMIT="$cpus_cli"
   setup_defaults
-  if (( interactive )); then interactive_settings "$jobs_cli"; setup_defaults; fi
+  if (( interactive )); then interactive_settings "$cpus_cli"; setup_defaults; fi
+  apply_cpu_limit
+  JOBS="${JOBS:-$(nproc)}"
+  if (( interactive )); then
+    if [[ -z "$jobs_cli" ]]; then
+      native_ask_positive_integer JOBS "Parallele Build-Prozesse" ||
+        die "Cannot read the number of parallel build jobs"
+    fi
+    printf 'FIPS aktiviert Provider-Prüfungen; ein eigener OpenSSL-4.1-Build ist damit nicht zertifiziert.\n' >&2
+    printf '%s\n' 'Build-Flags und Module werden in .deps/build-flags.conf ausgewählt.' >&2
+  fi
   load_build_flags "$REPO_ROOT/.deps/build-flags.conf" || die "Invalid shared build flags"
   apply_central_nginx_flags
   validate_settings
@@ -1020,7 +1062,7 @@ main() {
   # Scope a predictable file-creation mask to this build, not the login shell.
   umask 022
   toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
-  log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX | Jobs=$JOBS"
+  log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX | Jobs=$JOBS | CPU-Limit=$CPU_LIMIT"
   log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
   case "$command" in
     clone|openresty-patches|modules-deps) run_step Quellen step_clone ;;
@@ -1063,5 +1105,5 @@ main() {
       ;;
   esac
   log "Completed: $command"
-}
+)
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

@@ -5,7 +5,7 @@ native_config_key_allowed() {
   case "$1" in
     WORKDIR|PREFIX|CI_DIR|OPENSSL_PREFIX|LUAJIT_PREFIX|MODSECURITY_PREFIX|APPSEC_PREFIX|\
     DEPS_DIR|DEPS_LOCK_FILE|DEPS_LOCK_SHA256_FILE|PATCHES_CONF_FILE|PATCHES_CONF_SHA256_FILE|PATCH_ORDER_FILE|\
-    CC|CXX|JOBS|NGINX_USER|NGINX_GROUP|ENABLE_FIPS|ENABLE_HTTP3|ENABLE_BROTLI|ENABLE_ZSTD|\
+    CC|CXX|JOBS|CPU_LIMIT|NGINX_USER|NGINX_GROUP|ENABLE_FIPS|ENABLE_HTTP3|ENABLE_BROTLI|ENABLE_ZSTD|\
     ENABLE_GEOIP2|ENABLE_ACME|ENABLE_HTTP_LUA|ENABLE_MODSECURITY|ENABLE_OPENAPPSEC|\
     ENABLE_VTS|ENABLE_STS|ENABLE_CET|ENABLE_LTO|ENABLE_OPENRESTY_PATCHES|\
     ENABLE_TLS_DYN_SIZE|TLS_DYN_PATCH|RUST_TOOLCHAIN|\
@@ -66,19 +66,23 @@ native_ask_bool() {
 }
 
 # Re-prompt on invalid input instead of aborting the entire interactive build.
-native_ask_positive_integer() {
-  local variable="$1" prompt="$2" answer
+native_ask_integer() {
+  local variable="$1" prompt="$2" pattern="$3" message="$4" answer
   while true; do
     printf '%s [%s]: ' "$prompt" "${!variable-}" >&2
     IFS= read -r answer || return 1
     answer="${answer#"${answer%%[![:blank:]]*}"}"
     answer="${answer%"${answer##*[![:blank:]]}"}"
     answer="${answer:-${!variable-}}"
-    if [[ "$answer" =~ ^[1-9][0-9]*$ ]]; then
+    if [[ "$answer" =~ $pattern ]]; then
       printf -v "$variable" '%s' "$answer"
       export "${variable?}"
       return 0
     fi
-    printf 'Bitte eine positive ganze Zahl eingeben.\n' >&2
+    printf '%s\n' "$message" >&2
   done
+}
+
+native_ask_positive_integer() {
+  native_ask_integer "$1" "$2" '^[1-9][0-9]*$' 'Bitte eine positive ganze Zahl eingeben.'
 }

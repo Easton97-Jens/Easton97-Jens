@@ -43,6 +43,77 @@ class NativeNginxBuildFlowTests(unittest.TestCase):
         self.assertIn("Unset OPENSSL_CONF, OPENSSL_MODULES and LD_LIBRARY_PATH", result.stderr)
         self.assertNotIn("unexpected start", result.stdout)
 
+    @unittest.skipUnless(hasattr(os, "sched_getaffinity"), "requires Linux CPU affinity")
+    def test_cpu_limit_applies_to_build_children_only_and_preserves_jobs(self):
+        probe = 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0)))))'
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "native.conf"
+            config.write_text("CPU_LIMIT=0\nJOBS=4\n")
+            result = bash(
+                '''
+                source "$1"
+                probe="$2"
+                shift 2
+                unset OPENSSL_CONF OPENSSL_MODULES LD_LIBRARY_PATH
+                printf 'before=%s\n' "$(python3 -c "$probe")"
+                step_deps() {
+                  printf 'child=%s\njobs=%s\n' "$(python3 -c "$probe")" "$JOBS"
+                }
+                main "$@"
+                printf 'after=%s\n' "$(python3 -c "$probe")"
+                ''',
+                probe, "--config", config, "--cpus=1", "--jobs", "3", "deps",
+            )
+        values = dict(
+            line.split("=", 1) for line in result.stdout.splitlines()
+            if line.startswith(("before=", "child=", "jobs=", "after="))
+        )
+        self.assertEqual(values["after"], values["before"])
+        self.assertEqual(values["child"], values["before"].split(",")[0])
+        self.assertEqual(values["jobs"], "3")
+
+    @unittest.skipUnless(hasattr(os, "sched_getaffinity"), "requires Linux CPU affinity")
+    def test_config_cpu_limit_sets_default_jobs(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = Path(work) / "native.conf"
+            config.write_text("CPU_LIMIT=1\n")
+            result = bash(
+                '''
+                source "$1"
+                shift
+                unset JOBS OMP_NUM_THREADS OMP_THREAD_LIMIT
+                unset OPENSSL_CONF OPENSSL_MODULES LD_LIBRARY_PATH
+                step_deps() {
+                  python3 -c 'import os; print(f"cpus={len(os.sched_getaffinity(0))}")'
+                  printf 'jobs=%s\n' "$JOBS"
+                }
+                main "$@"
+                ''',
+                "--config", config, "deps",
+            )
+        self.assertIn("cpus=1\njobs=1\n", result.stdout)
+
+    @unittest.skipUnless(hasattr(os, "sched_getaffinity"), "requires Linux CPU affinity")
+    def test_cpu_limit_over_available_cpus_is_rejected(self):
+        count = len(os.sched_getaffinity(0))
+        result = bash(
+            'source "$1"; shift; step_deps() { printf "unexpected start"; }; main "$@"',
+            "--cpus", str(count + 1), "deps", check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"exceeds the {count} available logical CPUs", result.stderr)
+        self.assertNotIn("unexpected start", result.stdout)
+
+    def test_bad_cpu_limits_rejected_before_startup(self):
+        for args in (
+            ("--cpus",), ("--cpus=-1", "deps"), ("--cpus", "1.5", "deps"),
+            ("--cpus=0", "--cpus=1", "deps"),
+        ):
+            with self.subTest(args=args):
+                result = bash('source "$1"; shift; main "$@"', *args, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--cpus", result.stderr)
+
     def test_bad_jobs_rejected_before_startup(self):
         for args in (
             ("--jobs",), ("--jobs=0", "deps"), ("--jobs=-1", "deps"),
