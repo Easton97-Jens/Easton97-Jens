@@ -66,11 +66,11 @@ setup_defaults() {
 # All native-build feature decisions are derived from .deps/build-flags.conf.
 apply_central_nginx_flags() {
   local feature mapping module
-  for feature in FIPS CET LTO OPENAPPSEC OPENRESTY_PATCHES TLS_DYN_SIZE; do
-    if build_flags_selected NGINX_FEATURE_SWITCHES "ENABLE_$feature"; then
-      printf -v "ENABLE_$feature" '%s' 1
+  for feature in "${NGINX_FEATURE_SWITCH_NAMES[@]}"; do
+    if build_flags_selected NGINX_FEATURE_SWITCHES "$feature"; then
+      printf -v "$feature" '%s' 1
     else
-      printf -v "ENABLE_$feature" '%s' 0
+      printf -v "$feature" '%s' 0
     fi
   done
   if build_flags_selected NGINX_BASE_OPTIONS --with-http_v3_module; then
@@ -992,6 +992,12 @@ main() {
     esac
   done
   command="${command:-all}"
+  case "$command" in
+    deps|clone|openresty-patches|modules-deps|patches|rust|manifest|write-repo-versions|\
+    luajit|openssl|curl|modsecurity|configure|build|build-nginx|install|install-nginx|\
+    lua|install-lua-resty|openappsec|verify|all) ;;
+    *) usage; die "Unknown command: $command" ;;
+  esac
   if [[ "$command" != deps ]]; then
     (( EUID != 0 )) || die "Run upstream builds as an ordinary user, not as root or with sudo"
   fi

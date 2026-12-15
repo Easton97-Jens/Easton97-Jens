@@ -53,6 +53,25 @@ class NativeNginxBuildFlowTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("--jobs", result.stderr)
 
+    def test_unknown_command_rejected_before_startup(self):
+        with tempfile.TemporaryDirectory() as root:
+            work = Path(root) / "work"
+            for args in ((), ("--config", Path(root) / "missing.conf"), ("--interactive",)):
+                with self.subTest(args=args):
+                    result = bash(
+                        '''
+                        source "$1"
+                        export WORKDIR="$2" CI_DIR="$2/ci"
+                        shift 2
+                        toolchain_prepare() { exit 97; }
+                        main "$@"
+                        ''',
+                        work, *args, "misspelled-command", check=False,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("Unknown command: misspelled-command", result.stderr)
+                    self.assertFalse(work.exists())
+
     def test_numeric_prompt_retries_and_trims_spaces(self):
         code = (
             'source "$1"; JOBS=4; native_ask_positive_integer JOBS Jobs;'
