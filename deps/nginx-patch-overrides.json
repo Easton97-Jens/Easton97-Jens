@@ -1,6 +1,6 @@
 {
   "nginx_commit": "e9b917e3736f8088f5e950cd118a9767760cb3b4",
-  "openresty_commit": "290d8745a6d05dc55ec571e9c4552fa0aeb18021",
+  "openresty_commit": "8520d7d141f92179b9baf9ee306e9f99c13a37c5",
   "patches": {
     "nginx-1.31.11-init_cycle_pool_release.patch": {
       "upstream_sha256": "f7ef5fd8af990499c6d6b10943e2a7c82345badc1413497d2521e4c8b7c7ca83",
