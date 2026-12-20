@@ -1,0 +1,130 @@
+name: Check Python 3.15 patch
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-python-patch:
+    if: github.ref == 'refs/heads/t'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      main_sha: ${{ steps.source.outputs.commit }}
+      current_version: ${{ steps.resolve.outputs.current_version }}
+      version: ${{ steps.resolve.outputs.version }}
+      update_available: ${{ steps.resolve.outputs.update_available }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+          submodules: false
+          persist-credentials: false
+
+      - id: source
+        run: printf 'commit=%s\n' "$(git rev-parse --verify HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Resolve latest stable Python 3.15 patch
+        id: resolve
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          report="$(python3 scripts/update-python-version.py --check --json)"
+          printf '%s\n' "$report"
+          REPORT="$report" python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import re
+
+          data = json.loads(os.environ["REPORT"])
+          current = data.get("current_version")
+          latest = data.get("latest_version")
+          available = data.get("update_available")
+          status = data.get("status")
+          pattern = re.compile(r"^3\.15\.(?:0|[1-9][0-9]*)$")
+          if not isinstance(current, str) or not pattern.fullmatch(current):
+              raise SystemExit("resolver returned an invalid current_version")
+          if not isinstance(latest, str) or not pattern.fullmatch(latest):
+              raise SystemExit("resolver returned an invalid latest_version")
+          if not isinstance(available, bool):
+              raise SystemExit("resolver returned a non-boolean update_available")
+          if status not in {"current", "update_available"}:
+              raise SystemExit("resolver returned an invalid status")
+          if available != (latest != current):
+              raise SystemExit("resolver returned inconsistent update availability")
+          if status != ("update_available" if available else "current"):
+              raise SystemExit("resolver returned an inconsistent status")
+          print(f"current_version={current}")
+          print(f"version={latest}")
+          print(f"update_available={str(available).lower()}")
+          PY
+
+      - name: Summarize Python patch check
+        env:
+          CURRENT: ${{ steps.resolve.outputs.current_version }}
+          CANDIDATE: ${{ steps.resolve.outputs.version }}
+        run: |
+          printf 'Python on main: %s; latest stable patch: %s\n' "$CURRENT" "$CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
+
+  validate-python-patch:
+    if: ${{ github.ref == 'refs/heads/t' && needs.resolve-python-patch.outputs.update_available == 'true' }}
+    needs: resolve-python-patch
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out the checked main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.resolve-python-patch.outputs.main_sha }}
+          submodules: false
+          persist-credentials: false
+
+      - name: Set up candidate Python
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ needs.resolve-python-patch.outputs.version }}
+          check-latest: false
+
+      - name: Verify Python candidate interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+          EXPECTED_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --expected-version "$EXPECTED_VERSION" --expected-python "$EXPECTED_PYTHON"
+
+      - name: Re-resolve and validate candidate metadata
+        run: python3 scripts/update-python-version.py --check --expected-version "$CANDIDATE_VERSION" --json
+
+      - name: Run focused Python version contracts
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/python-pycache
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q ci scripts tests
+          python3 -m unittest discover -s tests -p 'test_*python*.py' -v
+          git diff --check

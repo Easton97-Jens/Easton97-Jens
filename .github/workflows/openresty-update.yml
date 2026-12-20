@@ -1,0 +1,76 @@
+name: OpenResty update
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: openresty-pin-update
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/t'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      main_sha: ${{ steps.source.outputs.commit }}
+      candidate: ${{ steps.check.outputs.candidate }}
+      tag: ${{ steps.check.outputs.tag }}
+      relation: ${{ steps.check.outputs.relation }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - id: source
+        run: printf 'commit=%s\n' "$(git rev-parse --verify HEAD)" >> "$GITHUB_OUTPUT"
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/openresty-discover.sh
+      - if: failure()
+        run: echo 'Abruf oder Prüfung der Upstream-Metadaten fehlgeschlagen. Keine Freigabe für einen Update-PR.' >> "$GITHUB_STEP_SUMMARY"
+
+  compatibility:
+    needs: discover
+    if: needs.discover.outputs.candidate != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.discover.outputs.main_sha }}
+          persist-credentials: false
+      - env:
+          CANDIDATE: ${{ needs.discover.outputs.candidate }}
+        run: python3 scripts/openresty-pin.py "$CANDIDATE"
+      - run: bash scripts/openresty-check.sh
+      - if: failure()
+        env:
+          CANDIDATE: ${{ needs.discover.outputs.candidate }}
+        run: echo "Kompatibilität für $CANDIDATE nicht nachgewiesen. Siehe Patch- und Buildprotokoll. Kein Update-PR." >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [discover, compatibility]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.discover.outputs.main_sha }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ needs.discover.outputs.candidate }}
+          TAG: ${{ needs.discover.outputs.tag }}
+          RELATION: ${{ needs.discover.outputs.relation }}
+          VALIDATED_MAIN_SHA: ${{ needs.discover.outputs.main_sha }}
+        shell: bash
+        run: |
+          test "$(git rev-parse --verify HEAD)" = "$VALIDATED_MAIN_SHA"
+          env GITHUB_SHA="$VALIDATED_MAIN_SHA" bash scripts/openresty-publish.sh
