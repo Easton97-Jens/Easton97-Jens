@@ -458,7 +458,7 @@ checkout_dep_commit() {
 
   log "Checking out $dep at pinned commit $commit"
   git -C "$src" checkout --force "$commit"
-  git -C "$src" submodule update --init --recursive || true
+  git -C "$src" submodule update --init --recursive
 
   local actual
   actual="$(git -C "$src" rev-parse HEAD)"
@@ -896,7 +896,6 @@ main() {
   backup_file_or_dir "$REPO_ROOT/.deps/build-flags.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf"
   backup_file_or_dir "$REPO_ROOT/.deps/nginx-patches.conf.sha256"
-  backup_file_or_dir "$CHECKOUT_DIR"
 
   verify_sha256_lockfile "$DEPS_LOCK" "$DEPS_LOCK_SHA256"
   parse_deps_lock "$DEPS_LOCK"

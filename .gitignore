@@ -5,3 +5,5 @@ actions-version-report.md
 .build/
 __pycache__/
 *.pyc
+# Local safety copies; earlier lock files are in the Git history
+.deps/backups/
