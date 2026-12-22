@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up canonical Python
         id: setup-python
@@ -57,7 +57,7 @@ jobs:
       # Go nur für AWS-LC (FIPS) – das ist robuster als "apt install golang-go"
       - name: Setup Go (needed for AWS-LC FIPS)
         if: ${{ matrix.ssl_impl == 'aws-lc' }}
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 'stable'
           # AWS-LC build prerequisite; the repository root has no go.mod.
@@ -91,7 +91,7 @@ jobs:
           unbound-anchor -h | head -n 2 || true
 
       - name: Cache DNSSEC trust anchor (root.key)
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ci-cache/root.key
           key: dnssec-rootkey-${{ runner.os }}-v1
@@ -113,7 +113,7 @@ jobs:
 
       - name: Upload configure diagnostics if Unbound fails
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unbound-diagnostics-${{ matrix.ssl_impl }}
           path: |
