@@ -115,6 +115,19 @@ class DepsCheckTests(unittest.TestCase):
         self.assertIn("`broken`: ⚠️ Prüfung fehlgeschlagen", report)
         self.assertIn("`demo`: keine bekannten Vulnerabilities", report)
 
+    def test_cached_repository_with_lost_upstream_is_reported(self):
+        for ref in ("", "tag:v1.0"):
+            with self.subTest(ref=ref):
+                if ref:
+                    self.git("tag", "v1.0")
+                self.assertEqual(self.run_check(ref=ref)[0].returncode, 0)
+                hidden = self.upstream.rename(self.root / "hidden")
+                result, report = self.run_check(ref=ref)
+                hidden.rename(self.upstream)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("`demo`: ⚠️ Prüfung fehlgeschlagen", report)
+                self.assertNotIn("keine bekannten Vulnerabilities", report)
+
     def test_missing_commit_pin_does_not_fall_back_to_another_commit(self):
         result, report = self.run_check(ref="commit:" + "1" * 40)
         self.assertEqual(result.returncode, 1)
