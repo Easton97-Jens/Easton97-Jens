@@ -6,12 +6,12 @@
 Python 3.15.3. The interpreter contract verifies the exact version, executable
 identity and `python -m pip` availability after `actions/setup-python`.
 
-The scheduled/manual `.github/workflows/update-python-version.yml` workflow
-checks published stable Python **3.15.x** releases from the official Python.org
-API. It validates each newer patch before proposing a draft pull request from
-`automation/update-python-315`; it excludes prereleases and other minor versions,
-rejects downgrades, and does not merge automatically. The updater runs only from
-the default branch, so this policy takes effect after the containing PR is merged.
+The `.github/workflows/update-python-version.yml` workflow checks published stable
+Python **3.15.x** releases from the official Python.org API. Scheduled runs use the
+workflow on the default branch `t`: they check and validate `main`, but open no pull
+request. To get the draft pull request from `automation/update-python-315`, start the
+workflow manually and select the branch `main`. The updater excludes prereleases and
+other minor versions, rejects downgrades, and does not merge automatically.
 
 The optional CPython source build in `.deps/build-flags.conf` is separately pinned
 to the official `v3.15.3` commit. Future maintenance-interpreter patch updates only

@@ -96,7 +96,7 @@ gh_latest_release_tag() {
   r="$(curl "${args[@]}" "$api" 2>/dev/null || true)"
   [[ -n "$r" ]] || { echo ""; return 0; }
 
-  if echo "$r" | grep -q '"message":[[:space:]]*"Not Found"'; then
+  if grep -q '"message":[[:space:]]*"Not Found"' <<< "$r"; then
     echo ""
     return 0
   fi

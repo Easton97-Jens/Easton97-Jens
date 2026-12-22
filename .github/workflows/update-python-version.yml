@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   resolve-python-patch:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
     runs-on: ubuntu-26.04
@@ -20,10 +20,10 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       update_available: ${{ steps.resolve.outputs.update_available }}
     steps:
-      - name: Check out trusted default branch
+      - name: Check out trusted main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: refs/heads/main
           submodules: false
           persist-credentials: false
 
@@ -76,7 +76,7 @@ jobs:
           PY
 
   validate-python-patch:
-    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.resolve-python-patch.outputs.update_available == 'true' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.resolve-python-patch.outputs.update_available == 'true' }}
     needs: resolve-python-patch
     permissions:
       contents: read
@@ -86,10 +86,10 @@ jobs:
       CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
-      - name: Check out trusted default branch
+      - name: Check out trusted main branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: refs/heads/main
           submodules: false
           persist-credentials: false
 
@@ -119,7 +119,7 @@ jobs:
           git diff --check
 
   create-python-update-pr:
-    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.resolve-python-patch.outputs.update_available == 'true' && needs.validate-python-patch.result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs.resolve-python-patch.outputs.update_available == 'true' && needs.validate-python-patch.result == 'success' }}
     needs:
       - resolve-python-patch
       - validate-python-patch
@@ -131,16 +131,16 @@ jobs:
     env:
       CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.version }}
       CURRENT_VERSION: ${{ needs.resolve-python-patch.outputs.current_version }}
-      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      BASE_BRANCH: main
       UPDATE_BRANCH: automation/update-python-315
       PR_TITLE: "chore(ci): propose Python 3.15 patch update"
       WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
-      - name: Check out trusted default branch without submodules
+      - name: Check out trusted main branch without submodules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: refs/heads/main
           submodules: false
           fetch-depth: 0
           persist-credentials: false
@@ -196,13 +196,13 @@ jobs:
           existing_pr="$(
             gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
               -f state=open \
-              -f base="$DEFAULT_BRANCH" \
+              -f base="$BASE_BRANCH" \
               -f head="${GITHUB_REPOSITORY_OWNER}:$UPDATE_BRANCH" \
               -f per_page=100 | \
               python3 scripts/select-python-update-pr.py \
                 --repository "$GITHUB_REPOSITORY" \
                 --owner "$GITHUB_REPOSITORY_OWNER" \
-                --base "$DEFAULT_BRANCH" \
+                --base "$BASE_BRANCH" \
                 --branch "$UPDATE_BRANCH"
           )"
 
@@ -253,9 +253,9 @@ jobs:
               exit 1
             fi
             git fetch --no-tags origin "$UPDATE_BRANCH"
-            merge_base="$(git merge-base "origin/$DEFAULT_BRANCH" "origin/$UPDATE_BRANCH")"
+            merge_base="$(git merge-base "origin/$BASE_BRANCH" "origin/$UPDATE_BRANCH")"
             if [ -z "$merge_base" ]; then
-              echo "Update branch has no trusted default-branch merge base." >&2
+              echo "Update branch has no trusted merge base with main." >&2
               exit 1
             fi
             branch_paths="$(git diff --name-only "$merge_base" "origin/$UPDATE_BRANCH")"
@@ -303,7 +303,7 @@ jobs:
           git push origin "$UPDATE_BRANCH"
           gh pr create \
             --draft \
-            --base "$DEFAULT_BRANCH" \
+            --base "$BASE_BRANCH" \
             --head "$UPDATE_BRANCH" \
             --title "$PR_TITLE" \
             --body-file "$pr_body"

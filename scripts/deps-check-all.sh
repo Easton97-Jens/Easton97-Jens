@@ -57,6 +57,54 @@ osv_count=0
 osv_ids=""
 osv_raw=""
 osv_note=""
+osv_failures=0
+repo_failures=0
+
+# Liefert je Vulnerability "ID|LABEL|SCORE|SUMMARY". OSV gibt in severity[].score
+# einen CVSS-Vektor an, keinen Zahlenwert. Der Basis-Score wird daher für CVSS 3.x
+# berechnet; sonst gilt die Einstufung aus database_specific.severity.
+osv_severity_rows() {
+  jq -r '
+    def roundup: (. * 100000 | round) as $i
+      | if $i % 10000 == 0 then $i / 100000 else (($i / 10000 | floor) + 1) / 10 end;
+    def cvss3_score:
+      (split("/") | map(split(":") | {key: .[0], value: .[1]}) | from_entries) as $m
+      | {N: 0.85, A: 0.62, L: 0.55, P: 0.2}[$m.AV // ""] as $av
+      | {L: 0.77, H: 0.44}[$m.AC // ""] as $ac
+      | (if $m.S == "C" then {N: 0.85, L: 0.68, H: 0.5} else {N: 0.85, L: 0.62, H: 0.27} end)[$m.PR // ""] as $pr
+      | {N: 0.85, R: 0.62}[$m.UI // ""] as $ui
+      | {H: 0.56, L: 0.22, N: 0} as $w
+      | [$av, $ac, $pr, $ui, $w[$m.C // ""], $w[$m.I // ""], $w[$m.A // ""]] as $all
+      | if ($all | any(. == null)) or ($m.S != "U" and $m.S != "C") then null
+        else
+          (1 - (1 - $all[4]) * (1 - $all[5]) * (1 - $all[6])) as $iss
+          | (if $m.S == "C" then 7.52 * ($iss - 0.029) - 3.25 * pow($iss - 0.02; 15) else 6.42 * $iss end) as $impact
+          | (8.22 * $av * $ac * $pr * $ui) as $exploit
+          | if $impact <= 0 then 0
+            elif $m.S == "C" then ([1.08 * ($impact + $exploit), 10] | min | roundup)
+            else ([$impact + $exploit, 10] | min | roundup)
+            end
+        end;
+    def score_of:
+      if type == "number" then .
+      elif type != "string" then null
+      elif startswith("CVSS:3.") then cvss3_score
+      else (tonumber? // null)
+      end;
+    def label_of($s):
+      if $s >= 9 then "CRITICAL" elif $s >= 7 then "HIGH"
+      elif $s >= 4 then "MEDIUM" elif $s > 0 then "LOW" else "NONE" end;
+    def db_label:
+      ([.database_specific.severity?, (.affected[]? | .database_specific.severity?)]
+       | map(select(type == "string") | ascii_upcase | if . == "MODERATE" then "MEDIUM" else . end)
+       | map(select(IN("CRITICAL", "HIGH", "MEDIUM", "LOW"))) | first) // "UNKNOWN";
+    .vulns[]
+    | ([.severity[]?, (.affected[]? | .severity[]?) | .score | score_of | select(. != null)] | max) as $s
+    | "\(.id)|" + (if $s == null then db_label else label_of($s) end) + "|"
+      + (if $s == null then "unbekannt" else ($s | tostring) end) + "|"
+      + ((.summary // "Kein Summary") | gsub("[\r\n]+"; " "))
+  '
+}
 
 osv_query_commit() {
   local commit="$1"
@@ -66,30 +114,60 @@ osv_query_commit() {
   osv_raw=""
   osv_note=""
 
-  local payload
-  payload=$(jq -n --arg commit "$commit" '{commit: $commit}')
+  local payload response http_status page_token="" vulns="[]" page=0
+  while :; do
+    payload=$(jq -n --arg commit "$commit" --arg token "$page_token" \
+      '{commit: $commit} + (if $token == "" then {} else {page_token: $token} end)')
 
-  local response
-  response=$(
-    curl -s --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" \
-      -X POST -H "Content-Type: application/json" \
-      -d "$payload" https://api.osv.dev/v1/query || true
-  )
+    if ! http_status=$(
+      curl -sS --retry 2 --connect-timeout "$CURL_CONNECT_TIMEOUT" --max-time "$CURL_MAX_TIME" \
+        -X POST -H "Content-Type: application/json" -w '%{http_code}' -o "$OSV_RESPONSE" \
+        -d "$payload" https://api.osv.dev/v1/query
+    ); then
+      osv_query_failed "keine Verbindung"
+      return 0
+    fi
+    response=$(<"$OSV_RESPONSE")
 
-  if [[ -z "$response" ]]; then
-    osv_note="OSV-Abfrage fehlgeschlagen oder leere Antwort"
-    return 0
-  fi
+    if [[ "$http_status" != "200" ]]; then
+      osv_query_failed "HTTP $http_status"
+      return 0
+    fi
+    # Nur ein Objekt ohne Fehlercode zählt als Antwort; {} bedeutet "keine Treffer".
+    if ! jq -se 'length == 1 and (.[0] | type == "object" and (has("code") | not)
+          and ((.vulns // []) | type == "array"))' <<< "$response" >/dev/null 2>&1; then
+      osv_query_failed "unerwartete Antwort"
+      return 0
+    fi
 
-  osv_count=$(echo "$response" | jq '.vulns | length // 0')
+    if ! vulns=$(jq -c --slurpfile seen <(printf '%s' "$vulns") '$seen[0] + (.vulns // [])' <<< "$response"); then
+      osv_query_failed "Antwort nicht auswertbar"
+      return 0
+    fi
+    page_token=$(jq -r '.next_page_token // ""' <<< "$response")
+    [[ -n "$page_token" ]] || break
+    page=$((page + 1))
+    if (( page >= 20 )); then
+      osv_query_failed "zu viele Ergebnisseiten"
+      return 0
+    fi
+  done
+
+  osv_count=$(jq 'length' <<< "$vulns")
 
   if (( osv_count == 0 )); then
     osv_note="keine bekannten Vulnerabilities für diesen Commit (OSV.dev)"
     return 0
   fi
 
-  osv_raw="$response"
-  osv_ids=$(echo "$response" | jq -r '.vulns[].id' | paste -sd "," -)
+  osv_raw=$(jq -c '{vulns: .}' <<< "$vulns")
+  osv_ids=$(jq -r 'map(.id) | join(",")' <<< "$vulns")
+}
+
+osv_query_failed() {
+  osv_failures=$((osv_failures + 1))
+  osv_note="⚠️ OSV-Abfrage fehlgeschlagen ($1) – Sicherheitsstatus unbekannt"
+  echo "WARN [osv] $osv_note" >&2
 }
 
 # ------------------------------------------------------------------------------
@@ -183,6 +261,8 @@ parse_build_script_clones() {
 # ------------------------------------------------------------------------------
 REPORT_BODY=$(mktemp)
 SEC_SUMMARY=$(mktemp)
+OSV_RESPONSE=$(mktemp)
+trap 'rm -f "$REPORT_BODY" "$SEC_SUMMARY" "$OSV_RESPONSE"' EXIT
 
 echo "_Noch keine Security-relevanten Repositories ausgewertet._" > "$SEC_SUMMARY"
 
@@ -257,12 +337,14 @@ run_git_logged() {
   local stderr_file
   stderr_file=$(mktemp)
 
-  if "$@" 2>"$stderr_file"; then
+  # Status direkt sichern: nach einem if-Block ohne else wäre $? immer 0.
+  local status=0
+  "$@" 2>"$stderr_file" || status=$?
+  if (( status == 0 )); then
     rm -f "$stderr_file"
     return 0
   fi
 
-  local status=$?
   local stderr_output=""
   if [[ -s "$stderr_file" ]]; then
     stderr_output=$(<"$stderr_file")
@@ -293,29 +375,29 @@ checkout_to_ref() {
     commit)
       strategy="commit:$value"
       echo "Checkout-Strategie: $strategy" >&2
-      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-commit"         git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value"
-      run_git_logged "$repo_name" "$repo_url" "checkout/commit"         git -C "$repo_dir" checkout -q "$value"
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-commit" git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || return 1
+      run_git_logged "$repo_name" "$repo_url" "checkout/commit" git -C "$repo_dir" checkout -q "$value" || return 1
       ;;
     tag)
       strategy="tag:$value via refs/tags"
       echo "Checkout-Strategie: $strategy" >&2
-      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-tags"         git -C "$repo_dir" fetch --force --tags origin
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-tags" git -C "$repo_dir" fetch --force --tags origin || return 1
       if ! git -C "$repo_dir" rev-parse -q --verify "refs/tags/$value" >/dev/null 2>&1; then
         echo "ERROR [checkout/tag-missing] repo=$repo_name url=$repo_url tag=$value" >&2
         return 1
       fi
-      if ! run_git_logged "$repo_name" "$repo_url" "checkout/tag-tags-path"         git -C "$repo_dir" checkout -q "tags/$value"; then
+      if ! run_git_logged "$repo_name" "$repo_url" "checkout/tag-tags-path" git -C "$repo_dir" checkout -q "tags/$value"; then
         echo "Checkout-Fallback: tag literal '$value'" >&2
-        run_git_logged "$repo_name" "$repo_url" "checkout/tag-literal"           git -C "$repo_dir" checkout -q "$value"
+        run_git_logged "$repo_name" "$repo_url" "checkout/tag-literal" git -C "$repo_dir" checkout -q "$value" || return 1
       fi
       ;;
     branch)
       strategy="branch:$value from origin/$value"
       echo "Checkout-Strategie: $strategy" >&2
-      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-branch"         git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value"
-      if ! run_git_logged "$repo_name" "$repo_url" "checkout/branch-origin"         git -C "$repo_dir" checkout -q -B "$value" "origin/$value"; then
+      run_git_logged "$repo_name" "$repo_url" "checkout/fetch-branch" git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$value" || return 1
+      if ! run_git_logged "$repo_name" "$repo_url" "checkout/branch-origin" git -C "$repo_dir" checkout -q -B "$value" "origin/$value"; then
         echo "Checkout-Fallback: lokale Branch-Referenz '$value'" >&2
-        run_git_logged "$repo_name" "$repo_url" "checkout/branch-local"           git -C "$repo_dir" checkout -q "$value"
+        run_git_logged "$repo_name" "$repo_url" "checkout/branch-local" git -C "$repo_dir" checkout -q "$value" || return 1
       fi
       ;;
     none)
@@ -323,8 +405,8 @@ checkout_to_ref() {
       default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
       echo "Checkout-Strategie: default-branch" >&2
       if [[ -n "${default_branch:-}" ]]; then
-        run_git_logged "$repo_name" "$repo_url" "checkout/fetch-default-branch"           git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch"
-        run_git_logged "$repo_name" "$repo_url" "checkout/default-branch"           git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch"
+        run_git_logged "$repo_name" "$repo_url" "checkout/fetch-default-branch" git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch" || return 1
+        run_git_logged "$repo_name" "$repo_url" "checkout/default-branch" git -C "$repo_dir" checkout -q -B "$default_branch" "origin/$default_branch" || return 1
       else
         echo "WARN [checkout/default-branch] repo=$repo_name url=$repo_url HEAD branch nicht bestimmbar" >&2
       fi
@@ -337,7 +419,8 @@ checkout_to_ref() {
 
   if [[ "$SKIP_SUBMODULES" != "1" && -f "$repo_dir/.gitmodules" ]]; then
     echo "Submodule-Strategie: update --init --recursive" >&2
-    run_git_logged "$repo_name" "$repo_url" "submodules/update"       git -C "$repo_dir" submodule update --init --recursive
+    run_git_logged "$repo_name" "$repo_url" "submodules/update" git -C "$repo_dir" submodule update --init --recursive ||
+      echo "WARN [submodules] repo=$repo_name: Submodule unvollständig; geprüft wird nur das Haupt-Repository" >&2
   fi
 }
 
@@ -369,6 +452,36 @@ if [[ "$INPUT_MODE" == "conf" ]]; then
   fi
 fi
 
+# Neuester Versions-Tag im Schema des Referenz-Tags (z. B. "curl-8_24_0" -> "curl-*").
+# Fremde Tags wie "rsaref" oder "tiny-curl-8_4_0" zählen nicht. Vorabversionen zählen
+# nur, wenn der Referenz-Tag selbst eine Vorabversion ist.
+latest_release_tag() {
+  local repo_dir="$1" reference="$2"
+  local version='[0-9]+([._][0-9]+)*[a-z]?'
+  local pre='[._-]?(alpha|beta|rc|pre|dev)[._-]?[0-9]*'
+  local prefix="" allow_pre="" core pattern
+
+  # Vorab-Suffix zuerst entfernen, sonst gälte "v1.2rc" als Präfix von "v1.2rc3".
+  core=$(sed -E "s/${pre}\$//" <<< "$reference")
+  [[ "$core" == "$reference" ]] || allow_pre="(${pre})?"
+  if [[ "$core" =~ ^(.*[^0-9._])?${version}$ ]]; then
+    prefix="${BASH_REMATCH[1]}"
+    prefix=$(sed 's/[][\.*^$+?(){}|/]/\\&/g' <<< "$prefix")
+  else
+    prefix='(v|version-|release-)?'
+    allow_pre=""
+  fi
+  pattern="^${prefix}${version}${allow_pre}\$"
+
+  git -C "$repo_dir" \
+    -c versionsort.suffix=-alpha -c versionsort.suffix=alpha \
+    -c versionsort.suffix=-beta -c versionsort.suffix=beta \
+    -c versionsort.suffix=-pre -c versionsort.suffix=pre \
+    -c versionsort.suffix=-dev -c versionsort.suffix=dev \
+    -c versionsort.suffix=-rc -c versionsort.suffix=rc \
+    tag --sort=-v:refname | PATTERN="$pattern" awk '$0 ~ ENVIRON["PATTERN"] && !found { print; found = 1 }'
+}
+
 process_repo() {
   local name="$1"
   local url="$2"
@@ -380,12 +493,12 @@ process_repo() {
   local repo_dir="$DEPS_DIR/$name"
 
   if [[ ! -d "$repo_dir/.git" ]]; then
-    run_git_logged "$name" "$url" "clone"       git clone --recurse-submodules "$url" "$repo_dir"
+    run_git_logged "$name" "$url" "clone" git clone "$url" "$repo_dir" || return 1
   else
-    run_git_logged "$name" "$url" "remote-set-url"       git -C "$repo_dir" remote set-url origin "$url"
+    run_git_logged "$name" "$url" "remote-set-url" git -C "$repo_dir" remote set-url origin "$url" || return 1
   fi
 
-  checkout_to_ref "$repo_dir" "$name" "$url" "$ref_kind" "$ref_value"
+  checkout_to_ref "$repo_dir" "$name" "$url" "$ref_kind" "$ref_value" || return 1
 
   local local_head local_desc default_branch
   local update_branch update_tag update_release remote_head
@@ -393,7 +506,7 @@ process_repo() {
   local remote_ref latest_tag tag_commit
   local build_clone_opts default_clone_opts clone_diff
 
-  local_head=$(git -C "$repo_dir" rev-parse HEAD)
+  local_head=$(git -C "$repo_dir" rev-parse HEAD) || return 1
   local_desc=$(git -C "$repo_dir" describe --tags --always 2>/dev/null || echo "$local_head")
 
   default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
@@ -421,17 +534,23 @@ process_repo() {
     branch_status="$STATUS_UNKNOWN"
   fi
 
-  latest_tag=$(git -C "$repo_dir" tag --sort=-v:refname | head -n 1 || true)
+  local reference_tag=""
+  if [[ "$ref_kind" == "tag" ]]; then
+    reference_tag="$ref_value"
+  else
+    reference_tag=$(git -C "$repo_dir" describe --tags --abbrev=0 2>/dev/null || true)
+  fi
+  latest_tag=$(latest_release_tag "$repo_dir" "$reference_tag")
   if [[ -n "$latest_tag" ]]; then
     tag_commit=$(git -C "$repo_dir" rev-list -n 1 "$latest_tag")
-    if [[ "$local_head" != "$tag_commit" ]]; then
+    if git -C "$repo_dir" merge-base --is-ancestor "$tag_commit" "$local_head"; then
+      tag_status="Up to date"
+    else
       tag_status="UPDATE verfügbar"
       update_tag=1
-    else
-      tag_status="Up to date"
     fi
   else
-    latest_tag="(keine Tags)"
+    latest_tag="(keine Versions-Tags)"
     tag_commit="-"
     tag_status="$STATUS_UNKNOWN"
   fi
@@ -477,29 +596,18 @@ process_repo() {
       fi
 
       if (( osv_count > 0 )) && [[ -n "$osv_raw" ]]; then
-        local crit=0 high=0 med=0 low=0 unk=0
+        local crit=0 high=0 med=0 low=0 none=0 unk=0
         while IFS='|' read -r vid vlabel vscore vsummary; do
           case "$vlabel" in
             CRITICAL) ((crit+=1)) ;;
             HIGH)     ((high+=1)) ;;
             MEDIUM)   ((med+=1)) ;;
             LOW)      ((low+=1)) ;;
+            NONE)     ((none+=1)) ;;
             *)        ((unk+=1)) ;;
           esac
         done < <(
-          echo "$osv_raw" | jq -r '
-            def sev_label:
-              ( .severity[0].score // 0 ) as $s
-              | if $s >= 9 then "CRITICAL"
-                elif $s >= 7 then "HIGH"
-                elif $s >= 4 then "MEDIUM"
-                elif $s > 0 then "LOW"
-                else "UNKNOWN"
-                end;
-            .vulns[] | "\(.id)|" + (sev_label) + "|" +
-              ((.severity[0].score // 0 | tostring) // "0") + "|" +
-              (.summary // "Kein Summary")
-          '
+          osv_severity_rows <<< "$osv_raw"
         )
 
         local parts=()
@@ -507,6 +615,7 @@ process_repo() {
         ((high > 0)) && parts+=("🟠 ${high}×HIGH")
         ((med  > 0)) && parts+=("🟡 ${med}×MEDIUM")
         ((low  > 0)) && parts+=("🟢 ${low}×LOW")
+        ((none > 0)) && parts+=("⚪ ${none}×NONE")
         ((unk  > 0)) && parts+=("⚪ ${unk}×UNKNOWN")
 
         local overview=""
@@ -530,19 +639,7 @@ process_repo() {
           esac
           security_block+=$'\n'"  - ${emoji} ${vlabel} (Score ${vscore}) – \`${vid}\`: ${vsummary}"
         done < <(
-          echo "$osv_raw" | jq -r '
-            def sev_label:
-              ( .severity[0].score // 0 ) as $s
-              | if $s >= 9 then "CRITICAL"
-                elif $s >= 7 then "HIGH"
-                elif $s >= 4 then "MEDIUM"
-                elif $s > 0 then "LOW"
-                else "UNKNOWN"
-                end;
-            .vulns[] | "\(.id)|" + (sev_label) + "|" +
-              ((.severity[0].score // 0 | tostring) // "0") + "|" +
-              (.summary // "Kein Summary")
-          '
+          osv_severity_rows <<< "$osv_raw"
         )
       else
         echo "- \`$name\`: $osv_note" >> "$SEC_SUMMARY"
@@ -603,19 +700,38 @@ process_repo() {
   fi
 }
 
+# Ein nicht prüfbares Repository darf weder fehlen noch als unauffällig erscheinen.
+record_repo_failure() {
+  local name="$1" url="$2"
+  repo_failures=$((repo_failures + 1))
+  if grep -q "_Noch keine Security-relevanten Repositories ausgewertet._" "$SEC_SUMMARY"; then
+    : > "$SEC_SUMMARY"
+  fi
+  echo "- \`$name\`: ⚠️ Prüfung fehlgeschlagen – Sicherheitsstatus unbekannt" >> "$SEC_SUMMARY"
+  {
+    echo "### \`$name\`"
+    echo
+    echo "- 🌐 URL: \`$url\`"
+    echo "- ⚠️ Checkout oder Auswertung fehlgeschlagen; siehe Protokoll"
+    echo
+  } >> "$REPORT_BODY"
+}
+
 if [[ "$INPUT_MODE" == "conf" ]]; then
   while IFS= read -r line || [[ -n "$line" ]]; do
     if ! parse_deps_conf_line "$line"; then
       continue
     fi
-    process_repo "$DEP_NAME" "$DEP_URL" "$DEP_REF_KIND" "$DEP_REF_VALUE"
+    process_repo "$DEP_NAME" "$DEP_URL" "$DEP_REF_KIND" "$DEP_REF_VALUE" ||
+      record_repo_failure "$DEP_NAME" "$DEP_URL"
   done < "$CONF"
 else
   while IFS=$'\t' read -r type name url ref_kind ref_value rest; do
     [[ -z "${type:-}" || "$type" =~ ^# ]] && continue
     [[ "$type" != "git" ]] && continue
     [[ -z "${name:-}" || -z "${url:-}" || -z "${ref_kind:-}" || -z "${ref_value:-}" ]] && continue
-    process_repo "$name" "$url" "$ref_kind" "$ref_value"
+    process_repo "$name" "$url" "$ref_kind" "$ref_value" ||
+      record_repo_failure "$name" "$url"
   done < "$LOCK"
 fi
 
@@ -628,3 +744,8 @@ echo "Fertig:"
 echo "  Report: $REPORT"
 echo "  URLs (alle Updates): $URLS"
 echo "  URLs (Security-Updates): $SEC_URLS"
+
+if (( repo_failures > 0 || osv_failures > 0 )); then
+  echo "ERROR: Report unvollständig: $repo_failures Repositories nicht prüfbar, $osv_failures OSV-Abfragen fehlgeschlagen" >&2
+  exit 1
+fi

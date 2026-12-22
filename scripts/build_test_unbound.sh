@@ -183,11 +183,11 @@ EOF
   }
   linkage="$(ldd "$tmp/api")"
   printf '%s\n' "$linkage" | tee "$tmp/linkage.txt"
-  grep -F "libcrypto.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+  grep -Fq "=> $prefix/lib/" <<< "$(grep -F "libcrypto.so" <<< "$linkage")" || {
     echo "ERROR: libcrypto does not resolve to the private prefix" >&2
     return 1
   }
-  grep -F "libssl.so" <<< "$linkage" | grep -Fq "=> $prefix/lib/" || {
+  grep -Fq "=> $prefix/lib/" <<< "$(grep -F "libssl.so" <<< "$linkage")" || {
     echo "ERROR: libssl does not resolve to the private prefix" >&2
     return 1
   }
@@ -556,14 +556,14 @@ for i in {1..40}; do
     log "ERROR: Unbound exited early."
     break
   fi
-  if ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
+  if grep -qE "127\.0\.0\.1:${PORT}\b" <<< "$(ss -ltn 2>/dev/null)"; then
     log "Unbound is listening on 127.0.0.1:${PORT}"
     break
   fi
   sleep 0.25
 done
 
-if ! ss -ltn 2>/dev/null | grep -qE "127\.0\.0\.1:${PORT}\b"; then
+if ! grep -qE "127\.0\.0\.1:${PORT}\b" <<< "$(ss -ltn 2>/dev/null)"; then
   log "ERROR: Unbound is NOT listening on 127.0.0.1:${PORT}"
   ps -p "$UNBOUND_PID" -o pid,ppid,cmd || true
   if [[ -f "$UNBOUND_LOG" ]]; then
@@ -582,7 +582,10 @@ fi
 log "Query test: example.com A"
 OK=0
 for ((i = 1; i <= 5; i++)); do
-  if dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 >/dev/null 2>&1; then
+  # dig endet auch bei SERVFAIL mit 0; gefordert sind NOERROR und eine A-Antwort.
+  QUERY_OUT="$(dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1 2>&1 || true)"
+  if grep -q "status: NOERROR" <<< "$QUERY_OUT" &&
+     grep -qE '^example\.com\.[[:space:]].*[[:space:]]A[[:space:]]' <<< "$QUERY_OUT"; then
     OK=1
     break
   fi
@@ -599,11 +602,11 @@ dig @127.0.0.1 -p "$PORT" example.com A +time=2 +tries=1
 if [[ "$ENABLE_DNSSEC_TEST" == "1" ]]; then
   log "DNSSEC positive test: ietf.org A (expect NOERROR)"
   POS_OUT="$(dig @127.0.0.1 -p "$PORT" ietf.org A +dnssec +time=2 +tries=1)"
-  echo "$POS_OUT" | grep -q "status: NOERROR" || { echo "$POS_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
+  grep -q "status: NOERROR" <<< "$POS_OUT" || { echo "$POS_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
 
   log "DNSSEC negative test: dnssec-failed.org A (expect SERVFAIL)"
   NEG_OUT="$(dig @127.0.0.1 -p "$PORT" dnssec-failed.org A +dnssec +time=2 +tries=1 || true)"
-  echo "$NEG_OUT" | grep -q "status: SERVFAIL" || { echo "$NEG_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
+  grep -q "status: SERVFAIL" <<< "$NEG_OUT" || { echo "$NEG_OUT"; [[ -f "$UNBOUND_LOG" ]] && cat "$UNBOUND_LOG"; exit 1; }
 
   log "DNSSEC tests passed ✅"
 fi
