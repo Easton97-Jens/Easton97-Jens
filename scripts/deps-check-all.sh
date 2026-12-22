@@ -358,6 +358,14 @@ run_git_logged() {
   return "$status"
 }
 
+# Der Aufruf "process_repo ... || record_repo_failure" schaltet errexit in allen
+# aufgerufenen Funktionen ab. Fehler müssen dort ausdrücklich zurückgegeben werden.
+remote_default_branch() {
+  local repo_dir="$1" repo_name="$2" repo_url="$3" output
+  output=$(run_git_logged "$repo_name" "$repo_url" "remote-show" git -C "$repo_dir" remote show origin) || return 1
+  awk '/HEAD branch/ {print $NF}' <<< "$output"
+}
+
 # ------------------------------------------------------------------------------
 # Checkout exakt auf deps.conf Referenz
 # ------------------------------------------------------------------------------
@@ -402,7 +410,7 @@ checkout_to_ref() {
       ;;
     none)
       local default_branch
-      default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
+      default_branch=$(remote_default_branch "$repo_dir" "$repo_name" "$repo_url") || return 1
       echo "Checkout-Strategie: default-branch" >&2
       if [[ -n "${default_branch:-}" ]]; then
         run_git_logged "$repo_name" "$repo_url" "checkout/fetch-default-branch" git -C "$repo_dir" fetch "${GIT_FETCH_FILTER_ARGS[@]}" --quiet origin "$default_branch" || return 1
@@ -509,7 +517,7 @@ process_repo() {
   local_head=$(git -C "$repo_dir" rev-parse HEAD) || return 1
   local_desc=$(git -C "$repo_dir" describe --tags --always 2>/dev/null || echo "$local_head")
 
-  default_branch=$(git -C "$repo_dir" remote show origin 2>/dev/null | awk '/HEAD branch/ {print $NF}')
+  default_branch=$(remote_default_branch "$repo_dir" "$name" "$url") || return 1
 
   update_branch=0
   update_tag=0
@@ -540,9 +548,9 @@ process_repo() {
   else
     reference_tag=$(git -C "$repo_dir" describe --tags --abbrev=0 2>/dev/null || true)
   fi
-  latest_tag=$(latest_release_tag "$repo_dir" "$reference_tag")
+  latest_tag=$(latest_release_tag "$repo_dir" "$reference_tag") || return 1
   if [[ -n "$latest_tag" ]]; then
-    tag_commit=$(git -C "$repo_dir" rev-list -n 1 "$latest_tag")
+    tag_commit=$(git -C "$repo_dir" rev-list -n 1 "$latest_tag") || return 1
     if git -C "$repo_dir" merge-base --is-ancestor "$tag_commit" "$local_head"; then
       tag_status="Up to date"
     else

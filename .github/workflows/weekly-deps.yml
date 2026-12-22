@@ -62,18 +62,45 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git add \
-            deps.conf \
-            .deps/deps.lock \
-            .deps/deps.lock.sha256 \
-            deps-report.md \
-            deps-updates-urls.txt \
-            deps-security-updates-urls.txt || true
+          outputs=(
+            deps.conf
+            .deps/deps.lock
+            .deps/deps.lock.sha256
+            deps-report.md
+            deps-updates-urls.txt
+            deps-security-updates-urls.txt
+          )
+          git add "${outputs[@]}"
 
           if git diff --cached --quiet; then
             echo "No dependency changes"
             exit 0
           fi
 
-          git commit -m "chore(deps): sync deps.lock from deps.conf [skip ci]"
-          git push
+          message="chore(deps): sync deps.lock from deps.conf [skip ci]"
+          git commit -m "$message"
+          result=$(git rev-parse HEAD)
+
+          # Während der Prüfung kann main weitergelaufen sein. Die Ergebnisdateien werden
+          # als Ganzes übernommen, damit deps.lock und die Prüfsumme zusammenpassen.
+          for _ in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git fetch origin main
+            if ! git diff --quiet "$GITHUB_SHA" origin/main -- deps.conf \
+              scripts/generate-deps-lock-from-conf.sh scripts/deps-check-all.sh \
+              .github/workflows/weekly-deps.yml; then
+              echo "Inputs changed on main; the newer run commits its own result."
+              exit 0
+            fi
+            git reset -q origin/main
+            git checkout "$result" -- "${outputs[@]}"
+            if git diff --cached --quiet; then
+              echo "main already has this result"
+              exit 0
+            fi
+            git commit -m "$message"
+          done
+          echo "Could not push the dependency update." >&2
+          exit 1
