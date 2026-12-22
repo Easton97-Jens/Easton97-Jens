@@ -1,0 +1,242 @@
+name: Check Nginx/OpenResty patches
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-nginx-patches:
+    name: Update Nginx/OpenResty patches
+    if: github.ref == 'refs/heads/t'
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+
+      - name: Set up canonical Python for the updater
+        id: setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Test patch source verification
+        run: python3 -m unittest discover -s tests -p 'test*patch*.py' -v
+
+      - name: Run nginx patch check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/check-nginx-patches.py --write --report patch-report.md
+          python3 scripts/check-nginx-patches.py --check-sort --report patch-report.md
+
+      - name: Add nginx patch report to summary
+        if: always()
+        run: |
+          if [ -f patch-report.md ]; then
+            cat patch-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "patch-report.md was not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Cleanup artifacts before upload
+        if: always()
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ARTIFACT_NAME: nginx-patch-report
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const artifactName = process.env.ARTIFACT_NAME;
+            const errors = [];
+            const deletedIds = new Set();
+            let deletedSameGroup = 0;
+            let deletedOldGroups = 0;
+            let deletedEmergency = 0;
+
+            function artifactGroupName(name) {
+              return name
+                .replace(/-\d{8,}$/u, '')
+                .replace(/-\d{6,}-\d+$/u, '')
+                .replace(/-run-\d+$/u, '')
+                .replace(/-attempt-\d+$/u, '');
+            }
+
+            if (!artifactName) {
+              core.warning('ARTIFACT_NAME is empty; skipping artifact cleanup.');
+              return;
+            }
+
+            const uploadGroupName = artifactGroupName(artifactName);
+            let artifacts = [];
+            try {
+              artifacts = await github.paginate(
+                github.rest.actions.listArtifactsForRepo,
+                { owner, repo, per_page: 100 }
+              );
+            } catch (error) {
+              core.warning(`Failed to list artifacts: ${error.message}`);
+              core.info('Found artifacts: 0');
+              core.info('Logical groups: 0');
+              core.info(`Deleted artifacts in upload group ${uploadGroupName}: 0`);
+              core.info('Deleted older artifacts from other groups: 0');
+              core.info('Deleted artifacts by emergency limit: 0');
+              core.info('Errors encountered: 1');
+              return;
+            }
+
+            const byGroup = new Map();
+            for (const artifact of artifacts) {
+              const groupName = artifactGroupName(artifact.name);
+              if (!byGroup.has(groupName)) {
+                byGroup.set(groupName, []);
+              }
+              byGroup.get(groupName).push(artifact);
+            }
+
+            async function deleteArtifact(artifact, reason) {
+              if (deletedIds.has(artifact.id)) {
+                return true;
+              }
+              try {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                deletedIds.add(artifact.id);
+                core.info(`Deleted artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}) from ${artifact.created_at}: ${reason}`);
+                return true;
+              } catch (error) {
+                const message = `Failed to delete artifact #${artifact.id} (${artifact.name}; group ${artifactGroupName(artifact.name)}): ${error.message}`;
+                errors.push(message);
+                core.warning(message);
+                return false;
+              }
+            }
+
+            const uploadGroup = byGroup.get(uploadGroupName) || [];
+            uploadGroup.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of uploadGroup) {
+              if (await deleteArtifact(artifact, 'same logical group as current upload')) {
+                deletedSameGroup++;
+              }
+            }
+
+            for (const [groupName, group] of byGroup.entries()) {
+              if (groupName === uploadGroupName) {
+                continue;
+              }
+              group.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+              for (const artifact of group.slice(1)) {
+                if (await deleteArtifact(artifact, 'older artifact in logical group')) {
+                  deletedOldGroups++;
+                }
+              }
+            }
+
+            const remainingArtifacts = artifacts
+              .filter((artifact) => !deletedIds.has(artifact.id))
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            for (const artifact of remainingArtifacts.slice(20)) {
+              if (await deleteArtifact(artifact, 'emergency limit: keep newest 20 artifacts overall')) {
+                deletedEmergency++;
+              }
+            }
+
+            core.info(`Found artifacts: ${artifacts.length}`);
+            core.info(`Logical groups: ${byGroup.size}`);
+            core.info(`Upload artifact group: ${uploadGroupName}`);
+            core.info(`Deleted artifacts in upload group ${uploadGroupName}: ${deletedSameGroup}`);
+            core.info(`Deleted older artifacts from other groups: ${deletedOldGroups}`);
+            core.info(`Deleted artifacts by emergency limit: ${deletedEmergency}`);
+            core.info(`Errors encountered: ${errors.length}`);
+            if (errors.length > 0) {
+              core.warning(`Artifact cleanup finished with ${errors.length} error(s).`);
+            }
+
+      - name: Upload patch report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nginx-patch-report
+          path: patch-report.md
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Create pull request for updated Nginx/OpenResty patches
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ github.token }}
+          base: main
+          branch: automation/update-nginx-patches
+          delete-branch: true
+          commit-message: 'chore: update Nginx/OpenResty patches'
+          title: 'chore: update Nginx/OpenResty patches'
+          body: |
+            This pull request was created automatically by the **Check Nginx/OpenResty patches** workflow.
+
+            It updates `deps/nginx-patches.conf` and synchronizes `.deps/nginx-patches.conf` when present after the patch check rewrites the canonical patch list. The matching `.deps/nginx-patches.conf.sha256` is regenerated from the written mirror so native builds can verify the exact patch policy.
+
+            Changed files are listed in the pull request diff. The check report is available in the workflow step summary and, when uploaded successfully, in the `nginx-patch-report` artifact.
+
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          labels: |
+            dependencies
+            automated-pr
+
+  report-failure:
+    name: Report failed patch check
+    needs: update-nginx-patches
+    if: failure()
+    permissions:
+      issues: write
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Create or update failure issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const title = 'Nginx patch check failed';
+            const {owner, repo} = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const body = [
+              'The scheduled Nginx/OpenResty patch check failed.',
+              '',
+              `Workflow run: ${runUrl}`,
+              '',
+              'Please inspect the GitHub Step Summary and, if available, the uploaded `nginx-patch-report` artifact. Then update `deps/nginx-patches.conf` or the patch files as needed.'
+            ].join('\n');
+            const {data: issues} = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', labels: undefined, per_page: 100
+            });
+            const existing = issues.find(issue => issue.title === title && !issue.pull_request);
+            if (existing) {
+              await github.rest.issues.createComment({owner, repo, issue_number: existing.number, body});
+            } else {
+              await github.rest.issues.create({owner, repo, title, body});
+            }
