@@ -8,6 +8,5 @@ https://github.com/madler/zlib.git
 https://github.com/nginx/nginx-acme.git
 https://github.com/nginx/nginx.git
 https://github.com/ngtcp2/ngtcp2.git
-https://github.com/openresty/lua-nginx-module.git
 https://github.com/openresty/lua-resty-core.git
 https://github.com/openssl/openssl.git

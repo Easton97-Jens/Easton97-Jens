@@ -1,6 +1,6 @@
 # 📦 Dependency Report
 
-_Automatisch erzeugt: 2026-12-31 08:30:04 UTC_
+_Automatisch erzeugt: 2026-12-31 08:42:54 UTC_
 
 ## 🔐 Security-Zusammenfassung
 
@@ -349,16 +349,16 @@ _Automatisch erzeugt: 2026-12-31 08:30:04 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-nginx-module.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-nginx-module`
-- 🔢 Local HEAD: `0b5ce7ed53591f212c73378a027dd65e7da3a932`
-- 🏷️ Local describe: `v0.10.32rc8`
+- 🔢 Local HEAD: `95ef1f5ebeaed5d9191efd56532b26169cdfb49f`
+- 🏷️ Local describe: `v0.10.32rc9`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `95ef1f5ebeaed5d9191efd56532b26169cdfb49f`
-- 🔄 Branch-Status: **UPDATE verfügbar**
+- 🔄 Branch-Status: **Up to date**
 - 🏷️ Neuester Tag (Git): `v0.10.32rc9` (Commit `95ef1f5ebeaed5d9191efd56532b26169cdfb49f`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 📌 Gewünschter Pin: `tag:v0.10.32rc8`
+- 📌 Gewünschter Pin: `tag:v0.10.32rc9`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -387,16 +387,16 @@ _Automatisch erzeugt: 2026-12-31 08:30:04 UTC_
 
 - 🌐 URL: `https://github.com/openresty/lua-resty-core.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/lua-resty-core`
-- 🔢 Local HEAD: `8c8091a829fc5209980821c3845f936851d5c5e5`
-- 🏷️ Local describe: `v0.1.35rc3`
+- 🔢 Local HEAD: `f3fa980d5037915814e0037bfd52190f7fefa37b`
+- 🏷️ Local describe: `v0.1.35rc4`
 - 🌿 Default branch: `master`
 - ☁️ Remote HEAD: `24df9505e127922a6af183835215a0c18a999fd5`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v0.1.35rc4` (Commit `f3fa980d5037915814e0037bfd52190f7fefa37b`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): (keine Releases definiert – GitHub 404)
 - 📦 Release-Status: **nicht bestimmbar**
-- 📌 Gewünschter Pin: `tag:v0.1.35rc3`
+- 📌 Gewünschter Pin: `tag:v0.1.35rc4`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -796,17 +796,17 @@ _Automatisch erzeugt: 2026-12-31 08:30:04 UTC_
 
 - 🌐 URL: `https://github.com/aws/aws-lc.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/aws-lc`
-- 🔢 Local HEAD: `3368c472b359e47089b28c3d66937eb55bcbe75e`
-- 🏷️ Local describe: `v5.17.0`
+- 🔢 Local HEAD: `99ba05918ab9a80159d7404f8aefc2c21fb668ed`
+- 🏷️ Local describe: `v5.19.0`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `754f3d2a1bdc8eca3ad192bf04acaa6b145d919b`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v5.19.0` (Commit `99ba05918ab9a80159d7404f8aefc2c21fb668ed`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v5.19.0` (2026-12-21T15:17:02Z)
 - 🔗 Release-URL: <https://github.com/aws/aws-lc/releases/tag/v5.19.0>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v5.17.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v5.19.0`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
@@ -856,17 +856,17 @@ _Automatisch erzeugt: 2026-12-31 08:30:04 UTC_
 
 - 🌐 URL: `https://github.com/ngtcp2/ngtcp2.git`
 - 📁 Repo dir: `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/../.deps/repos/ngtcp2`
-- 🔢 Local HEAD: `6a22a4d7a111f6b52391910e40ad3681a09cfb9c`
-- 🏷️ Local describe: `v1.26.0`
+- 🔢 Local HEAD: `5fcdec946ee8d1dcf1ebb55cb71ae6d228e28d5e`
+- 🏷️ Local describe: `v1.27.1`
 - 🌿 Default branch: `main`
 - ☁️ Remote HEAD: `4f5ce7f003b4a2ef8796022ca24b0d52c935c158`
 - 🔄 Branch-Status: **UPDATE verfügbar**
 - 🏷️ Neuester Tag (Git): `v1.27.1` (Commit `5fcdec946ee8d1dcf1ebb55cb71ae6d228e28d5e`)
-- 📌 Tag-Status: **UPDATE verfügbar**
+- 📌 Tag-Status: **Up to date**
 - 🚀 Neuester Release (GitHub): `v1.27.1` (2026-12-27T12:18:32Z)
 - 🔗 Release-URL: <https://github.com/ngtcp2/ngtcp2/releases/tag/v1.27.1>
-- 📦 Release-Status: **UPDATE verfügbar**
-- 📌 Gewünschter Pin: `tag:v1.26.0`
+- 📦 Release-Status: **Up to date**
+- 📌 Gewünschter Pin: `tag:v1.27.1`
 - 🧩 Build-Script Clone: _(kein Eintrag in `/home/runner/work/Easton97-Jens/Easton97-Jens/scripts/build-nginx.sh` gefunden)_
 
 - 🔐 Security (OSV.dev, aktueller Commit):
