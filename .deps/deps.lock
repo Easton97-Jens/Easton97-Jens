@@ -2,7 +2,7 @@
 # source: deps.conf
 # format: git<TAB>name<TAB>url<TAB>commit<TAB>sha<TAB># from:<ref>
 git	ModSecurity	https://github.com/owasp-modsecurity/ModSecurity.git	commit	3e7c72a5da28805b9b39b1f08da86eebe4b48aa1	# from:default-branch
-git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	a09a58221eff802d6afd61665fa248cc20a74152	# from:default-branch
+git	ModSecurity-nginx	https://github.com/SpiderLabs/ModSecurity-nginx.git	commit	dee4cd8b291a3167e4578ae3f51e1e6a0541a74f	# from:default-branch
 git	aws-lc	https://github.com/aws/aws-lc.git	commit	3368c472b359e47089b28c3d66937eb55bcbe75e	# from:tag:v5.17.0
 git	boringssl	https://github.com/google/boringssl.git	commit	c7106ddc0d6b65b3bfbc82513f521ab7f53dbe94	# from:tag:0.20261208.0
 git	curl	https://github.com/curl/curl.git	commit	e84766b621302deca6061aa5687a24e73bfaabbe	# from:tag:curl-8_24_0
@@ -17,23 +17,23 @@ git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	com
 git	luajit2	https://github.com/openresty/luajit2.git	commit	c1abd73cceb8b1decb1d0a1db04103e5850b0999	# from:default-branch
 git	nginx	https://github.com/nginx/nginx.git	commit	e9b917e3736f8088f5e950cd118a9767760cb3b4	# from:tag:release-1.31.11
 git	nginx-acme	https://github.com/nginx/nginx-acme.git	commit	0e2edfb58fca6fa383510e8e274ac46008ef8dcd	# from:tag:v0.4.2
-git	nginx-auth-ldap	https://github.com/kvspb/nginx-auth-ldap.git	commit	c7cc57b2fdec647efa37883f96585058eda4382c	# from:default-branch
+git	nginx-auth-ldap	https://github.com/kvspb/nginx-auth-ldap.git	commit	2e525b8d81cc7a5745ab2412f36383fb9f5bcb10	# from:default-branch
 git	nginx-fips-check-module	https://github.com/ogarrett/nginx-fips-check-module.git	commit	6cb427031b7d988a34ffaf20552eb38d46439da5	# from:default-branch
 git	nginx-module-stream-sts	https://github.com/vozlt/nginx-module-stream-sts.git	commit	a60cd2fc2bdd689b8b4e12abcf71f7cf5018424a	# from:default-branch
 git	nginx-module-sts	https://github.com/vozlt/nginx-module-sts.git	commit	3c10d42f8c3f78b6310906eab5c8e066ee753330	# from:default-branch
-git	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	commit	3b9235819e4a8bdadd30fbb70434b07d20c33248	# from:default-branch
+git	nginx-module-vts	https://github.com/vozlt/nginx-module-vts.git	commit	96ac881962f70d4633933af35a843e4a057fc073	# from:default-branch
 git	nginx-ntlm-module	https://github.com/gabihodoroaga/nginx-ntlm-module.git	commit	3da77b0cb30e517dfee01d7e7f7d649144d24051	# from:default-branch
 git	nginx-otel	https://github.com/nginxinc/nginx-otel.git	commit	e3b6c98b1556e4c82cec39acc7be91a62449fa84	# from:default-branch
 git	nginx-rtmp-module	https://github.com/arut/nginx-rtmp-module.git	commit	6c7719d0ba32e00b563ec70bd43dad11960fa9c4	# from:default-branch
 git	ngtcp2	https://github.com/ngtcp2/ngtcp2.git	commit	6a22a4d7a111f6b52391910e40ad3681a09cfb9c	# from:tag:v1.26.0
 git	ngx-fancyindex	https://github.com/aperezdc/ngx-fancyindex.git	commit	70311f239ec1e88ff79c669d126d08532ddb8554	# from:default-branch
-git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	f86d5688d279a432dd8b6295cbd04fb3da32ebcf	# from:default-branch
+git	ngx_brotli	https://github.com/Easton97-Jens/ngx_brotli.git	commit	b9451959571d2b02d82a304de779b951d4d1e33f	# from:default-branch
 git	ngx_devel_kit	https://github.com/vision5/ngx_devel_kit.git	commit	bd44d16302273052d6005d7bdb55f74e23813de3	# from:default-branch
 git	ngx_http_geoip2_module	https://github.com/leev/ngx_http_geoip2_module.git	commit	445df24ef3781e488cee3dfe8a1e111997fc1dfe	# from:default-branch
 git	ngx_http_tls_dyn_size	https://github.com/nginx-modules/ngx_http_tls_dyn_size.git	commit	4665761d6c8c3f5ae9cc3650c08aa91aa95554e3	# from:default-branch
-git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git	commit	1dffe587aeb1346819a942367a961c4044df7f2c	# from:default-branch
+git	ngx_http_unzstd_filter_module	https://github.com/HanadaLee/ngx_http_unzstd_filter_module.git	commit	ecbeec04a4f4aa09c4c505c345129d89fe02329d	# from:default-branch
 git	ngx_unbrotli	https://github.com/dvershinin/ngx_unbrotli.git	commit	abe5e10d7f4410b36e4e747d639333169d6a9b9a	# from:default-branch
-git	njs	https://github.com/nginx/njs.git	commit	87736d63d51a768fc9d7524a9cb838f7f5b0ea14	# from:default-branch
+git	njs	https://github.com/nginx/njs.git	commit	5dd73bb5edb49579c3d6d433bf054fe712e4553d	# from:default-branch
 git	openappsec-attachment	https://github.com/openappsec/attachment.git	commit	4c88f6389e301fd1958b0448f0e0ce01888a20c5	# from:default-branch
 git	openresty	https://github.com/openresty/openresty.git	commit	a1ffaacc337e50b21c0fae6527c8717f699913e5	# from:commit:a1ffaacc337e50b21c0fae6527c8717f699913e5
 git	openssl	https://github.com/openssl/openssl.git	commit	e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39	# from:tag:openssl-4.1.1
