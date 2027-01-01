@@ -159,6 +159,13 @@ jobs:
           python3 ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
           python3 -c 'import bz2, lzma, sqlite3, ssl'
           printf 'LD_LIBRARY_PATH=\n' >> "$GITHUB_ENV"
+      # Bootstrap only; build-nginx.sh compiles the pinned Go release itself.
+      - name: Bootstrap Go compiler
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.0'
+          check-latest: false
+          cache: false
       - name: Install native build prerequisites
         run: bash scripts/build-nginx.sh deps
       - name: Protect installation parent on this disposable runner

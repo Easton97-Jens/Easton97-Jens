@@ -118,7 +118,10 @@ jobs:
             libsodium-dev \
             libhiredis-dev \
             libprotobuf-c-dev \
-            protobuf-c-compiler
+            protobuf-c-compiler \
+            libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev \
+            liblzma-dev libmpdec-dev libsqlite3-dev zlib1g-dev \
+            libzstd-dev
 
       - name: Make build script executable
         run: chmod +x scripts/build-custom-unbound.sh

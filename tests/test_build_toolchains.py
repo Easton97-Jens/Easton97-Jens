@@ -543,8 +543,19 @@ class ToolchainConfigTests(unittest.TestCase):
                     self.assertIn("fixture missing " + module, result.stderr)
                     self.assertFalse((work / "build-evidence.json").exists())
 
+    def test_checked_in_default_builds_go_and_python_from_source(self):
+        result = subprocess.run(
+            ["bash", "-c", 'set -eu; source "$1"; load_build_flags "$2"; '
+             'printf "%s\n" "$GO_MODE" "$PYTHON_MODE"',
+             "_", str(FLAGS), str(CONFIG)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["source", "source"])
+
     def run_mode(self, **settings):
         import re
+        # Isolate mode tests from the real source-build defaults and network.
+        settings = {"GO_MODE": "system", "PYTHON_MODE": "system", **settings}
         with tempfile.TemporaryDirectory() as tmp:
             data = CONFIG.read_text()
             for key, value in settings.items():
