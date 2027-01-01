@@ -527,6 +527,35 @@ gezielt festlegen. Quelle:
 
 ## ModSecurity, CrowdSec und open-appsec
 
+CRS kann optional aus dem in `deps.conf` und `.deps/deps.lock` gepinnten
+Quellcommit (CRS 4.32.0) installiert werden:
+
+~~~bash
+bash scripts/build-nginx.sh --config ./native-nginx.conf --install-crs all
+# Nur nachträglich Regeln und Grundkonfiguration installieren, ohne Neukompilierung:
+bash scripts/build-nginx.sh --config ./native-nginx.conf crs
+~~~
+
+Alternativ `INSTALL_CRS=1` in der nativen Konfigurationsdatei setzen oder im
+interaktiven Build auswählen (Standard: aus). Auch beim separaten `install`-Schritt
+steht `--install-crs` zur Verfügung. Die Installation legt unter
+`PREFIX/crs` die Regeln, Plugins und `crs-setup.conf` an. Die Grundkonfiguration
+und `unicode.mapping` stammen aus dem exakt gepinnten ModSecurity-Quellcommit.
+Unter `PREFIX/conf/modsec_includes.conf` werden die Dateien in der richtigen
+Reihenfolge eingebunden. Bestehende eigene Konfigurationen und CRS-Verzeichnisse
+werden nicht überschrieben; ein CRS-Update ist ein eigener, zu prüfender Vorgang.
+
+Erst nach Prüfung der Einstellungen in der eigenen NGINX-Konfiguration
+(standardmäßiger Präfix):
+
+~~~nginx
+modsecurity on;
+modsecurity_rules_file /opt/nginx/conf/modsec_includes.conf;
+~~~
+
+Die Installation ändert `nginx.conf` nicht und startet oder lädt den Dienst nicht
+neu. Prüfe mit `sudo /opt/nginx/sbin/nginx -t`.
+
 ModSecurity braucht neben Engine und NGINX-Connector eine passende Konfiguration
 und Regeln, häufig das OWASP Core Rule Set. `SecRuleEngine DetectionOnly` protokolliert
 Treffer, ohne die üblichen blockierenden Regelaktionen anzuwenden. Ein bewusst
