@@ -79,7 +79,9 @@ jobs:
             libcurl4-openssl-dev liblmdb-dev libfuzzy-dev lua5.1 lua5.3 liblua5.3-dev \
             libgeoip-dev libmaxminddb-dev python3 libcjson-dev uthash-dev rustup \
             g++ apt-utils pkgconf doxygen wget valgrind libc-ares-dev libperl-dev \
-            flex bison libsodium23 libsodium-dev clang lld
+            flex bison libsodium23 libsodium-dev clang lld \
+            libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev \
+            liblzma-dev libmpdec-dev libsqlite3-dev libssl-dev
 
       - name: Install system unbound-anchor (only for AWS-LC)
         if: ${{ matrix.ssl_impl == 'aws-lc' }}
