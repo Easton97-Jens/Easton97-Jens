@@ -34,8 +34,13 @@ bash scripts/build-nginx.sh --config ./native-nginx.conf all
 ~~~
 
 Alternatively run the build with --interactive after installing its prerequisites.
-The build does not activate a production NGINX service or configure ModSecurity
-rules, CrowdSec or the external open-appsec agent. The enabled FIPS provider is
+Use `--install-crs all` or `INSTALL_CRS=1` in the native configuration to optionally
+install the locked OWASP CRS under `PREFIX/crs` and the matching ModSecurity
+starter configuration. On an existing installation, run
+`bash scripts/build-nginx.sh --config ./native-nginx.conf crs` without rebuilding.
+Existing rules and configuration are preserved. The build does not activate a
+production NGINX service, enable CRS, or configure CrowdSec or the external
+open-appsec agent. The enabled FIPS provider is
 checked for actual operation; this does **not** establish CMVP validation of the
 custom build or every module.
 
