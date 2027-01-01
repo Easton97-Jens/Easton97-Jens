@@ -527,6 +527,35 @@ gezielt festlegen. Quelle:
 
 ## ModSecurity, CrowdSec und open-appsec
 
+CRS kann optional aus dem in `deps.conf` und `.deps/deps.lock` gepinnten
+Quellcommit (CRS 4.32.0) installiert werden:
+
+~~~bash
+bash scripts/build-nginx.sh --config ./native-nginx.conf --install-crs all
+# Nur nachträglich Regeln und Grundkonfiguration installieren, ohne Neukompilierung:
+bash scripts/build-nginx.sh --config ./native-nginx.conf crs
+~~~
+
+Alternativ `INSTALL_CRS=1` in der nativen Konfigurationsdatei setzen oder im
+interaktiven Build auswählen (Standard: aus). Auch beim separaten `install`-Schritt
+steht `--install-crs` zur Verfügung. Die Installation legt unter
+`PREFIX/crs` die Regeln, Plugins und `crs-setup.conf` an. Die Grundkonfiguration
+und `unicode.mapping` stammen aus dem exakt gepinnten ModSecurity-Quellcommit.
+Unter `PREFIX/conf/modsec_includes.conf` werden die Dateien in der richtigen
+Reihenfolge eingebunden. Bestehende eigene Konfigurationen und CRS-Verzeichnisse
+werden nicht überschrieben; ein CRS-Update ist ein eigener, zu prüfender Vorgang.
+
+Erst nach Prüfung der Einstellungen in der eigenen NGINX-Konfiguration
+(standardmäßiger Präfix):
+
+~~~nginx
+modsecurity on;
+modsecurity_rules_file /opt/nginx/conf/modsec_includes.conf;
+~~~
+
+Die Installation ändert `nginx.conf` nicht und startet oder lädt den Dienst nicht
+neu. Prüfe mit `sudo /opt/nginx/sbin/nginx -t`.
+
 ModSecurity braucht neben Engine und NGINX-Connector eine passende Konfiguration
 und Regeln, häufig das OWASP Core Rule Set. `SecRuleEngine DetectionOnly` protokolliert
 Treffer, ohne die üblichen blockierenden Regelaktionen anzuwenden. Ein bewusst
@@ -536,8 +565,61 @@ CrowdSec-Einrichtung wird durch den Build nicht ersetzt. Quellen:
 [ModSecurity-Referenz](https://github.com/owasp-modsecurity/ModSecurity/wiki/Reference-Manual-%28v3.x%29#secruleengine)
 und [CRS-Installation](https://coreruleset.org/docs/1-getting-started/1-1-crs-installation/).
 
-Lua unterstützt den ausgewählten Erweiterungspfad, richtet aber keinen Bouncer,
-keine LAPI-Verbindung und keine Entscheidungen von CrowdSec ein. Das
+### CrowdSec NGINX-Lua-Bouncer (optional)
+
+Der native Build verwendet die eigene LuaJIT- und NGINX-Lua-Installation.
+`lua-resty-openssl` (1.10.0) wird aus dem Lock nach `PREFIX/lualib` installiert.
+Der Laufzeittest prüft die private OpenSSL-Version, SHA-256 und das Einlesen eines temporären Schlüssels.
+Die Upstream-Dateien bleiben unverändert; dies ist keine mTLS- oder FIPS-Zertifizierung. Deshalb
+nicht das distributionsgebundene NGINX-Bouncer-Paket oder dessen Installationsskript
+für `/etc/nginx` ausführen. Stattdessen:
+
+~~~bash
+bash scripts/build-nginx.sh --config ./native-nginx.conf --install-crowdsec all
+# Auf einem bereits installierten Build mit Lua-Modulen:
+bash scripts/build-nginx.sh --config ./native-nginx.conf crowdsec
+~~~
+
+`INSTALL_CROWDSEC=1` in der nativen Konfiguration oder die interaktive Auswahl ist
+gleichwertig. Standard: aus. Der Schritt installiert den gepinnten
+[NGINX-Bouncer v1.2.6](https://github.com/crowdsecurity/cs-nginx-bouncer/releases/tag/v1.2.6)
+und die gepinnte Lua-Bibliothek v1.0.19 mit den von Upstream vendorten
+Lua-Abhängigkeiten nach `PREFIX/crowdsec`, getrennt von den vorhandenen Lua-Modulen.
+Er installiert keine CrowdSec-Engine, erzeugt keinen Schlüssel und überschreibt
+keine vorhandene Bouncer-Konfiguration. Der Benutzer entscheidet über IP-Sperren,
+AppSec und CAPTCHA separat; der Beispielmodus ist deaktiviert, nur IP-Bans sind
+vorselektiert. mTLS, CAPTCHA und AppSec sind nicht Teil dieser Abnahme.
+
+Zur Aktivierung für den Standardpräfix:
+
+1. CrowdSec Security Engine / Local API muss erreichbar sein. Auf dem LAPI-Host
+   einen eigenen Schlüssel erzeugen: `sudo cscli bouncers add nginx-proxy -o raw`.
+   Den Schlüssel nicht in Git, Shell-Historie oder Chat kopieren.
+2. `sudo install -m 0600 /opt/nginx/conf/crowdsec/bouncer.conf.example /opt/nginx/conf/crowdsec/bouncer.conf`
+   **nur** wenn die Zieldatei noch nicht existiert. Mit
+   `sudoedit /opt/nginx/conf/crowdsec/bouncer.conf` die tatsächliche LAPI-Adresse,
+   `API_KEY` und nach bewusster Freigabe `ENABLED=true` setzen. Bei einer entfernten
+   LAPI TLS mit Zertifikatsprüfung verwenden; keine unverschlüsselte Übertragung
+   des API-Schlüssels.
+3. Im `http`-Block der eigenen NGINX-Konfiguration einmalig einfügen:
+
+~~~nginx
+include /opt/nginx/conf/crowdsec/crowdsec-nginx.conf;
+~~~
+
+Vorhandene `lua_package_path`-, `init_by_lua_block`- und
+`access_by_lua_block`-Direktiven mit dem Snippet zusammenführen statt doppelt
+anzulegen. Proxy-Weiterleitungen müssen die tatsächliche Client-IP ausschließlich
+von ausdrücklich vertrauenswürdigen Proxies übernehmen.
+4. `sudo /opt/nginx/sbin/nginx -t` ausführen. Erst danach kontrolliert starten
+   oder neu laden. Die LAPI-Anbindung, ein zulässiger Request und eine lokale
+   Testentscheidung müssen auf dem Zielserver separat geprüft werden.
+
+Wenn CrowdSec auch NGINX-Protokolle auswerten soll, die NGINX-Collection auf
+dem Engine-Host installieren und dessen Acquisition für die tatsächlich
+konfigurierte Access-Log-Datei einrichten. Kein automatischer Eingriff in
+die Engine. Siehe [offizielle Anleitung](https://docs.crowdsec.net/docs/bouncers/nginx/).
+ Das
 open-appsec-NGINX-Attachment kommuniziert wiederum mit dem separat betriebenen
 open-appsec-Agenten; seine Anwesenheit allein bedeutet noch keinen aktiven Schutz.
 Agentverbindung, Policy, Erkennungs-/Blockiermodus und Ausfallverhalten müssen

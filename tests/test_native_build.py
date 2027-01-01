@@ -237,6 +237,13 @@ class SettingsBoundaryTests(NativeShellTest):
                 self.assert_rejected(result)
                 self.assertIn(key + " must be 0 or 1", result.stderr)
 
+    def test_optional_crs_setting_requires_modsecurity(self):
+        self.assert_success(self.validate(INSTALL_CRS="1", ENABLE_MODSECURITY="1"))
+        result = self.validate(INSTALL_CRS="1", ENABLE_MODSECURITY="0")
+        self.assert_rejected(result)
+        self.assertIn("CRS requires the ModSecurity connector", result.stderr)
+        self.assert_rejected(self.validate(INSTALL_CRS="invalid"))
+
     def test_parallelism_requires_a_positive_integer(self):
         for value in ("0", "-1", "2x", "1;touch marker"):
             with self.subTest(value=value):
@@ -281,6 +288,267 @@ class StagingBoundaryTests(NativeShellTest):
         # install/sudo are blocked by the harness. Success means the unrelated
         # staged /usr payload never reached a privileged installation call.
         self.assertEqual(library.read_bytes(), b"outside the allowed private installation prefixes")
+
+
+class CRSInstallationTests(NativeShellTest):
+    def make_source(self, name, files):
+        root = self.work / name
+        root.mkdir()
+        for relative, content in files.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run(["git", "-C", root, "add", "."], check=True)
+        subprocess.run(["git", "-C", root, "-c", "user.name=Fixture",
+                        "-c", "user.email=fixture@example.invalid",
+                        "commit", "-qm", "Fixture"], check=True)
+        return subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"],
+                                       text=True).strip()
+
+    def setUp(self):
+        super().setUp()
+        self.modsec = self.make_source("ModSecurity", {
+            "modsecurity.conf-recommended":
+                "SecRuleEngine DetectionOnly\nSecUnicodeMapFile unicode.mapping 20127\n",
+            "unicode.mapping": "20127\n",
+        })
+        self.crs = self.make_source("coreruleset", {
+            "LICENSE": "Test license\n",
+            "crs-setup.conf.example": "# CRS fixture\n",
+            "rules/REQUEST-901-INITIALIZATION.conf": "# rules\n",
+            "rules/fixture.data": "data needed by rules\n",
+            "plugins/empty-config.conf": "",
+            "plugins/empty-before.conf": "",
+            "plugins/empty-after.conf": "",
+        })
+        self.lock = self.work / "deps.lock"
+        self.lock.write_text(
+            f"git\tModSecurity\thttps://github.com/owasp-modsecurity/ModSecurity.git\tcommit\t{self.modsec}\n"
+            f"git\tcoreruleset\thttps://github.com/coreruleset/coreruleset.git\tcommit\t{self.crs}\n"
+        )
+        self.prefix = self.work / "uncreated-prefix"
+
+    def run_install(self, enabled="1"):
+        return self.run_shell(r"""
+unset -f git mkdir install
+# Isolated fixture repos, no network and no privileged operations.
+clone_pinned() {
+    local source="$1" target="$2"
+    [[ "$(git -C "$PWD/$source" rev-parse HEAD)" == "$(deps_get "$source" sha)" ]]
+    mkdir -p "$(dirname "$target")"
+    [[ -d "$target" ]] || cp -a "$PWD/$source" "$target"
+}
+assert_root_owned_path() { [[ "$1" == "$PREFIX" || "$1" == "$PREFIX/"* ]]; }
+as_root() {
+    if [[ "$1" == install ]]; then
+        shift
+        local -a arguments=()
+        while (( $# )); do
+            case "$1" in
+                -o|-g) shift 2 ;;
+                *) arguments+=("$1"); shift ;;
+            esac
+        done
+        command install "${arguments[@]}"
+    else
+        command "$@"
+    fi
+}
+setup_defaults
+step_crs
+""", overrides={"DEPS_LOCK_FILE": str(self.lock), "ENABLE_MODSECURITY": enabled})
+
+    def test_installs_exact_sources_and_configuration_without_activation(self):
+        self.prefix.mkdir()
+        conf = self.prefix / "conf"
+        conf.mkdir()
+        nginx = conf / "nginx.conf"
+        nginx.write_text("unchanged nginx config\n")
+        result = self.run_install()
+        self.assert_success(result)
+        self.assertEqual(nginx.read_text(), "unchanged nginx config\n")
+        self.assertEqual((self.prefix / "crs/.source-commit").read_text().strip(), self.crs)
+        self.assertTrue((self.prefix / "crs/rules/fixture.data").is_file())
+        self.assertTrue((self.prefix / "crs/plugins/empty-after.conf").is_file())
+        config = (conf / "modsecurity/modsecurity.conf").read_text()
+        self.assertIn("SecRuleEngine DetectionOnly\n", config)
+        self.assertIn(f"SecUnicodeMapFile {conf}/modsecurity/unicode.mapping 20127", config)
+        includes = (conf / "modsec_includes.conf").read_text().splitlines()
+        self.assertEqual(includes, [
+            f"Include {conf}/modsecurity/modsecurity.conf",
+            f"Include {self.prefix}/crs/crs-setup.conf",
+            f"Include {self.prefix}/crs/plugins/*-config.conf",
+            f"Include {self.prefix}/crs/plugins/*-before.conf",
+            f"Include {self.prefix}/crs/rules/*.conf",
+            f"Include {self.prefix}/crs/plugins/*-after.conf",
+        ])
+        self.assertEqual((self.prefix / "crs/rules/fixture.data").stat().st_mode & 0o777, 0o644)
+
+    def test_repeat_install_preserves_existing_rules_and_config(self):
+        self.assert_success(self.run_install())
+        for relative in ("crs/crs-setup.conf", "crs/rules/fixture.data",
+                         "conf/modsecurity/modsecurity.conf", "conf/modsec_includes.conf"):
+            (self.prefix / relative).write_text("administrator configuration\n")
+        result = self.run_install()
+        self.assert_success(result)
+        self.assertIn("Existing CRS installation preserved", result.stdout)
+        for relative in ("crs/crs-setup.conf", "crs/rules/fixture.data",
+                         "conf/modsecurity/modsecurity.conf", "conf/modsec_includes.conf"):
+            self.assertEqual((self.prefix / relative).read_text(), "administrator configuration\n")
+
+    def test_disabled_connector_rejected_before_fetch_or_install(self):
+        result = self.run_install("0")
+        self.assert_rejected(result)
+        self.assertIn("CRS requires the ModSecurity connector", result.stderr)
+        self.assertFalse(self.prefix.exists())
+
+    def test_standalone_command_does_not_prepare_toolchains_or_rebuild(self):
+        result = self.run_shell(r"""
+unset -f mkdir
+load_build_flags() { :; }
+apply_central_nginx_flags() { :; }
+assert_root_owned_path() { :; }
+ensure_deps_lock() { :; }
+setup_build_temp() { :; }
+toolchain_prepare() { native_test_blocked toolchain; }
+check_build_profile() { native_test_blocked build_profile; }
+step_crs() { printf 'CRS_STANDALONE_RUN\n'; }
+main crs
+""", overrides={"JOBS": "1", "CPU_LIMIT": "0", "ENABLE_MODSECURITY": "1",
+                "INSTALL_CRS": "0", "LD_LIBRARY_PATH": "",
+                "OPENSSL_CONF": "", "OPENSSL_MODULES": ""})
+        self.assert_success(result)
+        self.assertIn("CRS_STANDALONE_RUN", result.stdout)
+
+    def test_incomplete_existing_crs_fails_without_overlay(self):
+        crs = self.prefix / "crs"
+        crs.mkdir(parents=True)
+        (crs / "existing").write_text("existing rules")
+        result = self.run_install()
+        self.assert_rejected(result)
+        self.assertIn("Existing CRS directory is incomplete", result.stderr)
+        self.assertEqual(list(crs.iterdir()), [crs / "existing"])
+        self.assertFalse((self.prefix / "conf").exists())
+
+
+class CrowdSecInstallationTests(NativeShellTest):
+    make_source = CRSInstallationTests.make_source
+
+    def setUp(self):
+        super().setUp()
+        self.nginx = self.make_source("cs-nginx-bouncer", {
+            "LICENSE": "fixture",
+            "Makefile": "LUA_BOUNCER_BRANCH?=v1.0.19\n",
+            "vendor/vendor.conf": "# pinned fixture\n",
+            "vendor/lua-resty-http/lib/resty/http.lua": "return {}\n",
+            "vendor/lua-resty-string/lib/resty/string.lua": "return {}\n",
+            "nginx/crowdsec_nginx.conf":
+                "lua_package_path '/usr/local/lua/crowdsec/?.lua;;';\n"
+                "init_by_lua_block { cs.init(\"/etc/crowdsec/bouncers/crowdsec-nginx-bouncer.conf\", "
+                "\"crowdsec-nginx-bouncer/dev\") }\n",
+        })
+        self.lua = self.make_source("lua-cs-bouncer", {
+            "LICENSE": "fixture",
+            "lib/crowdsec.lua": "return {}\n",
+            "templates/ban.html": "ban",
+            "config_example.conf": "ENABLED=true\nAPI_URL=${CROWDSEC_LAPI_URL}\n"
+                                   "API_KEY=${API_KEY}\nBOUNCING_ON_TYPE=all\n"
+                                   "BAN_TEMPLATE_PATH=/var/lib/crowdsec/lua/templates/ban.html\n",
+        })
+        self.lock = self.work / "deps.lock"
+        self.lock.write_text(
+            f"git\tcs-nginx-bouncer\thttps://github.com/crowdsecurity/cs-nginx-bouncer.git\tcommit\t{self.nginx}\t# from:tag:v1.2.6\n"
+            f"git\tlua-cs-bouncer\thttps://github.com/crowdsecurity/lua-cs-bouncer.git\tcommit\t{self.lua}\t# from:tag:v1.0.19\n"
+        )
+        self.prefix = self.work / "uncreated-prefix"
+
+    def run_install(self, enabled="1"):
+        return self.run_shell(r"""
+unset -f git mkdir install
+clone_pinned() {
+    local source="$1" target="$2"
+    [[ "$(git -C "$PWD/$source" rev-parse HEAD)" == "$(deps_get "$source" sha)" ]]
+    mkdir -p "$(dirname "$target")"
+    [[ -d "$target" ]] || cp -a "$PWD/$source" "$target"
+}
+assert_root_owned_path() { [[ "$1" == "$PREFIX" || "$1" == "$PREFIX/"* ]]; }
+as_root() {
+    if [[ "$1" == install ]]; then
+        shift
+        local -a arguments=()
+        while (( $# )); do
+            case "$1" in
+                -o|-g) shift 2 ;;
+                *) arguments+=("$1"); shift ;;
+            esac
+        done
+        command install "${arguments[@]}"
+    else
+        command "$@"
+    fi
+}
+setup_defaults
+step_crowdsec
+""", overrides={"DEPS_LOCK_FILE": str(self.lock), "ENABLE_HTTP_LUA": enabled})
+
+    def test_exact_pins_vendored_libraries_and_inactive_config(self):
+        self.prefix.mkdir()
+        (self.prefix / "conf").mkdir()
+        nginx_conf = self.prefix / "conf/nginx.conf"
+        nginx_conf.write_text("unchanged")
+        result = self.run_install()
+        self.assert_success(result)
+        self.assertEqual(nginx_conf.read_text(), "unchanged")
+        self.assertTrue((self.prefix / "crowdsec/lua/resty/http.lua").is_file())
+        self.assertTrue((self.prefix / "crowdsec/lua/resty/string.lua").is_file())
+        self.assertIn(self.nginx, (self.prefix / "crowdsec/source-commits").read_text())
+        self.assertIn(self.lua, (self.prefix / "crowdsec/source-commits").read_text())
+        conf = self.prefix / "conf/crowdsec"
+        sample = (conf / "bouncer.conf.example").read_text()
+        self.assertIn("ENABLED=false\n", sample)
+        self.assertIn("API_KEY=REPLACE_WITH_LOCAL_API_KEY\n", sample)
+        self.assertIn("BOUNCING_ON_TYPE=ban\n", sample)
+        self.assertFalse((conf / "bouncer.conf").exists())
+        snippet = (conf / "crowdsec-nginx.conf").read_text()
+        self.assertIn(f"{self.prefix}/crowdsec/lua/?.lua", snippet)
+        self.assertIn(f"{self.prefix}/lualib/?.so", snippet)
+        self.assertIn(f"{conf}/bouncer.conf", snippet)
+        self.assertIn("crowdsec-nginx-bouncer/v1.2.6", snippet)
+
+    def test_existing_install_preserved_and_no_key_generated(self):
+        self.assert_success(self.run_install())
+        bouncer = self.prefix / "conf/crowdsec/bouncer.conf"
+        bouncer.write_text("administrator-owned")
+        lua = self.prefix / "crowdsec/lua/crowdsec.lua"
+        lua.write_text("unchanged locally")
+        self.assert_success(self.run_install())
+        self.assertEqual(bouncer.read_text(), "administrator-owned")
+        self.assertEqual(lua.read_text(), "unchanged locally")
+
+    def test_no_lua_no_install(self):
+        result = self.run_install("0")
+        self.assert_rejected(result)
+        self.assertIn("CrowdSec requires the NGINX HTTP Lua module", result.stderr)
+        self.assertFalse(self.prefix.exists())
+
+    def test_standalone_command_avoids_toolchain_and_native_build(self):
+        result = self.run_shell(r"""
+unset -f mkdir
+load_build_flags() { :; }
+apply_central_nginx_flags() { :; }
+assert_root_owned_path() { :; }
+ensure_deps_lock() { :; }
+setup_build_temp() { :; }
+toolchain_prepare() { native_test_blocked toolchain; }
+check_build_profile() { native_test_blocked build_profile; }
+step_crowdsec() { printf 'CROWDSEC_STANDALONE_RUN\n'; }
+main crowdsec
+""", overrides={"JOBS": "1", "CPU_LIMIT": "0", "ENABLE_HTTP_LUA": "1",
+                "INSTALL_CROWDSEC": "0", "LD_LIBRARY_PATH": "",
+                "OPENSSL_CONF": "", "OPENSSL_MODULES": ""})
+        self.assert_success(result)
+        self.assertIn("CROWDSEC_STANDALONE_RUN", result.stdout)
 
 
 class OpenSSLPolicyBoundaryTests(NativeShellTest):
@@ -883,8 +1151,11 @@ class NativeRebuildTests(NativeShellTest):
         libdir = self.work / "uncreated-work" / "nginx" / "objs" / "lib"
         cjson = libdir / "lua-cjson"
         cjson.mkdir(parents=True)
-        for name in ("lua-resty-core", "lua-resty-lrucache", "lua-resty-string"):
+        for name in ("lua-resty-core", "lua-resty-lrucache", "lua-resty-string", "lua-resty-openssl"):
             (libdir / name / "lib").mkdir(parents=True)
+        openssl_lua = libdir / "lua-resty-openssl" / "lib" / "resty"
+        openssl_lua.mkdir()
+        (openssl_lua / "openssl.lua").write_text("return {}\n")
         reports = self.work / "uncreated-ci"
         reports.mkdir()
         (cjson / "fixture.c").write_text("int build_profile(void) { return BUILD_PROFILE; }\n")
@@ -910,6 +1181,7 @@ setup_defaults
 install_stage() {
     [[ "$1/" == "$WORKDIR/"* ]] || return 98
     cp "$1$PREFIX/lualib/cjson.so" "$CI_DIR/profile-$PROFILE_ID.so"
+    cp "$1$PREFIX/lualib/resty/openssl.lua" "$CI_DIR/profile-$PROFILE_ID-openssl.lua"
 }
 HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now,-z,noexecstack'
 PROFILE_ID=1
@@ -933,6 +1205,7 @@ step_lua
         library.build_profile.restype = ctypes.c_int
         self.assertEqual(library.build_profile(), 1)
         self.assertFalse((reports / "profile-2.so").exists())
+        self.assertEqual((reports / "profile-1-openssl.lua").read_text(), "return {}\n")
 
     def test_first_profile_rejects_preexisting_unprofiled_native_objects(self):
         workdir = self.work / "uncreated-work"

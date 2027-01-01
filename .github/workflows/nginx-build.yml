@@ -195,6 +195,37 @@ jobs:
           bash scripts/build-nginx.sh lua
       - name: Build and install open-appsec attachment
         run: bash scripts/build-nginx.sh openappsec
+      - name: Install pinned CRS and validate the generated configuration
+        run: |
+          set -euo pipefail
+          bash scripts/build-nginx.sh crs
+          grep -qx 'SecRuleEngine DetectionOnly' /opt/nginx/conf/modsecurity/modsecurity.conf
+          smoke="$(mktemp "$WORKDIR/ci/crs-config.XXXXXX")"
+          cat > "$smoke" <<'EOF'
+          events {}
+          http {
+            modsecurity on;
+            modsecurity_rules_file /opt/nginx/conf/modsec_includes.conf;
+            server { listen 127.0.0.1:18083; location / { return 200; } }
+          }
+          EOF
+          sudo /opt/nginx/sbin/nginx -t -c "$smoke" 2>&1 | tee "$WORKDIR/ci/crs-config-test.txt"
+      - name: Install CrowdSec Lua bouncer and check inactive configuration
+        run: |
+          set -euo pipefail
+          bash scripts/build-nginx.sh crowdsec
+          grep -qx 'ENABLED=false' /opt/nginx/conf/crowdsec/bouncer.conf.example
+          test ! -e /opt/nginx/conf/crowdsec/bouncer.conf
+          sudo install -m 0600 /opt/nginx/conf/crowdsec/bouncer.conf.example /opt/nginx/conf/crowdsec/bouncer.conf
+          smoke="$(mktemp "$WORKDIR/ci/crowdsec-config.XXXXXX")"
+          cat > "$smoke" <<'EOF'
+          events {}
+          http {
+            include /opt/nginx/conf/crowdsec/crowdsec-nginx.conf;
+            server { listen 127.0.0.1:18084; location / { return 200; } }
+          }
+          EOF
+          sudo /opt/nginx/sbin/nginx -t -c "$smoke" 2>&1 | tee "$WORKDIR/ci/crowdsec-config-test.txt"
       - name: Record final sources, flags and artifacts
         run: bash scripts/build-nginx.sh manifest
       - name: Verify ELF hardening, actual linkage and FIPS behavior

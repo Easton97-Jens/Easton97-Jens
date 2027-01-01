@@ -34,8 +34,19 @@ bash scripts/build-nginx.sh --config ./native-nginx.conf all
 ~~~
 
 Alternatively run the build with --interactive after installing its prerequisites.
-The build does not activate a production NGINX service or configure ModSecurity
-rules, CrowdSec or the external open-appsec agent. The enabled FIPS provider is
+The HTTP Lua build installs pinned lua-resty-openssl 1.10.0 into `PREFIX/lualib`.
+The runtime smoke checks its OpenSSL version, SHA-256 and private-key parsing.
+Use `--install-crs all` or `INSTALL_CRS=1` in the native configuration to optionally
+install the locked OWASP CRS under `PREFIX/crs` and the matching ModSecurity
+starter configuration. On an existing installation, run
+`bash scripts/build-nginx.sh --config ./native-nginx.conf crs` without rebuilding.
+Existing rules and configuration are preserved. Optionally install the pinned
+CrowdSec NGINX Lua bouncer using `--install-crowdsec all` or
+`INSTALL_CROWDSEC=1`; run `bash scripts/build-nginx.sh --config ./native-nginx.conf crowdsec`
+to install it separately. The bouncer is not activated or registered to a Local API
+automatically. The build does not activate a
+production NGINX service, enable CRS, or configure CrowdSec or the external
+open-appsec agent. The enabled FIPS provider is
 checked for actual operation; this does **not** establish CMVP validation of the
 custom build or every module.
 
