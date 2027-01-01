@@ -51,6 +51,7 @@ setup_defaults() {
   NGINX_USER="${NGINX_USER:-www-data}"; NGINX_GROUP="${NGINX_GROUP:-www-data}"
   RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-system}"
   INSTALL_CRS="${INSTALL_CRS:-0}"
+  INSTALL_CROWDSEC="${INSTALL_CROWDSEC:-0}"
   local key
   for key in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC CET; do
     key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-1}"
@@ -148,6 +149,18 @@ validate_settings() {
         value="${!key}"
         [[ "$target/" != "$value/"* && "$value/" != "$target/"* ]] ||
           die "CRS configuration overlaps component prefix: $key"
+      done
+    done
+  fi
+  [[ "$INSTALL_CROWDSEC" =~ ^[01]$ ]] || die "INSTALL_CROWDSEC must be 0 or 1"
+  if [[ "$INSTALL_CROWDSEC" == 1 ]]; then
+    [[ "$ENABLE_HTTP_LUA" == 1 ]] || die "CrowdSec requires the NGINX HTTP Lua module"
+    local crowdsec_target
+    for crowdsec_target in "$PREFIX/crowdsec" "$PREFIX/conf/crowdsec"; do
+      for key in OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+        value="${!key}"
+        [[ "$crowdsec_target/" != "$value/"* && "$value/" != "$crowdsec_target/"* ]] ||
+          die "CrowdSec configuration overlaps component prefix: $key"
       done
     done
   fi
@@ -796,6 +809,82 @@ EOF
   fi
   log "Review $PREFIX/conf/modsec_includes.conf and enable explicitly in nginx.conf; no service started"
 )
+# Use the upstream Lua bouncer without distro nginx modules, package installers or credentials.
+step_crowdsec() (
+  [[ "$ENABLE_HTTP_LUA" == 1 ]] || die "CrowdSec requires the NGINX HTTP Lua module"
+  local stage bouncer_pin lua_pin version lua_version bouncer_source lua_source payload vendor conf incoming dep
+  bouncer_pin="$(deps_get cs-nginx-bouncer sha)"
+  lua_pin="$(deps_get lua-cs-bouncer sha)"
+  version="$(awk -F '\t' '$2=="cs-nginx-bouncer" {sub(/^# from:tag:/,"",$6); print $6}' "$DEPS_LOCK_FILE")"
+  lua_version="$(awk -F '\t' '$2=="lua-cs-bouncer" {sub(/^# from:tag:/,"",$6); print $6}' "$DEPS_LOCK_FILE")"
+  [[ "$bouncer_pin" =~ ^[a-fA-F0-9]{40}$ && "$lua_pin" =~ ^[a-fA-F0-9]{40}$ &&
+      "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ &&
+      "$lua_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Missing exact CrowdSec release pins"
+  assert_root_owned_path "$PREFIX/crowdsec"
+  assert_root_owned_path "$PREFIX/conf/crowdsec"
+  if [[ -e "$PREFIX/crowdsec" ]]; then
+    [[ -f "$PREFIX/crowdsec/lua/crowdsec.lua" && -f "$PREFIX/crowdsec/lua/resty/http.lua" &&
+      -f "$PREFIX/conf/crowdsec/crowdsec-nginx.conf" && -f "$PREFIX/conf/crowdsec/bouncer.conf.example" ]] ||
+      die "Existing CrowdSec installation is incomplete; review it manually"
+    log "Existing CrowdSec installation preserved; no version change"
+    return 0
+  fi
+  stage="$(new_stage crowdsec)"
+  conf="$stage$PREFIX/conf/crowdsec"
+  payload="$stage/crowdsec-tree"
+  vendor="$stage/crowdsec-vendor"
+  mkdir -p "$conf" "$payload" "$vendor"
+  bouncer_source="$WORKDIR/crowdsec-sources/nginx-$bouncer_pin"
+  lua_source="$WORKDIR/crowdsec-sources/lua-$lua_pin"
+  clone_pinned cs-nginx-bouncer "$bouncer_source"
+  clone_pinned lua-cs-bouncer "$lua_source"
+  # Ensure the Lua library is the release selected by the official NGINX bouncer.
+  git -C "$bouncer_source" show "$bouncer_pin:Makefile" |
+    grep -Fx "LUA_BOUNCER_BRANCH?=$lua_version" >/dev/null ||
+    die "CrowdSec upstream Lua version changed; review the paired pin"
+  git -C "$lua_source" archive "$lua_pin" LICENSE lib templates config_example.conf |
+    tar -xf - -C "$payload"
+  git -C "$bouncer_source" archive "$bouncer_pin" LICENSE vendor nginx/crowdsec_nginx.conf |
+    tar -xf - -C "$vendor"
+  [[ -z "$(find "$payload" "$vendor" ! -type d ! -type f -print -quit)" ]] ||
+    die "Unexpected non-regular file in CrowdSec sources"
+  mv -- "$payload/lib" "$payload/lua"
+  for dep in lua-resty-http lua-resty-string; do
+    [[ -d "$vendor/vendor/$dep/lib" ]] || die "Missing pinned vendor library: $dep"
+    cp -r -- "$vendor/vendor/$dep/lib/." "$payload/lua/"
+  done
+  [[ -f "$payload/lua/crowdsec.lua" && -f "$payload/lua/resty/http.lua" &&
+    -f "$payload/lua/resty/string.lua" && -f "$payload/templates/ban.html" ]] ||
+    die "Incomplete CrowdSec payload"
+  cp -- "$vendor/LICENSE" "$payload/LICENSE-nginx-bouncer"
+  cp -- "$vendor/vendor/vendor.conf" "$payload/vendor.conf"
+  mv -- "$vendor/vendor" "$payload/vendor"
+  printf 'cs-nginx-bouncer=%s\nlua-cs-bouncer=%s\n' "$bouncer_pin" "$lua_pin" > "$payload/source-commits"
+  sed -e 's/^ENABLED=true$/ENABLED=false/' \
+    -e 's|^API_URL=.*|API_URL=http://127.0.0.1:8080/|' \
+    -e 's|^API_KEY=.*|API_KEY=REPLACE_WITH_LOCAL_API_KEY|' \
+    -e 's/^BOUNCING_ON_TYPE=all$/BOUNCING_ON_TYPE=ban/' \
+    -e "s|/var/lib/crowdsec/lua/templates/|$PREFIX/crowdsec/templates/|g" \
+    "$payload/config_example.conf" > "$conf/bouncer.conf.example"
+  sed -e "s|/usr/local/lua/crowdsec/?.lua;;|$PREFIX/crowdsec/lua/?.lua;$PREFIX/crowdsec/lua/?/init.lua;$PREFIX/lualib/?.lua;$PREFIX/lualib/?/init.lua;;|" \
+    -e "/^lua_package_path/a lua_package_cpath '$PREFIX/lualib/?.so;;';" \
+    -e "s|/etc/crowdsec/bouncers/crowdsec-nginx-bouncer.conf|$PREFIX/conf/crowdsec/bouncer.conf|g" \
+    -e "s|crowdsec-nginx-bouncer/dev|crowdsec-nginx-bouncer/$version|g" \
+    "$vendor/nginx/crowdsec_nginx.conf" > "$conf/crowdsec-nginx.conf"
+  grep -Fq "cs.init(\"$PREFIX/conf/crowdsec/bouncer.conf\"" "$conf/crowdsec-nginx.conf" ||
+    die "CrowdSec config template changed; review its integration"
+  grep -qx 'ENABLED=false' "$conf/bouncer.conf.example" &&
+    grep -qx 'API_KEY=REPLACE_WITH_LOCAL_API_KEY' "$conf/bouncer.conf.example" &&
+    grep -qx 'BOUNCING_ON_TYPE=ban' "$conf/bouncer.conf.example" ||
+    die "CrowdSec bouncer starter template changed; review it"
+  install_stage "$stage"
+  incoming="$(as_root mktemp -d "$PREFIX/.crowdsec-stage.XXXXXX")"
+  as_root cp -R --no-preserve=ownership -- "$payload/." "$incoming/"
+  as_root chmod -R u=rwX,go=rX -- "$incoming"
+  as_root mv -T --no-clobber -- "$incoming" "$PREFIX/crowdsec"
+  [[ ! -e "$incoming" ]] || die "CrowdSec directory appeared during installation; existing files preserved"
+  log "Installed CrowdSec $version without activation; configure the local API and explicitly include $PREFIX/conf/crowdsec/crowdsec-nginx.conf"
+)
 prepare_patch() {
   local file="$1"
   [[ -f "$file" ]] || die "Requested patch is missing: $file"
@@ -1060,9 +1149,9 @@ step_verify() {
 }
 usage() {
   cat <<'EOF'
-Usage: build-nginx.sh [--config FILE] [--interactive] [--cpus N] [--jobs N] [--install-crs] COMMAND
+Usage: build-nginx.sh [--config FILE] [--interactive] [--cpus N] [--jobs N] [--install-crs] [--install-crowdsec] COMMAND
 Commands: deps clone rust luajit openssl curl modsecurity patches configure build install
-          lua openappsec crs verify manifest all
+          lua openappsec crs crowdsec verify manifest all
 deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
 it never starts/reloads NGINX or configures external WAF agents.
 Use an unprivileged build account with sudo for installation. Configuration files
@@ -1070,16 +1159,18 @@ contain literal KEY=value settings; examples/native-nginx.conf lists the default
 --cpus N overrides CPU_LIMIT and skips the CPU prompt. 0 keeps the available CPUs.
 --jobs N overrides JOBS and skips the jobs prompt. Default: nproc after the CPU limit.
 --install-crs adds CRS/configuration to all or install; crs runs it alone.
+--install-crowdsec adds the Lua bouncer to all or install; crowdsec runs it alone.
 EOF
 }
 main() (
-  local config="" interactive=0 jobs_cli="" cpus_cli="" crs_cli=0 command="" arg path
+  local config="" interactive=0 jobs_cli="" cpus_cli="" crs_cli=0 crowdsec_cli=0 command="" arg path
   while (( $# )); do
     arg="$1"; shift
     case "$arg" in
       --config) (( $# )) || die "--config needs a filename"; config="$1"; shift ;;
       --interactive) interactive=1 ;;
       --install-crs) crs_cli=1 ;;
+      --install-crowdsec) crowdsec_cli=1 ;;
       --jobs|--jobs=*)
         [[ -z "$jobs_cli" ]] || die "Specify --jobs only once"
         if [[ "$arg" == --jobs ]]; then
@@ -1107,7 +1198,7 @@ main() (
   case "$command" in
     deps|clone|openresty-patches|modules-deps|patches|rust|manifest|write-repo-versions|\
     luajit|openssl|curl|modsecurity|configure|build|build-nginx|install|install-nginx|\
-    lua|install-lua-resty|openappsec|crs|verify|all) ;;
+    lua|install-lua-resty|openappsec|crs|crowdsec|verify|all) ;;
     *) usage; die "Unknown command: $command" ;;
   esac
   if [[ "$command" != deps ]]; then
@@ -1123,11 +1214,21 @@ main() (
     INSTALL_CRS=1
   fi
   if [[ "$command" == crs ]]; then INSTALL_CRS=1; fi
+  if (( crowdsec_cli )); then
+    [[ "$command" == all || "$command" == install || "$command" == install-nginx || "$command" == crowdsec ]] ||
+      die "--install-crowdsec requires all, install or crowdsec"
+    INSTALL_CROWDSEC=1
+  fi
+  if [[ "$command" == crowdsec ]]; then INSTALL_CROWDSEC=1; fi
   if (( interactive )); then
     interactive_settings "$cpus_cli"; setup_defaults
     if [[ "$crs_cli" == 0 && ( "$command" == all || "$command" == install || "$command" == install-nginx ) ]]; then
       native_ask_bool INSTALL_CRS "OWASP CRS und ModSecurity-Grundkonfiguration installieren" ||
         die "Cannot read CRS installation selection"
+    fi
+    if [[ "$crowdsec_cli" == 0 && ( "$command" == all || "$command" == install || "$command" == install-nginx ) ]]; then
+      native_ask_bool INSTALL_CROWDSEC "CrowdSec NGINX Lua-Bouncer installieren" ||
+        die "Cannot read CrowdSec installation selection"
     fi
   fi
   apply_cpu_limit
@@ -1159,6 +1260,11 @@ main() (
     log "Completed: $command"
     return
   fi
+  if [[ "$command" == crowdsec ]]; then
+    run_step CrowdSec-Lua-Bouncer step_crowdsec
+    log "Completed: $command"
+    return
+  fi
   toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
   log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX | Jobs=$JOBS | CPU-Limit=$CPU_LIMIT"
   log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
@@ -1181,6 +1287,7 @@ main() (
         install|install-nginx)
           run_step NGINX-Installation step_install
           if [[ "$INSTALL_CRS" == 1 ]]; then run_step CRS-und-ModSecurity-Konfiguration step_crs; fi
+          if [[ "$INSTALL_CROWDSEC" == 1 ]]; then run_step CrowdSec-Lua-Bouncer step_crowdsec; fi
           ;;
         lua|install-lua-resty) run_step Lua-Module step_lua ;;
         openappsec) if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi ;;
@@ -1199,6 +1306,7 @@ main() (
           run_step Lua-Module step_lua
           if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi
           if [[ "$INSTALL_CRS" == 1 ]]; then run_step CRS-und-ModSecurity-Konfiguration step_crs; fi
+          if [[ "$INSTALL_CROWDSEC" == 1 ]]; then run_step CrowdSec-Lua-Bouncer step_crowdsec; fi
           run_step Buildmanifest step_manifest
           run_step Artefakt-und-FIPS-Prüfung step_verify
           ;;
