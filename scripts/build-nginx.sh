@@ -50,6 +50,7 @@ setup_defaults() {
   CPU_LIMIT="${CPU_LIMIT:-0}"
   NGINX_USER="${NGINX_USER:-www-data}"; NGINX_GROUP="${NGINX_GROUP:-www-data}"
   RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-system}"
+  INSTALL_CRS="${INSTALL_CRS:-0}"
   local key
   for key in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC CET; do
     key="ENABLE_$key"; printf -v "$key" '%s' "${!key:-1}"
@@ -138,6 +139,18 @@ validate_settings() {
   for key in FIPS HTTP3 BROTLI ZSTD GEOIP2 ACME HTTP_LUA MODSECURITY OPENAPPSEC CET VTS STS LTO OPENRESTY_PATCHES TLS_DYN_SIZE; do
     key="ENABLE_$key"; [[ "${!key}" =~ ^[01]$ ]] || die "$key must be 0 or 1"
   done
+  [[ "$INSTALL_CRS" =~ ^[01]$ ]] || die "INSTALL_CRS must be 0 or 1"
+  if [[ "$INSTALL_CRS" == 1 ]]; then
+    [[ "$ENABLE_MODSECURITY" == 1 ]] || die "CRS requires the ModSecurity connector"
+    local target
+    for target in "$PREFIX/crs" "$PREFIX/conf/modsecurity"; do
+      for key in OPENSSL_PREFIX CURL_PREFIX LUAJIT_PREFIX MODSECURITY_PREFIX APPSEC_PREFIX; do
+        value="${!key}"
+        [[ "$target/" != "$value/"* && "$value/" != "$target/"* ]] ||
+          die "CRS configuration overlaps component prefix: $key"
+      done
+    done
+  fi
   [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "JOBS must be a positive integer"
   [[ "$NGINX_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$NGINX_GROUP" =~ ^[a-z_][a-z0-9_-]*$ ]] ||
     die "Invalid NGINX_USER/NGINX_GROUP"
@@ -717,6 +730,72 @@ step_modsecurity() (
   make DESTDIR="$stage" install
   install_stage "$stage"
 )
+# Optional rules and standard configuration; never change nginx.conf or activate CRS.
+step_crs() (
+  [[ "$ENABLE_MODSECURITY" == 1 ]] || die "CRS requires the ModSecurity connector"
+  local stage crs_pin modsec_pin crs_source modsec_source staged_crs conf incoming
+  crs_pin="$(deps_get coreruleset sha)"
+  modsec_pin="$(deps_get ModSecurity sha)"
+  [[ "$crs_pin" =~ ^[a-fA-F0-9]{40}$ && "$modsec_pin" =~ ^[a-fA-F0-9]{40}$ ]] ||
+    die "Missing pinned CRS or ModSecurity dependency"
+  assert_root_owned_path "$PREFIX/crs"
+  assert_root_owned_path "$PREFIX/conf/modsecurity"
+  assert_root_owned_path "$PREFIX/conf/modsec_includes.conf"
+  stage="$(new_stage crs)"
+  conf="$stage$PREFIX/conf"
+  mkdir -p "$conf/modsecurity"
+  modsec_source="$WORKDIR/crs-sources/modsecurity-$modsec_pin"
+  clone_pinned ModSecurity "$modsec_source"
+  git -C "$modsec_source" show "$modsec_pin:modsecurity.conf-recommended" |
+    sed "s|^SecUnicodeMapFile unicode.mapping |SecUnicodeMapFile $PREFIX/conf/modsecurity/unicode.mapping |" \
+    > "$conf/modsecurity/modsecurity.conf"
+  git -C "$modsec_source" show "$modsec_pin:unicode.mapping" > "$conf/modsecurity/unicode.mapping"
+  grep -qx 'SecRuleEngine DetectionOnly' "$conf/modsecurity/modsecurity.conf" ||
+    die "Review upstream ModSecurity default rule-engine mode"
+  grep -Fq "SecUnicodeMapFile $PREFIX/conf/modsecurity/unicode.mapping " "$conf/modsecurity/modsecurity.conf" ||
+    die "Missing ModSecurity Unicode mapping directive"
+  cat > "$conf/modsec_includes.conf" <<EOF
+Include $PREFIX/conf/modsecurity/modsecurity.conf
+Include $PREFIX/crs/crs-setup.conf
+Include $PREFIX/crs/plugins/*-config.conf
+Include $PREFIX/crs/plugins/*-before.conf
+Include $PREFIX/crs/rules/*.conf
+Include $PREFIX/crs/plugins/*-after.conf
+EOF
+  if [[ -e "$PREFIX/crs" ]]; then
+    [[ -d "$PREFIX/crs/rules" && -d "$PREFIX/crs/plugins" &&
+      -f "$PREFIX/crs/crs-setup.conf" ]] ||
+      die "Existing CRS directory is incomplete; review it manually"
+    log "Existing CRS installation preserved; no version change"
+  else
+    crs_source="$WORKDIR/crs-sources/coreruleset-$crs_pin"
+    clone_pinned coreruleset "$crs_source"
+    staged_crs="$stage/crs-tree"
+    mkdir -p "$staged_crs"
+    git -C "$crs_source" archive "$crs_pin" LICENSE crs-setup.conf.example rules plugins |
+      tar -xf - -C "$staged_crs"
+    [[ -z "$(find "$staged_crs" ! -type d ! -type f -print -quit)" ]] ||
+      die "Unexpected non-regular file in CRS archive"
+    [[ -f "$staged_crs/rules/REQUEST-901-INITIALIZATION.conf" &&
+      -f "$staged_crs/plugins/empty-config.conf" &&
+      -f "$staged_crs/plugins/empty-before.conf" &&
+      -f "$staged_crs/plugins/empty-after.conf" ]] || die "Incomplete CRS archive"
+    cp -- "$staged_crs/crs-setup.conf.example" "$staged_crs/crs-setup.conf"
+    printf '%s\n' "$crs_pin" > "$staged_crs/.source-commit"
+  fi
+  # The existing staging installer preserves every existing conf/* file.
+  install_stage "$stage"
+  if [[ -n "${staged_crs:-}" ]]; then
+    # Publish a complete new tree, never overlay an existing rule set.
+    incoming="$(as_root mktemp -d "$PREFIX/.crs-stage.XXXXXX")"
+    as_root cp -R --no-preserve=ownership -- "$staged_crs/." "$incoming/"
+    as_root chmod -R u=rwX,go=rX -- "$incoming"
+    as_root mv -T --no-clobber -- "$incoming" "$PREFIX/crs"
+    [[ ! -e "$incoming" ]] || die "CRS directory appeared during installation; existing rules preserved"
+    log "Installed CRS pinned commit $crs_pin under $PREFIX/crs"
+  fi
+  log "Review $PREFIX/conf/modsec_includes.conf and enable explicitly in nginx.conf; no service started"
+)
 prepare_patch() {
   local file="$1"
   [[ -f "$file" ]] || die "Requested patch is missing: $file"
@@ -981,24 +1060,26 @@ step_verify() {
 }
 usage() {
   cat <<'EOF'
-Usage: build-nginx.sh [--config FILE] [--interactive] [--cpus N] [--jobs N] COMMAND
+Usage: build-nginx.sh [--config FILE] [--interactive] [--cpus N] [--jobs N] [--install-crs] COMMAND
 Commands: deps clone rust luajit openssl curl modsecurity patches configure build install
-          lua openappsec verify manifest all
+          lua openappsec crs verify manifest all
 deps installs Ubuntu 26.04 build packages. all builds, stages, installs and verifies;
 it never starts/reloads NGINX or configures external WAF agents.
 Use an unprivileged build account with sudo for installation. Configuration files
 contain literal KEY=value settings; examples/native-nginx.conf lists the defaults.
 --cpus N overrides CPU_LIMIT and skips the CPU prompt. 0 keeps the available CPUs.
 --jobs N overrides JOBS and skips the jobs prompt. Default: nproc after the CPU limit.
+--install-crs adds CRS/configuration to all or install; crs runs it alone.
 EOF
 }
 main() (
-  local config="" interactive=0 jobs_cli="" cpus_cli="" command="" arg path
+  local config="" interactive=0 jobs_cli="" cpus_cli="" crs_cli=0 command="" arg path
   while (( $# )); do
     arg="$1"; shift
     case "$arg" in
       --config) (( $# )) || die "--config needs a filename"; config="$1"; shift ;;
       --interactive) interactive=1 ;;
+      --install-crs) crs_cli=1 ;;
       --jobs|--jobs=*)
         [[ -z "$jobs_cli" ]] || die "Specify --jobs only once"
         if [[ "$arg" == --jobs ]]; then
@@ -1026,7 +1107,7 @@ main() (
   case "$command" in
     deps|clone|openresty-patches|modules-deps|patches|rust|manifest|write-repo-versions|\
     luajit|openssl|curl|modsecurity|configure|build|build-nginx|install|install-nginx|\
-    lua|install-lua-resty|openappsec|verify|all) ;;
+    lua|install-lua-resty|openappsec|crs|verify|all) ;;
     *) usage; die "Unknown command: $command" ;;
   esac
   if [[ "$command" != deps ]]; then
@@ -1036,7 +1117,19 @@ main() (
   [[ -z "$jobs_cli" ]] || JOBS="$jobs_cli"
   [[ -z "$cpus_cli" ]] || CPU_LIMIT="$cpus_cli"
   setup_defaults
-  if (( interactive )); then interactive_settings "$cpus_cli"; setup_defaults; fi
+  if (( crs_cli )); then
+    [[ "$command" == all || "$command" == install || "$command" == install-nginx || "$command" == crs ]] ||
+      die "--install-crs requires all, install or crs"
+    INSTALL_CRS=1
+  fi
+  if [[ "$command" == crs ]]; then INSTALL_CRS=1; fi
+  if (( interactive )); then
+    interactive_settings "$cpus_cli"; setup_defaults
+    if [[ "$crs_cli" == 0 && ( "$command" == all || "$command" == install || "$command" == install-nginx ) ]]; then
+      native_ask_bool INSTALL_CRS "OWASP CRS und ModSecurity-Grundkonfiguration installieren" ||
+        die "Cannot read CRS installation selection"
+    fi
+  fi
   apply_cpu_limit
   JOBS="${JOBS:-$(nproc)}"
   if (( interactive )); then
@@ -1061,6 +1154,11 @@ main() (
   setup_build_temp
   # Scope a predictable file-creation mask to this build, not the login shell.
   umask 022
+  if [[ "$command" == crs ]]; then
+    run_step CRS-und-ModSecurity-Konfiguration step_crs
+    log "Completed: $command"
+    return
+  fi
   toolchain_prepare "$WORKDIR" || die "Selected Go/Python toolchain unavailable"
   log "Kommando=$command | Build=$WORKDIR | Installation=$PREFIX | Jobs=$JOBS | CPU-Limit=$CPU_LIMIT"
   log "FIPS=$ENABLE_FIPS HTTP3=$ENABLE_HTTP3 Lua=$ENABLE_HTTP_LUA ModSecurity=$ENABLE_MODSECURITY open-appsec=$ENABLE_OPENAPPSEC OpenResty-Patches=$ENABLE_OPENRESTY_PATCHES"
@@ -1080,7 +1178,10 @@ main() (
         modsecurity) run_step ModSecurity step_modsecurity ;;
         configure) run_step NGINX-Konfiguration step_configure ;;
         build|build-nginx) run_step NGINX-Kompilierung step_build ;;
-        install|install-nginx) run_step NGINX-Installation step_install ;;
+        install|install-nginx)
+          run_step NGINX-Installation step_install
+          if [[ "$INSTALL_CRS" == 1 ]]; then run_step CRS-und-ModSecurity-Konfiguration step_crs; fi
+          ;;
         lua|install-lua-resty) run_step Lua-Module step_lua ;;
         openappsec) if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi ;;
         verify) run_step Artefakt-und-FIPS-Prüfung step_verify ;;
@@ -1097,6 +1198,7 @@ main() (
           run_step NGINX-Installation step_install
           run_step Lua-Module step_lua
           if [[ "$ENABLE_OPENAPPSEC" == 1 ]]; then run_step open-appsec step_openappsec; fi
+          if [[ "$INSTALL_CRS" == 1 ]]; then run_step CRS-und-ModSecurity-Konfiguration step_crs; fi
           run_step Buildmanifest step_manifest
           run_step Artefakt-und-FIPS-Prüfung step_verify
           ;;
