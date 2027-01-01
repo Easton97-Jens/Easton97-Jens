@@ -873,10 +873,11 @@ step_crowdsec() (
     "$vendor/nginx/crowdsec_nginx.conf" > "$conf/crowdsec-nginx.conf"
   grep -Fq "cs.init(\"$PREFIX/conf/crowdsec/bouncer.conf\"" "$conf/crowdsec-nginx.conf" ||
     die "CrowdSec config template changed; review its integration"
-  grep -qx 'ENABLED=false' "$conf/bouncer.conf.example" &&
-    grep -qx 'API_KEY=REPLACE_WITH_LOCAL_API_KEY' "$conf/bouncer.conf.example" &&
-    grep -qx 'BOUNCING_ON_TYPE=ban' "$conf/bouncer.conf.example" ||
+  if ! grep -qx 'ENABLED=false' "$conf/bouncer.conf.example" ||
+     ! grep -qx 'API_KEY=REPLACE_WITH_LOCAL_API_KEY' "$conf/bouncer.conf.example" ||
+     ! grep -qx 'BOUNCING_ON_TYPE=ban' "$conf/bouncer.conf.example"; then
     die "CrowdSec bouncer starter template changed; review it"
+  fi
   install_stage "$stage"
   incoming="$(as_root mktemp -d "$PREFIX/.crowdsec-stage.XXXXXX")"
   as_root cp -R --no-preserve=ownership -- "$payload/." "$incoming/"
