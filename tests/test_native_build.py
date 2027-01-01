@@ -1151,8 +1151,11 @@ class NativeRebuildTests(NativeShellTest):
         libdir = self.work / "uncreated-work" / "nginx" / "objs" / "lib"
         cjson = libdir / "lua-cjson"
         cjson.mkdir(parents=True)
-        for name in ("lua-resty-core", "lua-resty-lrucache", "lua-resty-string"):
+        for name in ("lua-resty-core", "lua-resty-lrucache", "lua-resty-string", "lua-resty-openssl"):
             (libdir / name / "lib").mkdir(parents=True)
+        openssl_lua = libdir / "lua-resty-openssl" / "lib" / "resty"
+        openssl_lua.mkdir()
+        (openssl_lua / "openssl.lua").write_text("return {}\n")
         reports = self.work / "uncreated-ci"
         reports.mkdir()
         (cjson / "fixture.c").write_text("int build_profile(void) { return BUILD_PROFILE; }\n")
@@ -1178,6 +1181,7 @@ setup_defaults
 install_stage() {
     [[ "$1/" == "$WORKDIR/"* ]] || return 98
     cp "$1$PREFIX/lualib/cjson.so" "$CI_DIR/profile-$PROFILE_ID.so"
+    cp "$1$PREFIX/lualib/resty/openssl.lua" "$CI_DIR/profile-$PROFILE_ID-openssl.lua"
 }
 HARDEN_LD_FLAGS='-Wl,-z,relro,-z,now,-z,noexecstack'
 PROFILE_ID=1
@@ -1201,6 +1205,7 @@ step_lua
         library.build_profile.restype = ctypes.c_int
         self.assertEqual(library.build_profile(), 1)
         self.assertFalse((reports / "profile-2.so").exists())
+        self.assertEqual((reports / "profile-1-openssl.lua").read_text(), "return {}\n")
 
     def test_first_profile_rejects_preexisting_unprofiled_native_objects(self):
         workdir = self.work / "uncreated-work"

@@ -75,7 +75,16 @@ if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
         local json = require "cjson"
         local cache = require "resty.lrucache"
         assert(cache.new(4))
-        ngx.say(json.encode({ok = true}))
+        local version = require "resty.openssl.version"
+        local digest = assert(require("resty.openssl.digest").new("sha256"))
+        local hex = require("resty.string").to_hex
+        assert(hex(assert(digest:final("abc"))) ==
+               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        local key_file = assert(io.open(ngx.config.prefix() .. "key.pem", "rb"))
+        local pem = key_file:read("*a")
+        key_file:close()
+        assert(require("resty.openssl.pkey").new(pem))
+        ngx.say(json.encode({ok = true, openssl = version.version_text}))
       }
     }
 EOF
@@ -103,8 +112,9 @@ done
 curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$http_port/stub_status" > "$runtime/status.txt"
 grep -q 'Active connections:' "$runtime/status.txt"
 if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
+  private_openssl_version="$("$OPENSSL_PREFIX/bin/openssl" version | awk '{print $1, $2}')"
   curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$http_port/lua" |
-    python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": True}'
+    python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["ok"] is True; assert " ".join(data["openssl"].split()[:2]) == sys.argv[1]' "$private_openssl_version"
 fi
 for protocol in 1.2 1.3; do
   curl --fail --silent --show-error --max-time 10 --cacert "$runtime/cert.pem" \

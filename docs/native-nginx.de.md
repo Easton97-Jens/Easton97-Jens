@@ -567,7 +567,10 @@ und [CRS-Installation](https://coreruleset.org/docs/1-getting-started/1-1-crs-in
 
 ### CrowdSec NGINX-Lua-Bouncer (optional)
 
-Der native Build verwendet die eigene LuaJIT- und NGINX-Lua-Installation. Deshalb
+Der native Build verwendet die eigene LuaJIT- und NGINX-Lua-Installation.
+`lua-resty-openssl` (1.10.0) wird aus dem Lock nach `PREFIX/lualib` installiert.
+Der Laufzeittest prüft die private OpenSSL-Version, SHA-256 und das Einlesen eines temporären Schlüssels.
+Die Upstream-Dateien bleiben unverändert; dies ist keine mTLS- oder FIPS-Zertifizierung. Deshalb
 nicht das distributionsgebundene NGINX-Bouncer-Paket oder dessen Installationsskript
 für `/etc/nginx` ausführen. Stattdessen:
 

@@ -34,6 +34,8 @@ bash scripts/build-nginx.sh --config ./native-nginx.conf all
 ~~~
 
 Alternatively run the build with --interactive after installing its prerequisites.
+The HTTP Lua build installs pinned lua-resty-openssl 1.10.0 into `PREFIX/lualib`.
+The runtime smoke checks its OpenSSL version, SHA-256 and private-key parsing.
 Use `--install-crs all` or `INSTALL_CRS=1` in the native configuration to optionally
 install the locked OWASP CRS under `PREFIX/crs` and the matching ModSecurity
 starter configuration. On an existing installation, run

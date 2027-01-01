@@ -560,7 +560,7 @@ step_clone() {
   fi
   if [[ "$ENABLE_HTTP_LUA" == 1 ]]; then
     clone_pinned luajit2 "$WORKDIR/deps-src/luajit2"
-    for module in lua-nginx-module lua-resty-core lua-resty-lrucache lua-cjson lua-resty-string; do
+    for module in lua-nginx-module lua-resty-core lua-resty-lrucache lua-cjson lua-resty-string lua-resty-openssl; do
       clone_pinned "$module" "$lib/$module"
     done
   fi
@@ -1093,6 +1093,7 @@ step_lua() (
   cp -a "$lib/lua-resty-core/lib/." "$stage$PREFIX/lualib/"
   cp -a "$lib/lua-resty-lrucache/lib/." "$stage$PREFIX/lualib/"
   cp -a "$lib/lua-resty-string/lib/." "$stage$PREFIX/lualib/"
+  cp -a "$lib/lua-resty-openssl/lib/." "$stage$PREFIX/lualib/"
   cd "$lib/lua-cjson"
   make clean
   make -j"$JOBS" CC="$CC" CFLAGS="$LIB_CC_FLAGS" LDFLAGS="$HARDEN_LD_FLAGS" \

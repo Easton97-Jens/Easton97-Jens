@@ -15,6 +15,7 @@ git	lua-nginx-module	https://github.com/openresty/lua-nginx-module.git	commit	95
 git	lua-resty-core	https://github.com/openresty/lua-resty-core.git	commit	f3fa980d5037915814e0037bfd52190f7fefa37b	# from:tag:v0.1.35rc4
 git	lua-resty-lrucache	https://github.com/openresty/lua-resty-lrucache.git	commit	9e6070515e480e23c0840a773a651753c9f5e82e	# from:default-branch
 git	lua-resty-openidc	https://github.com/zmartzone/lua-resty-openidc.git	commit	ff506afa67ff10f97330dfa4f28babf423beda8b	# from:default-branch
+git	lua-resty-openssl	https://github.com/fffonion/lua-resty-openssl.git	commit	532e753201edf68274a3da33664fe8d7bccc5418	# from:tag:1.10.0
 git	lua-resty-string	https://github.com/openresty/lua-resty-string.git	commit	4357f20ca1e8fce829e4ba8304f2399fa1d7b901	# from:default-branch
 git	lua-resty-websocket	https://github.com/openresty/lua-resty-websocket.git	commit	644579b03619d120df88498cec52383189b5f775	# from:default-branch
 git	luajit2	https://github.com/openresty/luajit2.git	commit	c1abd73cceb8b1decb1d0a1db04103e5850b0999	# from:default-branch
